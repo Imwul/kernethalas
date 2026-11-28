@@ -192,3 +192,47 @@ test('a pending camp growth mark can be cleared as already resolved at the table
   await reminder.getByRole('button', { name: 'Reason 성장 처리함 · 표시 지우기' }).click();
   await expect(reminder).toHaveCount(0);
 });
+
+test('using ledger items applies their effects to the tracked character and the ledger', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto('/play');
+  const gear = await openDrawer(page, '장비');
+  await register(gear, 'Heal 물약 · 기본 효과 D6+2 Wounds 즉시 회복');
+  await register(gear, 'Draught of Vitality');
+  await register(gear, '자수정 반지');
+  await closeDrawer(page);
+
+  const drawer = await openDrawer(page, '캐릭터');
+  await drawer.getByRole('group', { name: '캐릭터 항목' }).getByRole('button', { name: /^상태/ }).click();
+  const vitals = drawer.getByRole('region', { name: 'Health · Toughness · Aether' });
+  await textbox(vitals, '최대 Health').fill('14');
+  await textbox(vitals, '현재 Health').fill('6');
+  await textbox(vitals, '최대 Toughness').fill('25');
+  await textbox(vitals, '현재 Toughness').fill('20');
+  const use = drawer.getByRole('region', { name: '아이템 사용' });
+
+  await use.getByRole('listitem').filter({ hasText: 'Heal 물약 마시기' }).getByRole('button', { name: '사용' }).click();
+  const heal = use.getByRole('group', { name: /Heal 물약 마시기 · 굴림 D6\+2/ });
+  await textbox(heal, '직접 굴린 값').fill('4');
+  await heal.getByRole('button', { name: '확인', exact: true }).click();
+  await expect(use.getByRole('list', { name: '사용 결과' })).toContainText('Health +6 (Heal 물약)');
+  await use.getByRole('button', { name: '사용하고 장부에서 1개 빼기' }).click();
+  await expect(textbox(vitals, '현재 Health')).toHaveValue('12');
+
+  await use.getByRole('listitem').filter({ hasText: 'Draught of Vitality 마시기' }).getByRole('button', { name: '사용' }).click();
+  const draught = use.getByRole('group', { name: /Draught of Vitality 마시기 · D4/ });
+  await textbox(draught, '직접 굴린 값').fill('3');
+  await draught.getByRole('button', { name: '확인', exact: true }).click();
+  await use.getByRole('button', { name: '사용하고 장부에서 1개 빼기' }).click();
+  await expect(textbox(vitals, '최대 Health')).toHaveValue('17');
+  await expect(textbox(vitals, '현재 Health')).toHaveValue('15');
+
+  await use.getByRole('listitem').filter({ hasText: '자수정 반지 끼기' }).getByRole('button', { name: '사용' }).click();
+  const ring = use.getByRole('group', { name: /자수정 반지 끼기 · 임시 Toughness 2D10/ });
+  await textbox(ring, '직접 굴린 값').fill('5 6');
+  await ring.getByRole('button', { name: '확인', exact: true }).click();
+  await use.getByRole('button', { name: '사용하고 장부에서 1개 빼기' }).click();
+  await expect(vitals).toContainText('임시 Toughness 11');
+  // Used items are gone from the list.
+  await expect(use.getByRole('listitem')).toHaveCount(0);
+});

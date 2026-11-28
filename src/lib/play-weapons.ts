@@ -38,15 +38,52 @@ export function weaponProfile(weapon: StartingWeapon): PcWeapon | null {
 
 const byName = new Map(STARTING_WEAPONS.map((weapon) => [weapon.name.toLowerCase(), weapon]));
 
-/** Weapons from the weapon table that the gear ledger holds (unbroken, at least one), each once. */
+/** Relic weapons (pp.234–240, 241): the table weapon they are and what they add to a hit. */
+const RELIC_WEAPONS: Record<string, { base: string; damageBonus?: number; notes: string[] }> = {
+  'ethereal requiem blade': { base: 'Saber', notes: ['Armor 무시', '원치 않게 떨어뜨리지 않음'] },
+  'mace of eclipse': { base: 'Mace', notes: ['Force +2', '맞은 생물 Endurance 실패 시 Dazed (1)'] },
+  'voidclasp gauntlets': { base: 'Cestus', notes: ['명중마다 Armor·저항과 무관하게 최소 1 피해', '조우당 1회 반응으로 공격 되돌리기'] },
+  wyrmfang: { base: 'Spear', notes: ['피해 풀 +D6 Lightning', '피해를 줄 때마다 상대 공격 Skill −5'] },
+  'mace of obliteration': { base: 'Mace', notes: ['Athletics 60·Bludgeoning Weapons 60 필요', '항상 Slashing 4, Armor 무시'] },
+};
+
+/** Properties a magic weapon's ledger name carries (core p.229), read into the attack. */
+function magicWeaponProperties(parts: readonly string[]) {
+  let damageBonus = 0;
+  let speed = 0;
+  const notes: string[] = [];
+  for (const part of parts) {
+    if (/^무기와 같은 유형 피해 \+(\d+)$/.test(part)) damageBonus += Number(/\+(\d+)/.exec(part)![1]);
+    else if (/^이 무기 Speed \+(\d+)$/.test(part)) speed += Number(/\+(\d+)/.exec(part)![1]);
+    else if (/^(Uncommon|Rare|Epic|미조율|감정함|속성 확인 중)$/.test(part) || /^Initiative \+\d+$/.test(part)) continue;
+    else notes.push(part);
+  }
+  return { damageBonus, speed, notes };
+}
+
+/** Weapons from the weapon table that the gear ledger holds (unbroken, at least one), each once — plain, magic or relic. */
 export function carriedWeapons(items: readonly GearItem[]): PcWeapon[] {
   const seen = new Set<string>();
+  // Worn gloves with "무기 공격 피해 +1" add to every weapon attack (p.228).
+  const gloves = items.filter((item) => item.location === 'equipped' && item.count > 0)
+    .reduce((total, item) => total + (/(?:^| · )무기 공격 피해 \+(\d+)(?: · |$)/.test(item.name) ? Number(/무기 공격 피해 \+(\d+)/.exec(item.name)![1]) : 0), 0);
   return items.flatMap((item) => {
-    const weapon = item.count > 0 && item.integrity !== 'broken' ? byName.get(item.name.trim().toLowerCase()) : undefined;
-    const profile = weapon && !seen.has(weapon.name) ? weaponProfile(weapon) : null;
-    if (!profile) return [];
-    seen.add(profile.name);
-    return [profile];
+    if (item.count < 1 || item.integrity === 'broken') return [];
+    const [first, ...parts] = item.name.split(' · ').map((part) => part.trim());
+    const relic = RELIC_WEAPONS[first.toLowerCase()];
+    const baseName = relic?.base ?? first.replace(/^Weapon /, '');
+    const weapon = byName.get(baseName.toLowerCase());
+    const label = relic || first !== baseName ? first : weapon?.name;
+    const profile = weapon && label && !seen.has(label) ? weaponProfile(weapon) : null;
+    if (!profile || !label) return [];
+    seen.add(label);
+    const magic = first.startsWith('Weapon ') ? magicWeaponProperties(parts) : { damageBonus: 0, speed: 0, notes: [] };
+    const damageBonus = profile.damageBonus + magic.damageBonus + (relic?.damageBonus ?? 0) + gloves;
+    return [{
+      ...profile, name: label, speed: profile.speed + magic.speed, damageBonus,
+      damageNotes: [...profile.damageNotes, ...(magic.damageBonus ? [`마법 +${magic.damageBonus}`] : []), ...(gloves ? [`장갑 +${gloves}`] : []),
+        ...magic.notes, ...(relic?.notes ?? [])],
+    }];
   });
 }
 

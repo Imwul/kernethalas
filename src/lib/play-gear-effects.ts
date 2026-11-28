@@ -73,7 +73,8 @@ export type GearCheckRules = {
   /** Maximum Health, Toughness and Aether changes from worn gear */
   maxima: { health: number; toughness: number; aether: number };
   /** Situational bonuses the matching tool applies when that situation comes up */
-  situational: { doorForce: number; dodgeAfterDamage: number };
+  situational: { doorForce: number; dodgeAfterDamage: number; exhaustionLess: number; afterFightToughness: number;
+    campHealth: number; campSanity: number; light: boolean; carry: number; keepTension: boolean };
   /** Equipped properties that need a choice the name does not record, e.g. "원하는 Skill +20" without its skill. */
   unassigned: { itemId: string; name: string; part: string; label: string }[];
 };
@@ -99,7 +100,8 @@ const RELIC_BONUSES: Record<string, { bonuses?: [string, number][]; advantages?:
 /** Check rules from worn gear: only items in the 착용 (equipped) slot apply. */
 export function gearCheckRules(items: readonly GearItem[] | null | undefined): GearCheckRules {
   const rules: GearCheckRules = { bonuses: [], advantages: [], sanityMax: 0, maxima: { health: 0, toughness: 0, aether: 0 },
-    situational: { doorForce: 0, dodgeAfterDamage: 0 }, unassigned: [] };
+    situational: { doorForce: 0, dodgeAfterDamage: 0, exhaustionLess: 0, afterFightToughness: 0, campHealth: 0, campSanity: 0,
+      light: false, carry: 0, keepTension: false }, unassigned: [] };
   for (const item of items ?? []) {
     if (item.count < 1 || item.integrity === 'broken' || item.location !== 'equipped') continue;
     const parts = item.name.split(' · ').map((part) => part.trim().replace(/\.$/, ''));
@@ -124,6 +126,13 @@ export function gearCheckRules(items: readonly GearItem[] | null | undefined): G
       else if ((match = ADVANTAGE.exec(part))) rules.advantages.push({ skill: match[1], source });
       else if ((match = DOOR_FORCE.exec(part))) rules.situational.doorForce += Number(match[1]);
       else if ((match = DODGE_AFTER_DAMAGE.exec(part))) rules.situational.dodgeAfterDamage += Number(match[1]);
+      else if (/^Exhaustion을 얻을 때마다 1 적게/.test(part)) rules.situational.exhaustionLess += 1;
+      else if (/^전투 조우 승리 후 D6: 1–3이면 Toughness D4 회복/.test(part)) rules.situational.afterFightToughness += 1;
+      else if (/^야영 후 회복하는 Health \+D4/.test(part)) rules.situational.campHealth += 1;
+      else if (/^야영 후 회복하는 Sanity \+D4/.test(part)) rules.situational.campSanity += 1;
+      else if (/^광원 역할/.test(part)) rules.situational.light = true;
+      else if ((match = /^소지 한도 \+(\d+)/.exec(part))) rules.situational.carry += Number(match[1]);
+      else if (/^Breather 때 Tension Die를 낮추지 않음/.test(part)) rules.situational.keepTension = true;
       else if ((match = PARRY_ATTACK.exec(part))) rules.bonuses.push({ skill: 'Parry', value: Number(match[1]), source });
       else if (CHOSEN_SKILL.test(part)) rules.unassigned.push({ itemId: item.id, name: item.name, part, label: `${source} · ${part}` });
     }

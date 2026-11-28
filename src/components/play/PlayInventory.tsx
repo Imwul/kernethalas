@@ -7,6 +7,7 @@ import {
   type GearItem, type GearLedger, type PaperChange,
 } from '../../lib/play-inventory';
 import { PlayQuickGear } from './PlayQuickGear';
+import { PlayItemUse } from './PlayItemUse';
 import { baseIntegrity } from '../../lib/camp-gear';
 import { defaultGearLocation } from '../../lib/play-gear-effects';
 import '../../styles/play-inventory.css';
@@ -162,6 +163,7 @@ export function PlayInventory({ state, changes, roomId }: {
         pendingSection.current?.focus({ preventScroll: true });
         pendingSection.current?.scrollIntoView({ block: 'start' });
       }} />
+      <PlayItemUse />
       {editing && <GearEditor key={editing} item={editingItem} onSave={async (item, reason, original) => {
         const saved = await change((old) => {
           if (original && !sameGearItem(old.items.find(({ id }) => id === original.id), original)) {

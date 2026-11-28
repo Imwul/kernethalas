@@ -4,6 +4,8 @@ import { SKILL_PRESETS_SLOT, skillPresetName } from './play-skill';
 import { EMPTY_PLAY_ONGOING, PLAY_EFFECTS_SLOT, LINGERING_ENTRY_SLOT, LINGERING_RECORDED_SLOT, readPlayOngoing, type LingeringCondition, type PlayOngoing } from './play-effects';
 import { SKILL_GROWTH_SLOT, type GrowthSkill } from './skill-growth';
 import { CarriedGearContext, gearCheckRules, gearEffects, gearMaxBonus } from './play-gear-effects';
+import { activeItemEffects, ITEM_EFFECTS_SLOT } from './item-use';
+import { placeNumber, readItemEffects } from './play-item-effects';
 
 /**
  * What the player copies once from the paper sheet: name, level, XP, main weapon, defense, Masteries,
@@ -27,8 +29,9 @@ export const DIARY_GOAL_LIMIT = 3;
 export const XP_TO_LEVEL = 1000;
 
 export type CharacterMastery = { id: string; tier: number };
-export type Vitals = Partial<Record<'health' | 'healthMax' | 'toughness' | 'toughnessMax' | 'aether' | 'aetherMax', number>>;
-const VITAL_FIELDS = ['health', 'healthMax', 'toughness', 'toughnessMax', 'aether', 'aetherMax'] as const;
+/** tempToughness and tempSanity are spent before the real values (Vitality potion, Fragments). */
+export type Vitals = Partial<Record<'health' | 'healthMax' | 'toughness' | 'toughnessMax' | 'aether' | 'aetherMax' | 'tempToughness' | 'tempSanity', number>>;
+const VITAL_FIELDS = ['health', 'healthMax', 'toughness', 'toughnessMax', 'aether', 'aetherMax', 'tempToughness', 'tempSanity'] as const;
 /** Maximums raised (or lowered) by worn gear, added to the sheet's values. */
 export type MaxBonus = { health: number; toughness: number; aether: number; sanity: number };
 export const NO_MAX_BONUS: MaxBonus = { health: 0, toughness: 0, aether: 0, sanity: 0 };
@@ -55,6 +58,8 @@ export type PlayCharacter = {
   /** Madness table results so far (p.91); most of them stack */
   madness?: number[];
   perks?: string[];
+  /** Ability Points beyond level + 1 (Gloomheart Seed). */
+  bonusPoints?: number;
 };
 
 export const PERKS = ['Living Shadow', 'Lucky Find', 'Precision Striker', 'Scavenger', 'Scholar', 'Trap Buster'] as const;
@@ -81,7 +86,7 @@ const isName = (value: unknown) => typeof value === 'string' && value.trim().len
 
 export function isPlayCharacter(value: unknown): value is PlayCharacter {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const { name, level, xp, weapon, defense, masteries, amulet, goals, completedGoals, exhaustion, rotStage, sanity, sanityMax, madness, perks, vitals, ...rest } = value as Record<string, unknown>;
+  const { name, level, xp, weapon, defense, masteries, amulet, goals, completedGoals, exhaustion, rotStage, sanity, sanityMax, madness, perks, vitals, bonusPoints, ...rest } = value as Record<string, unknown>;
   if (Object.keys(rest).length) return false;
   if (name !== undefined && !(typeof name === 'string' && name.length <= 40)) return false;
   if (level !== undefined && !isLevel(level)) return false;
@@ -91,6 +96,7 @@ export function isPlayCharacter(value: unknown): value is PlayCharacter {
   if (rotStage !== undefined && !isCount(rotStage, 8)) return false;
   if (sanity !== undefined && !(Number.isSafeInteger(sanity) && Math.abs(sanity as number) <= 999)) return false;
   if (sanityMax !== undefined && !isCount(sanityMax, 999)) return false;
+  if (bonusPoints !== undefined && !isCount(bonusPoints, 99)) return false;
   if (vitals !== undefined && !(!!vitals && typeof vitals === 'object' && !Array.isArray(vitals)
     && Object.entries(vitals).every(([key, score]) => VITAL_FIELDS.some((field) => field === key)
       && Number.isSafeInteger(score) && Math.abs(score as number) <= 999))) return false;
@@ -114,7 +120,7 @@ export function isPlayCharacter(value: unknown): value is PlayCharacter {
 /** Ability Points: two at creation, one more per level (pp.21, 62). */
 export function abilityPoints(character: PlayCharacter) {
   const used = (character.masteries ?? []).reduce((total, { tier }) => total + tier, 0) + (character.amulet?.tier ?? 0);
-  const total = character.level === undefined ? undefined : character.level + 1;
+  const total = character.level === undefined ? undefined : character.level + 1 + (character.bonusPoints ?? 0);
   return { used, total, left: total === undefined ? undefined : total - used };
 }
 
@@ -163,22 +169,29 @@ export function currentVitals(character: PlayCharacter, room: RoomProgress, bonu
   const stored = character.vitals ?? {};
   const change = room.vitals ?? { health: 0, toughness: 0, aether: 0 };
   const max = (base: number | undefined, extra: number) => base === undefined ? undefined : Math.max(0, base + extra);
+  // Temporary Toughness takes the place's losses first.
+  const tempToughness = stored.tempToughness ?? 0;
+  const absorbed = change.toughness < 0 ? Math.min(tempToughness, -change.toughness) : 0;
   const healthMax = max(stored.healthMax, bonus.health);
   const toughnessMax = max(stored.toughnessMax, bonus.toughness);
   const aetherMax = max(stored.aetherMax, bonus.aether);
   return {
     health: vitalNow(stored.health, change.health, healthMax), healthMax,
-    toughness: vitalNow(stored.toughness, change.toughness, toughnessMax), toughnessMax,
+    toughness: vitalNow(stored.toughness, change.toughness + absorbed, toughnessMax), toughnessMax,
+    tempToughness: tempToughness - absorbed,
     aether: vitalNow(stored.aether, change.aether, aetherMax), aetherMax,
   };
 }
 
 export function currentProgress(character: PlayCharacter, room: RoomProgress, bonus: MaxBonus = NO_MAX_BONUS) {
   const raised = bonus.sanity && character.sanityMax !== undefined ? { ...character, sanityMax: character.sanityMax + bonus.sanity } : character;
-  const sanity = character.sanity === undefined ? undefined : character.sanity + room.sanity;
+  // Temporary Sanity takes the place's losses first.
+  const tempSanity = character.vitals?.tempSanity ?? 0;
+  const sanityAbsorbed = room.sanity < 0 ? Math.min(tempSanity, -room.sanity) : 0;
+  const sanity = character.sanity === undefined ? undefined : character.sanity + room.sanity + sanityAbsorbed;
   character = raised;
   return {
-    vitals: currentVitals(character, room, bonus),
+    vitals: { ...currentVitals(character, room, bonus), tempSanity: tempSanity - sanityAbsorbed },
     xp: character.xp === undefined ? undefined : Math.max(0, character.xp + room.xp),
     exhaustion: character.exhaustion === undefined ? undefined : Math.max(0, character.exhaustion + room.exhaustion),
     sanity: sanity === undefined ? undefined : Math.max(0, character.sanityMax === undefined ? sanity : Math.min(sanity, character.sanityMax)),
@@ -193,8 +206,10 @@ export function foldRoomProgress(character: PlayCharacter, room: RoomProgress, b
   const { health, toughness, aether } = now.vitals;
   // Core p.18: all Aether is replenished on entering a new room.
   const refilled = now.vitals.aetherMax ?? aether;
+  const { tempToughness, tempSanity } = now.vitals;
   const vitals = character.vitals && { ...character.vitals,
-    ...(health !== undefined ? { health } : {}), ...(toughness !== undefined ? { toughness } : {}), ...(refilled !== undefined ? { aether: refilled } : {}) };
+    ...(health !== undefined ? { health } : {}), ...(toughness !== undefined ? { toughness } : {}), ...(refilled !== undefined ? { aether: refilled } : {}),
+    ...(character.vitals.tempToughness !== undefined ? { tempToughness } : {}), ...(character.vitals.tempSanity !== undefined ? { tempSanity } : {}) };
   return {
     ...character,
     ...(now.xp !== undefined ? { xp: Math.min(now.xp, 1_000_000) } : {}),
@@ -213,7 +228,11 @@ export function usePlayCharacter() {
   if (!play) return null;
   const gear = gearEffects(carried);
   const character = (play.slots[PLAY_CHARACTER_SLOT] as PlayCharacter | undefined) ?? EMPTY_CHARACTER;
-  const gearRules = gearCheckRules(carried);
+  const itemEffects = activeItemEffects(readItemEffects(play.slots), placeNumber(play.slots));
+  // Lasting item effects (Strength potion, mirror shard, …) add to checks like worn gear does.
+  const wornRules = gearCheckRules(carried);
+  const gearRules = { ...wornRules, bonuses: [...wornRules.bonuses,
+    ...itemEffects.flatMap(({ name, bonuses }) => (bonuses ?? []).map(({ skill, value }) => ({ skill, value, source: name })))] };
   // Worn gear raising a maximum (Sanity, Health, Toughness, Aether) adds to the maximum written on the sheet.
   // Madness result 3 lowers maximum Toughness by 1 each time (p.91).
   const gearBonus = gearMaxBonus(gearRules);
@@ -269,6 +288,7 @@ export function usePlayCharacter() {
       write(LINGERING_ENTRY_SLOT, []);
       write(LINGERING_RECORDED_SLOT, null);
       write(SKILL_GROWTH_SLOT, []);
+      write(ITEM_EFFECTS_SLOT, []);
     },
     snapshot(): SurvivorSnapshot {
       return { character, presets, continuity: {

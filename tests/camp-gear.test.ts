@@ -83,6 +83,6 @@ describe('tracked Health, Toughness and Aether', async () => {
       item('Weapon Saber · Uncommon · 피해를 주면 다음 턴까지 Dodge +10', { location: 'equipped' }),
     ]);
     expect(rules.maxima).toEqual({ health: 5, toughness: 10, aether: -5 });
-    expect(rules.situational).toEqual({ doorForce: 20, dodgeAfterDamage: 10 });
+    expect(rules.situational).toMatchObject({ doorForce: 20, dodgeAfterDamage: 10 });
   });
 });

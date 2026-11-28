@@ -1,3 +1,4 @@
+import { usePlayCharacter } from '../../lib/play-character';
 import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import {
   CARRY_TYPES, MAGIC_SALE, MERCHANT_STOCK, carryingSpace, magicPrices, merchantPrices, readEquipmentCount, tradeTotals,
@@ -41,7 +42,8 @@ function CarryingCalculator({ inventory }: { inventory?: GearItem[] }) {
   const { current, loot, backpack, pouches } = draft;
   const currentCounts = readCounts(current);
   const lootCounts = readCounts(loot);
-  const space = currentCounts && lootCounts && carryingSpace(currentCounts, lootCounts, backpack, pouches);
+  const extraSlots = usePlayCharacter()?.gearRules.situational.carry ?? 0;
+  const space = currentCounts && lootCounts && carryingSpace(currentCounts, lootCounts, backpack, pouches, extraSlots);
 
   const countField = (key: 'current' | 'loot', type: CarryType, label: string) => (
     <input
@@ -84,7 +86,7 @@ function CarryingCalculator({ inventory }: { inventory?: GearItem[] }) {
       </table>
       {space ? (
         <dl className="play-equipment-totals" aria-label="소지칸 계산 결과">
-          <div><dt>최대 소지</dt><dd>{space.capacity}칸</dd></div>
+          <div><dt>최대 소지</dt><dd>{space.capacity}칸{extraSlots > 0 && ` (착용 장비 +${extraSlots})`}</dd></div>
           <div><dt>획득 전</dt><dd>{slotDifference(space.capacity - space.before)}</dd></div>
           <div><dt>획득 후</dt><dd>{slotDifference(space.capacity - space.after)}</dd></div>
         </dl>

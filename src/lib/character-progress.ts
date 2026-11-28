@@ -38,9 +38,13 @@ export function sanityChange(text: string, extraLoss = 0) {
   return total;
 }
 
-export function exhaustionChange(text: string) {
+/** `less`: worn gloves that make each Exhaustion gain 1 smaller (never below 1). */
+export function exhaustionChange(text: string, less = 0) {
   let total = 0;
-  for (const match of text.matchAll(EXHAUSTION)) total += (match[1] === '+' ? 1 : -1) * Number(match[2]);
+  for (const match of text.matchAll(EXHAUSTION)) {
+    const amount = Number(match[2]);
+    total += match[1] === '+' ? (amount > 0 ? Math.max(1, amount - less) : 0) : -amount;
+  }
   return total;
 }
 
@@ -49,8 +53,11 @@ export function exhaustionChange(text: string) {
  * make every Sanity loss 1 larger and every XP gain 10 smaller per result.
  */
 export function roomProgress(sheet: readonly SheetLine[], xpSpent = 0,
-  { xpLoss = 0, extraSanityLoss = 0, goals = {}, madnessTiming = [] }: {
+  { xpLoss = 0, extraSanityLoss = 0, goals = {}, madnessTiming = [], exhaustionLess = 0, sanityImmune = false }: {
     xpLoss?: number; extraSanityLoss?: number; goals?: Record<string, number>; madnessTiming?: MadnessTiming[];
+    exhaustionLess?: number;
+    /** An item makes the PC immune to Sanity loss in this place (Fragment 13). */
+    sanityImmune?: boolean;
   } = {}): RoomProgress {
   const xpItems: string[] = [];
   const exhaustionItems: string[] = [];
@@ -68,9 +75,10 @@ export function roomProgress(sheet: readonly SheetLine[], xpSpent = 0,
     const gained = xpGain(text);
     const penalty = Math.max(0, xpLoss - (exemptions[7].get(id) ?? 0) * 10);
     if (gained) { xp += Math.max(0, gained - penalty); xpItems.push(text); }
-    const changed = exhaustionChange(text);
+    const changed = exhaustionChange(text, exhaustionLess);
     if (changed) { exhaustion += changed; exhaustionItems.push(text); }
-    const mind = sanityChange(text, Math.max(0, extraSanityLoss - (exemptions[4].get(id) ?? 0)));
+    const rawMind = sanityChange(text, Math.max(0, extraSanityLoss - (exemptions[4].get(id) ?? 0)));
+    const mind = sanityImmune ? Math.max(0, rawMind) : rawMind;
     if (mind) { sanity += mind; sanityItems.push(text); }
     for (const key of VITAL_KEYS) vitals[key] += vitalChange(text, key);
   }

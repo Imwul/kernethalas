@@ -17,6 +17,7 @@ import { JournalRoll } from './LootJournal';
 import { PlayDieHint } from './play/PlayDieHints';
 import '../styles/camp-calculator.css';
 import { RollButton } from './RollButton';
+import { PhysicalDiceRoll } from './PhysicalDiceRoll';
 import { ChoiceButtons } from './ChoiceButtons';
 
 function readInteger(raw: string, signed = false) {
@@ -137,6 +138,11 @@ export function CampCalculator({ onEncounter, encounterResolved, domainDarkness,
   const [sanityDie, setSanityDie] = usePlayDraftState('camp-sanity-die', draft.sanityDie);
   const [encounterKey, setEncounterKey] = usePlayDraftState('camp-encounter-key', '');
   const [activitiesOpen, setActivitiesOpen] = usePlayDraftState('camp-activities-open', false);
+  // Worn properties: "야영 후 회복하는 Health/Sanity +D4" (pp.226–228), one D4 per property.
+  const [gearCamp, setGearCamp] = usePlayDraftState<{ health: number | null; sanity: number | null }>('camp-gear-recovery', { health: null, sanity: null });
+  const campWearer = usePlayCharacter();
+  const campHealthDice = campWearer?.gearRules.situational.campHealth ?? 0;
+  const campSanityDice = campWearer?.gearRules.situational.campSanity ?? 0;
   const [recoveryOpen, setRecoveryOpen] = usePlayDraftState('camp-recovery-open', false);
   const setField = <K extends keyof CampDraft>(key: K, value: CampDraft[K]) => {
     setDraft((previous) => ({ ...previous, [key]: value }));
@@ -227,10 +233,12 @@ export function CampCalculator({ onEncounter, encounterResolved, domainDarkness,
       if (result.benefits === 'full') sheet.push({ id: 'camp:health', text: 'Health +1 (야영)' });
       sheet.push({ id: 'camp:sanity', text: `Sanity ${amounts.sanityRecovery} (야영)` },
         { id: 'camp:exhaustion', text: `Exhaustion ${amounts.exhaustion} (야영 회복)` });
+      if (gearCamp.health !== null) sheet.push({ id: 'camp:gear-health', text: `Health +${gearCamp.health} (장비 속성 · 야영)` });
+      if (gearCamp.sanity !== null) sheet.push({ id: 'camp:gear-sanity', text: `Sanity +${gearCamp.sanity} (장비 속성 · 야영)` });
     }
     const outcome = result.passed ? '성공' : needsEncounter ? '실패 · 조우 대기' : '실패 · 조우 종료';
     return { summary: `야영 D20 ${roll} ${signed(plan.check)} = ${result.total} (${outcome})`, sheet, canCompleteRest: !needsEncounter, preview };
-  }, [plan, result, roll, needsEncounter, lostToughness, sanityDie, treated, attuneSelection, attuneNames, repairSelection]);
+  }, [plan, result, roll, needsEncounter, lostToughness, sanityDie, treated, attuneSelection, attuneNames, repairSelection, gearCamp]);
   useEffect(() => { onReport?.(report); }, [onReport, report]);
   // With Toughness tracked, the amount lost is read once the benefits apply (before this camp's own recovery line counts).
   const pc = usePlayCharacter();
@@ -440,6 +448,16 @@ export function CampCalculator({ onEncounter, encounterResolved, domainDarkness,
               sanityDie={sanityDie} setSanityDie={setSanityDie}
               open={recoveryOpen} onOpen={setRecoveryOpen} showRollControls={!!onReport}
             />
+          )}
+          {result.benefits !== 'unclear' && !needsEncounter && onReport && campHealthDice > 0 && (
+            <PhysicalDiceRoll label="장비 속성 · 야영 Health 회복" dice={`${campHealthDice}D4`}
+              onValue={(value) => setGearCamp((previous) => ({ ...previous, health: value.total }))}
+              resultText={(value) => `Health +${value.total}`} />
+          )}
+          {result.benefits !== 'unclear' && !needsEncounter && onReport && campSanityDice > 0 && (
+            <PhysicalDiceRoll label="장비 속성 · 야영 Sanity 회복" dice={`${campSanityDice}D4`}
+              onValue={(value) => setGearCamp((previous) => ({ ...previous, sanity: value.total }))}
+              resultText={(value) => `Sanity +${value.total}`} />
           )}
         </>
       )}

@@ -79,6 +79,8 @@ export function PlayVitals() {
           );
         })}
       </div>
+      {(vitals.tempToughness ?? 0) > 0 && <p className="play-exhaustion-note">임시 Toughness {vitals.tempToughness} · 피해를 먼저 받습니다.</p>}
+      {(vitals.tempSanity ?? 0) > 0 && <p className="play-exhaustion-note">임시 Sanity {vitals.tempSanity} · Sanity 손실을 먼저 받습니다.</p>}
       {!tracked && <p className="play-exhaustion-note">시트의 값을 한 번 적어 두면 피해·회복 기록이 자동으로 반영됩니다.</p>}
       {echo && <div className="play-alert is-danger" role="alert">
         <p className="play-alert-title status-label"><StatusIcon kind="death" />Health 0 · Echo of Resurgence</p>

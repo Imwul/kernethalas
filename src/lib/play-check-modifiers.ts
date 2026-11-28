@@ -28,7 +28,7 @@ export function pcCheckModifiers(pc: Character, skill: string, perk?: 'Scholar' 
       ...(perk ? [`${perk} · 유리`] : []),
       ...(thirdEye ? ['Third Eye of Emaricus · 유리'] : []),
       ...gear.advantage.map((source) => `${source} · 유리`),
-      ...gear.fixed.map(({ label, value }) => `${label} · ${skill === 'Initiative' ? 'Initiative' : skill} +${value}`),
+      ...gear.fixed.map(({ label, value }) => `${label} · ${skill} ${value < 0 ? '−' : '+'}${Math.abs(value)}`),
       ...(disadvantage && advantage ? ['둘 다 해당 · 직접 고르세요'] : []),
       ...(madness ? [`광기 · ${skill} −${madness}`] : []),
     ],

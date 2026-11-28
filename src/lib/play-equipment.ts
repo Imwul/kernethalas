@@ -25,7 +25,8 @@ function usedSlots({ normal, heavy, light, coins, gems }: CarryCounts) {
   return Number.isSafeInteger(used) ? used : null;
 }
 
-export function carryingSpace(current: CarryCounts, loot: CarryCounts, backpack: boolean, pouches: number) {
+/** `extra`: worn magic items with "소지 한도 +10" (pp.225–226). */
+export function carryingSpace(current: CarryCounts, loot: CarryCounts, backpack: boolean, pouches: number, extra = 0) {
   const combined = {
     normal: current.normal + loot.normal,
     heavy: current.heavy + loot.heavy,
@@ -37,7 +38,7 @@ export function carryingSpace(current: CarryCounts, loot: CarryCounts, backpack:
   const before = usedSlots(current);
   const after = usedSlots(combined);
   if (before === null || after === null) return null;
-  return { capacity: 10 + (backpack ? 20 : 0) + pouches * 5, before, after };
+  return { capacity: 10 + (backpack ? 20 : 0) + pouches * 5 + extra, before, after };
 }
 
 interface PricedItem { id: string; name: string; price: number }

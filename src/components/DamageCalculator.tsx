@@ -219,7 +219,8 @@ function PcDamageApplication({ amount, type, restored }: { amount: number | null
   const [directHealth, setDirectHealth] = usePlayDraftState('damage-direct-health', false);
   const [recorded, setRecorded] = usePlayDraftState<string | null>('damage-recorded', null);
   // The tracked Toughness fills the field until the player types another value.
-  const tracked = pc?.vitals.toughness;
+  // Temporary Toughness is spent first, so it counts toward what the hit can take before Health.
+  const tracked = pc?.vitals.toughness === undefined ? undefined : pc.vitals.toughness + (pc.vitals.tempToughness ?? 0);
   const shownToughness = toughnessText === '' && tracked !== undefined ? String(tracked) : toughnessText;
   const toughness = readInteger(shownToughness, 0);
   const loss = amount !== null && (directHealth || toughness !== null)

@@ -21,6 +21,8 @@ import { PlayFocusMode } from '../components/play/PlayFocus';
 import { PlayInventory, useGearLedger } from '../components/play/PlayInventory';
 import { splitPcDamage } from '../lib/damage';
 import { CarriedGearContext, GearEffectContext, gearCheckRules, gearMaxBonus } from '../lib/play-gear-effects';
+import { activeItemEffects, itemEffectLines, ITEM_EFFECTS_SLOT } from '../lib/item-use';
+import { carryItemEffects, placeNumber, readItemEffects } from '../lib/play-item-effects';
 import { PlayIntroDomain, type IntroStart } from '../components/play/PlayIntroDomain';
 import { PlayOngoingEffects } from '../components/play/PlayOngoingEffects';
 import { findPaperCorrections, paperReceiptKey, PlayPaperCorrections, type PaperReceipt } from '../components/play/PlayPaperCorrections';
@@ -629,7 +631,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
     draft.replaceRoom({ domains: nextDomains, domainId: nextDomain, roomNumber: roomNumber + 1,
       roomLedgerId: crypto.randomUUID(), initialTension: tension, [SKILL_GROWTH_SLOT]: pendingGrowth,
       [PAPER_MAP_SLOT]: archiveMapClueSources(paperMap, draft.slots, discard), [PLAY_TIMELINE_SLOT]: nextTimeline, [PLAY_EFFECTS_SLOT]: ongoing,
-      [PLAY_PENDING_ROLLS_SLOT]: pendingRolls, [SKILL_PRESETS_SLOT]: draft.slots[SKILL_PRESETS_SLOT] ?? {},
+      [PLAY_PENDING_ROLLS_SLOT]: pendingRolls, [ITEM_EFFECTS_SLOT]: carryItemEffects(draft.slots, roomNumber + 1), [SKILL_PRESETS_SLOT]: draft.slots[SKILL_PRESETS_SLOT] ?? {},
       [PLAY_LIGHT_SLOT]: light && { remaining: light.remaining, included: [] },
       [PLAY_SESSION_SLOT]: carrySessionIntent(session),
       [LINGERING_ENTRY_SLOT]: carry ? ongoing.conditions : draft.slots[LINGERING_ENTRY_SLOT] ?? [],
@@ -703,6 +705,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
   const characterLogSlot = draft.slots[CHARACTER_LOG_SLOT];
   const characterLog: PaperChange[] = Array.isArray(characterLogSlot) ? characterLogSlot.filter((item): item is PaperChange =>
     !!item && typeof item === 'object' && typeof item.id === 'string' && typeof item.text === 'string') : [];
+  const wornRules = gearCheckRules(gear.ledger.items);
   // The intro start's damage comes off the Toughness carried into this place first (p.81), once it is tracked.
   const introSplit = (damage: number) => {
     const stored = draft.slots[PLAY_CHARACTER_SLOT];
@@ -726,6 +729,8 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
     ...damageRows,
     ...Object.entries(masterySheet).flatMap(([id, items]) => items.map((item) => ({ ...item, id: `${id}:${item.id}` }))),
     ...characterLog,
+    // Lasting item effects that change something every place (the cursed bandage).
+    ...itemEffectLines(readItemEffects(draft.slots), placeNumber(draft.slots)),
   ];
   const savedCharacter = draft.slots[PLAY_CHARACTER_SLOT];
   const pcRecord = isPlayCharacter(savedCharacter) ? savedCharacter : undefined;
@@ -743,11 +748,13 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
       xpLoss: pcMadness.xpLoss, extraSanityLoss: pcMadness.extraSanityLoss,
       goals: Object.fromEntries(Object.entries(baselineGoals).map(([key, value]) => [key, Math.max(0, value - (priorSurvivor?.goals[key] ?? 0))])),
       madnessTiming: draft.slots[MADNESS_TIMING_SLOT] as MadnessTiming[] | undefined,
+      exhaustionLess: wornRules.situational.exhaustionLess,
+      sanityImmune: activeItemEffects(readItemEffects(draft.slots), placeNumber(draft.slots)).some(({ sanityImmune }) => sanityImmune),
     }),
     baseline: { lineIds: [...new Set(sheet.map(({ id }) => id))], xpSpent, goals: baselineGoals },
     priorSurvivor,
   };
-  const gearBonus = gearMaxBonus(gearCheckRules(gear.ledger.items));
+  const gearBonus = gearMaxBonus(wornRules);
   const gearMax = { ...gearBonus, toughness: gearBonus.toughness - pcMadness.toughnessMax,
     aether: gearBonus.aether - ongoing.abilities.reduce((total, { reserved }) => total + (reserved ?? 0), 0) };
   const pcSheetMax = pcRecord?.sanityMax === undefined ? undefined : pcRecord.sanityMax + gearMax.sanity;

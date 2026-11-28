@@ -5,8 +5,10 @@ import { creatureSpoilsTables } from '../../lib/creature-combat';
 import type { RequiredExplorationRoll } from '../../lib/exploration-follow-up';
 import { journalRow } from '../../lib/loot-journal';
 import { usePlayCharacter } from '../../lib/play-character';
+import { useCarriedGear } from '../../lib/play-gear-effects';
 import { PlayDraftScope, useClearPlayDraftScope, usePlayDraft, usePlayDraftScope, usePlayDraftState, usePlayRoll } from '../../lib/play-draft';
 import { usePlayOngoingEffects } from '../../lib/play-effects';
+import { useItemEffects } from '../../lib/play-item-effects';
 import { gearCount, gearKey, type GearEffect, type GearItem, type PaperChange } from '../../lib/play-inventory';
 import { BREATHER_LIGHT_COST, EMPTY_SUPPLIES, afterLightCost, lightRemaining, readPlayLight, type PlaySupplies } from '../../lib/play-light';
 import { playAction } from '../../lib/play-roll-history';
@@ -109,8 +111,10 @@ export function PlayWrapUp({
   const draft = usePlayDraft();
   const scope = usePlayDraftScope();
   const pc = usePlayCharacter();
+  const carried = useCarriedGear();
   const commit = usePlayRoll();
   const ongoing = usePlayOngoingEffects();
+  const itemEffects = useItemEffects();
   const [pane, setPane] = usePlayDraftState<Pane>('pane', 'loot');
   const [survivalPane, setSurvivalPane] = usePlayDraftState<SurvivalPane>('survival-pane', 'treatment');
   const [paneBattle, setPaneBattle] = usePlayDraftState('pane-battle', '');
@@ -118,12 +122,16 @@ export function PlayWrapUp({
   const [survival, setSurvival] = useState<SurvivalReport>(EMPTY_SURVIVAL);
   const [lootReports, setLootReports] = usePlayDraftState<Record<string, LootReport>>('loot-reports', {});
   const [breatherRoll, setBreatherRoll] = usePlayDraftState<number | null>('breather-roll', null);
-  const [keepTension, setKeepTension] = usePlayDraftState('breather-keep-tension', false);
+  // A worn ring property keeps the Tension Die from dropping on a breather (p.228).
+  const [keepTension, setKeepTension] = usePlayDraftState('breather-keep-tension', pc?.gearRules.situational.keepTension ?? false);
   const [lowTension, setLowTension] = usePlayDraftState<TensionDie | null>('breather-low-tension', null);
   const [breatherCheck, setBreatherCheck] = usePlayDraftState<TensionResult | null>('breather-tension-check', null);
   const [darknessRoll, setDarknessRoll] = usePlayDraftState<number | null>('breather-darkness-roll', null);
   const [darknessFollow, setDarknessFollow] = useState(EMPTY_FOLLOW_UP);
   const [recovery, setRecovery] = usePlayDraftState<number | null>(`${battleId}:recovery`, null);
+  const blade = carried?.some((item) => item.count > 0 && item.integrity !== 'broken' && /^ethereal requiem blade$/i.test(item.name.split(' · ')[0].trim())) ?? false;
+  const recoveryProperties = pc?.gearRules.situational.afterFightToughness ?? 0;
+  const [gearRecovery, setGearRecovery] = usePlayDraftState<{ d6: number | null; d4: number | null }>(`${battleId}:gear-recovery`, { d6: null, d4: null });
   const [sanity, setSanity] = usePlayDraftState<Record<string, number>>(`${battleId}:overseer-sanity`, {});
   const [armorReport, setArmorReport] = usePlayDraftState(`${battleId}:armor-report`, '');
   const [armorRolls, setArmorRolls] = usePlayDraftState<ArmorRolls>(`${battleId}:armor-checks`, EMPTY_ARMOR);
@@ -235,6 +243,12 @@ export function PlayWrapUp({
         result.push({ id: `${battleId}:sanity:${id}`, text: `Sanity +${sanity[id]} (${name} 처치)` });
       }
       if (victoryIds && victoryXp) result.push({ id: `${battleId}:xp`, text: `XP +${victoryXp} (승리)` });
+      // Core p.236: the Ethereal Requiem Blade restores 1 Sanity after a won Combat Encounter.
+      if (victoryIds && victoryXp && blade) result.push({ id: `${battleId}:requiem`, text: 'Sanity +1 (Ethereal Requiem Blade)' });
+      // A worn property (p.225–226): after a won fight, D6 1–3 restores D4 Toughness.
+      if (victoryIds && victoryXp && gearRecovery.d6 !== null && gearRecovery.d6 <= 3 && gearRecovery.d4 !== null) {
+        result.push({ id: `${battleId}:gear-toughness`, text: `Toughness +${gearRecovery.d4} (장비 속성 · 승리 후)` });
+      }
     }
     for (const { id, owner } of [...manualSlots, ...battleSlots]) {
       const loot = lootReports[id];
@@ -242,7 +256,7 @@ export function PlayWrapUp({
     }
     return result;
   }, [camp.sheet, survival.sheet, darknessItems, breatherRoll, combatEnded, recovery, battleId, armorReport,
-    armorChanges, bosses, sanity, victoryIds, victoryXp, battleSlots, lootReports]);
+    armorChanges, bosses, sanity, victoryIds, victoryXp, battleSlots, lootReports, blade, gearRecovery]);
 
   useEffect(() => { onBreatherDarknessChange?.(darknessForDomain); }, [onBreatherDarknessChange, darknessForDomain]);
   useEffect(() => { onBreatherTensionChange?.(nextTension); }, [onBreatherTensionChange, nextTension]);
@@ -434,7 +448,10 @@ export function PlayWrapUp({
           attunementBlocked={campAttunementBlocked} inventory={inventory} onReport={setCamp} />
         <p className="play-wrap-note"><XRef id="once-per-rest">Once per Rest와 Once per Camp Rest</XRef> 능력의 사용 가능 여부를 확인하세요.</p>
         {campRestId && <button type="button" className="btn ghost play-wrap-clear" disabled={draft?.slots.confirmedCamp === campRestId}
-          onClick={() => commit(() => ongoing.confirmRest('camp', campRestId), playAction('야영 완료'))}>
+          onClick={() => commit(() => {
+            ongoing.confirmRest('camp', campRestId);
+            itemEffects.endCampEffects();
+          }, playAction('야영 완료'))}>
           {draft?.slots.confirmedCamp === campRestId ? '야영 완료됨' : '야영 완료 확인'}</button>}
         <div className="play-wrap-links">
           <button className="btn ghost" type="button" onClick={() => openSurvival('growth')}>야영 기술 성장</button>
@@ -448,6 +465,15 @@ export function PlayWrapUp({
         <div className="play-wrap-slot" id={`${paneId}-recovery`} hidden={active !== 'recovery'}>
           <JournalRoll key={battleId} die="D4" label="전투 후 Toughness 회복" rollContext={battleId} value={recovery} onValue={setRecovery}
             resultText={recovery !== null ? `Toughness +${recovery}` : undefined} />
+          {!!victoryXp && recoveryProperties > 0 && <>
+            <JournalRoll key={`${battleId}:gear-d6`} die="D6" label="장비 속성 · 승리 후 회복" rollContext={battleId} value={gearRecovery.d6}
+              onValue={(d6) => setGearRecovery({ d6, d4: null })}
+              resultText={gearRecovery.d6 === null ? undefined : gearRecovery.d6 <= 3 ? '1–3 · Toughness D4 회복' : '4–6 · 회복 없음'} />
+            {gearRecovery.d6 !== null && gearRecovery.d6 <= 3 && <JournalRoll key={`${battleId}:gear-d4`} die="D4" label="장비 속성 · Toughness 회복"
+              rollContext={battleId} value={gearRecovery.d4} onValue={(d4) => setGearRecovery({ ...gearRecovery, d4 })}
+              resultText={gearRecovery.d4 === null ? undefined : `Toughness +${gearRecovery.d4}`} />}
+          </>}
+          {!!victoryXp && blade && <p className="play-wrap-note">Ethereal Requiem Blade · 승리 후 Sanity +1을 기록했습니다.</p>}
           {bosses.map(({ id, name }) => <JournalRoll key={`${battleId}:${id}`} die="D4" label={`${name} 처치 후 Sanity 회복`} rollContext={`${battleId}:${id}`}
             value={sanity[id] ?? null} onValue={(value) => setSanity((previous) => ({ ...previous, [id]: value }))}
             resultText={sanity[id] ? `Sanity +${sanity[id]}` : undefined} />)}

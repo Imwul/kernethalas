@@ -19,6 +19,7 @@ import { StatusIcon } from '../StatusIcon';
 import { PlayExhaustion } from './PlayExhaustion';
 import { PlaySanity } from './PlaySanity';
 import { PlayVitals } from './PlayVitals';
+import { PlayItemUse } from './PlayItemUse';
 import '../../styles/edge-toggle.css';
 import '../../styles/play-character.css';
 
@@ -195,6 +196,7 @@ function CharacterSheet({ onCreate }: { onCreate?: () => void }) {
       <div className="play-character-section" hidden={section !== 'state'} role="group" aria-label="상태">
         {onCreate && <DeathCheck onCreate={onCreate} />}
         <PlayVitals />
+        <PlayItemUse />
         <GearEffectList />
         <PlayExhaustion />
         <PlaySanity onDeath={() => setSection('state')} />

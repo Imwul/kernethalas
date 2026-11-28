@@ -69,7 +69,7 @@ test('confirmed PC encounter and attack doubles reach camp with the correct skil
   const wrap = page.getByRole('region', { name: '휴식과 전리품 정리' });
   await wrap.getByRole('button', { name: '야영', exact: true }).click();
   const pending = wrap.getByRole('group', { name: '야영 성장 대기' });
-  await expect(pending).toContainText('Stealth · Perception · Bladed Weapons · Dodge');
+  await expect(pending.locator('.play-growth-chip')).toHaveText(['Stealth처리함', 'Perception처리함', 'Bladed Weapons처리함', 'Dodge처리함']);
   await expect(pending).not.toContainText('Resolve');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
