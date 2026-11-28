@@ -115,3 +115,57 @@ test('worn magic properties raise the matching check and show on the character t
   await expect(effects).toContainText('Ring · Perception +10 (판정에 자동 반영)');
   await expect(effects).toContainText('최대 Sanity +5');
 });
+
+test('tracked Health and Toughness take recorded damage and add worn maximums', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/play');
+  const gear = await openDrawer(page, '장비');
+  await gear.getByRole('button', { name: '장비 추가', exact: true }).click();
+  const form = gear.getByRole('form', { name: '장비 등록' });
+  await textbox(form, '품목 이름').fill('Vitalbane Cinch');
+  await form.getByRole('combobox', { name: '보관 위치' }).selectOption('equipped');
+  await form.getByRole('button', { name: '장부에 저장' }).click();
+  await closeDrawer(page);
+
+  const drawer = await openDrawer(page, '캐릭터');
+  await drawer.getByRole('group', { name: '캐릭터 항목' }).getByRole('button', { name: /^상태/ }).click();
+  const vitals = drawer.getByRole('region', { name: 'Health · Toughness · Aether' });
+  await textbox(vitals, '최대 Health').fill('17');
+  await textbox(vitals, '현재 Health').fill('12');
+  await textbox(vitals, '최대 Toughness').fill('25');
+  await textbox(vitals, '현재 Toughness').fill('2');
+  await expect(vitals).toContainText('최대치에 장비 +5 포함');
+  await closeDrawer(page);
+  const bar = page.getByRole('group', { name: '캐릭터 상태와 경고' });
+  await expect(bar).toContainText('HP 12/17');
+
+  await go(page, '조우·전투');
+  const combat = page.getByRole('region', { name: '조우와 전투 도구' });
+  await choose(combat, '조우 방식', 'search');
+  await combat.getByRole('searchbox', { name: '생물 이름', exact: true }).fill('Fangvine');
+  await combat.getByRole('button', { name: 'Fangvine', exact: true }).click();
+  await combat.getByRole('region', { name: '전투 바로가기', exact: true }).getByRole('button', { name: '적 행동 D6', exact: true }).click();
+  const card = combat.getByRole('region', { name: '전투 카드' });
+  await textbox(card, '직접 굴린 값').fill('3');
+  await card.getByRole('button', { name: '확인', exact: true }).click();
+  const attack = card.getByRole('region', { name: '적 공격' });
+  await textbox(attack, '방어자 수치').fill('50');
+  await textbox(attack, '공격자 D100').fill('31');
+  await textbox(attack, '방어자 D100').fill('79');
+  const location = card.getByRole('region', { name: 'PC 명중 부위' });
+  await textbox(location, '직접 굴린 값').fill('10');
+  await location.getByRole('button', { name: '확인', exact: true }).click();
+  const damage = card.getByRole('region', { name: 'PC 받는 피해 계산기' });
+  const pool = damage.getByRole('group', { name: /Thorned Assault 피해/ });
+  await textbox(pool, '직접 굴린 값').fill('4');
+  await pool.getByRole('button', { name: '확인', exact: true }).click();
+  await textbox(damage, '대상 부위 Armor').fill('0');
+  // The tracked Toughness fills the field.
+  await expect(textbox(damage, '현재 Toughness')).toHaveValue('2');
+  const apply = damage.getByRole('region', { name: 'PC 피해 적용' });
+  await expect(apply.locator('dd')).toHaveText(['−2', '−2']);
+  await apply.getByRole('button', { name: '캐릭터에 피해 반영' }).click();
+  await expect(bar).toContainText('HP 10/17');
+  await expect(apply.getByRole('button', { name: '캐릭터에 반영됨' })).toBeDisabled();
+  await expect(apply.locator('dd')).toHaveText(['−2', '−2']);
+});

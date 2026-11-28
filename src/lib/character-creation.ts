@@ -305,6 +305,11 @@ export function creationRecord(draft: CreationDraft): { character: PlayCharacter
       goals: draft.goals.map((name) => ({ name, progress: 0 })),
       exhaustion: 0,
       ...(draft.attributes.Sanity ? { sanity: draft.attributes.Sanity.total, sanityMax: draft.attributes.Sanity.total } : {}),
+      ...(draft.attributes.Health || draft.attributes.Toughness || draft.attributes.Aether ? { vitals: {
+        ...(draft.attributes.Health ? { health: draft.attributes.Health.total, healthMax: draft.attributes.Health.total } : {}),
+        ...(draft.attributes.Toughness ? { toughness: draft.attributes.Toughness.total, toughnessMax: draft.attributes.Toughness.total } : {}),
+        ...(draft.attributes.Aether ? { aether: draft.attributes.Aether.total, aetherMax: draft.attributes.Aether.total } : {}),
+      } } : {}),
     },
     skills: { ...scores, ...(resistance ?? {}) },
   };

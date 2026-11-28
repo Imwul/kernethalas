@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { masteryCatalog } from '../../content/entries/masteries';
 import { goalByName, type GearLine } from '../../lib/character-creation';
 import { COUNTED_GOALS } from '../../lib/character-progress';
@@ -13,10 +13,12 @@ import { GROWTH_SKILLS } from '../../lib/skill-growth';
 import { CharacterCreator, GoalCards, perkText } from '../CharacterCreator';
 import { MasteryBrowser, MasteryNodeDetail, MasteryTree, tierNumeral } from '../MasteryTree';
 import { TogglePanel } from '../TogglePanel';
-import { gearEffectLines } from '../../lib/play-gear-effects';
+import { GearEffectContext, gearEffectLines } from '../../lib/play-gear-effects';
+import { ChoiceButtons } from '../ChoiceButtons';
 import { StatusIcon } from '../StatusIcon';
 import { PlayExhaustion } from './PlayExhaustion';
 import { PlaySanity } from './PlaySanity';
+import { PlayVitals } from './PlayVitals';
 import '../../styles/edge-toggle.css';
 import '../../styles/play-character.css';
 
@@ -192,6 +194,7 @@ function CharacterSheet({ onCreate }: { onCreate?: () => void }) {
       </div>
       <div className="play-character-section" hidden={section !== 'state'} role="group" aria-label="상태">
         {onCreate && <DeathCheck onCreate={onCreate} />}
+        <PlayVitals />
         <GearEffectList />
         <PlayExhaustion />
         <PlaySanity onDeath={() => setSection('state')} />
@@ -444,23 +447,28 @@ function Perks() {
 /** Gear in the ledger whose rule the desk applies (or keeps in view) without a manual toggle. */
 function GearEffectList() {
   const pc = usePlayCharacter();
+  const postEffect = useContext(GearEffectContext);
   if (!pc) return null;
-  const { bonuses, advantages, sanityMax, unassigned } = pc.gearRules;
+  const { bonuses, advantages, sanityMax, maxima, unassigned } = pc.gearRules;
   const lines = [
     ...gearEffectLines(pc.gear),
     ...bonuses.map(({ skill, value, source }) => `${source} · ${skill} +${value} (판정에 자동 반영)`),
     ...advantages.map(({ skill, source }) => `${source} · ${skill} 유리 (판정에 자동 반영)`),
-    ...(sanityMax ? [`착용 장비 · 최대 Sanity +${sanityMax}`] : []),
+    ...(sanityMax ? [`착용 장비 · 최대 Sanity ${sanityMax > 0 ? '+' : '−'}${Math.abs(sanityMax)}`] : []),
+    ...(['health', 'toughness', 'aether'] as const).flatMap((key) => maxima[key]
+      ? [`착용 장비 · 최대 ${key[0].toUpperCase()}${key.slice(1)} ${maxima[key] > 0 ? '+' : '−'}${Math.abs(maxima[key])}`] : []),
   ];
   if (!lines.length && !unassigned.length) return null;
   return (
     <section className="play-character-gear" aria-label="장비 효과">
       <h3>장부 장비 효과</h3>
       <ul>{lines.map((line, index) => <li key={`${index}-${line}`}>{line}</li>)}</ul>
-      {unassigned.length > 0 && <p className="play-exhaustion-note">
-        {unassigned.join(' / ')} · 장부에서 이 부분을 「Stealth +20」처럼 Skill 이름으로 고치면 판정에 반영됩니다.
-      </p>}
-      <p className="play-exhaustion-note">마법 아이템 속성은 장부에서 착용 칸에 둔 것만 적용합니다. 최대 Health·Aether·Toughness는 종이 시트에 적으세요.</p>
+      {unassigned.map(({ itemId, name, part, label }) => <ChoiceButtons key={`${itemId}-${part}`} label={`${label} · 받을 Skill`} value={null}
+        disabled={!postEffect} onChange={(skill) => {
+          const after = name.split(' · ').map((segment) => segment.trim() === part ? part.replace(/^원하는 Skill/, skill) : segment).join(' · ');
+          void postEffect?.({ kind: 'rename', itemId, before: name, after }, `${label} → ${skill}`);
+        }} options={GROWTH_SKILLS.map((skill) => ({ value: skill, label: skill }))} />)}
+      <p className="play-exhaustion-note">마법 아이템 속성은 장부에서 착용 칸에 둔 것만 적용합니다.</p>
     </section>
   );
 }
@@ -478,7 +486,9 @@ function DeathCheck({ onCreate }: { onCreate: () => void }) {
   const [buried, setBuried] = useState<{ entry: FallenSurvivor; survivor: SurvivorSnapshot } | null>(null);
   if (!pc || !play) return null;
   const { character } = pc;
-  const auto = pc.exhaustion !== undefined && pc.exhaustion >= 21 ? 'Exhaustion 21 이상'
+  // Health 0 ends the survivor unless an Echo of Resurgence can still answer it (shown with Health above).
+  const auto = pc.vitals.health === 0 && !pc.gear.echo ? 'Health 0'
+    : pc.exhaustion !== undefined && pc.exhaustion >= 21 ? 'Exhaustion 21 이상'
     : pc.madness.dead ? '광기 (결과 1)' : character.rotStage === 8 ? '부패병 8단계' : null;
   const bury = (cause: string) => {
     const entry: FallenSurvivor = {

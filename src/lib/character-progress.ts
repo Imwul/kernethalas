@@ -11,6 +11,20 @@ const XP_GAIN = /XP \+(\d{1,3}(?:,\d{3})+|\d+)/g;
 const EXHAUSTION = /Exhaustion\s*([+−-])\s*(\d+)(?!\s*[dD]\d)/g;
 // current Sanity only: "최대 Sanity −5" and "Sanity 최대치 +3" change the maximum
 const SANITY = /(?<!최대 )Sanity\s*([+−-])\s*(\d+)(?!\s*[dD]\d)/g;
+// current Health, Toughness and Aether, read the same way ("최대 …" changes the maximum, a die is left to the player)
+const VITAL = {
+  health: /(?<!최대 )Health\s*([+−-])\s*(\d+)(?!\s*[dD]\d)/g,
+  toughness: /(?<!(?:최대|임시) )Toughness\s*([+−-])\s*(\d+)(?!\s*[dD]\d)/g,
+  aether: /(?<!(?:최대|임시) )Aether\s*([+−-])\s*(\d+)(?!\s*[dD]\d)/g,
+} as const;
+export type VitalKey = keyof typeof VITAL;
+export const VITAL_KEYS = Object.keys(VITAL) as VitalKey[];
+
+export function vitalChange(text: string, key: VitalKey) {
+  let total = 0;
+  for (const match of text.matchAll(VITAL[key])) total += (match[1] === '+' ? 1 : -1) * Number(match[2]);
+  return total;
+}
 
 export function xpGain(text: string) {
   let total = 0;
@@ -44,6 +58,7 @@ export function roomProgress(sheet: readonly SheetLine[], xpSpent = 0,
   let xp = 0;
   let exhaustion = 0;
   let sanity = 0;
+  const vitals = { health: 0, toughness: 0, aether: 0 };
   const exemptions = { 4: new Map<string, number>(), 7: new Map<string, number>() };
   for (const { result, previousLines } of madnessTiming) {
     const counts = exemptions[result];
@@ -57,8 +72,9 @@ export function roomProgress(sheet: readonly SheetLine[], xpSpent = 0,
     if (changed) { exhaustion += changed; exhaustionItems.push(text); }
     const mind = sanityChange(text, Math.max(0, extraSanityLoss - (exemptions[4].get(id) ?? 0)));
     if (mind) { sanity += mind; sanityItems.push(text); }
+    for (const key of VITAL_KEYS) vitals[key] += vitalChange(text, key);
   }
-  return { xp: xp - xpSpent, exhaustion, sanity, xpItems, exhaustionItems, sanityItems, goals, lineIds: [...new Set(sheet.map(({ id }) => id))] };
+  return { xp: xp - xpSpent, exhaustion, sanity, vitals, xpItems, exhaustionItems, sanityItems, goals, lineIds: [...new Set(sheet.map(({ id }) => id))] };
 }
 
 /** Personal Goals the place's records can count (p.64–67); the rest are kept by hand. */

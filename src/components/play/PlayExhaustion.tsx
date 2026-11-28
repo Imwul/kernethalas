@@ -11,7 +11,7 @@ import { PhysicalSkillRoll, skillCheckSucceeded } from '../PhysicalSkillRoll';
 import '../../styles/play-exhaustion.css';
 
 /** Room slot (under the character scope) that holds the paper changes recorded from the character tab. */
-export const CHARACTER_LOG_SLOT = 'character/sheet-log';
+export { CHARACTER_LOG_SLOT } from '../../lib/play-character';
 const METER_MAX = 22;
 const AMOUNTS = [1, 2, 5] as const;
 const DICE = ['D4', 'D6'] as const;

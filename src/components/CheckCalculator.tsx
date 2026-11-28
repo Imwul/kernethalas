@@ -168,7 +168,10 @@ export function CheckCalculator({ attackOnly = false, creature }: { attackOnly?:
   const parryGear = enemyAttacks && pcSheet && bSkillName && bSkillName !== 'Dodge' ? pcCheckModifiers(pcSheet, 'Parry').fixed : [];
   const aFixed = [...(pcAttack && scoreKind === 'base' ? [{ label: '공격 기본', value: 10 }] : []), ...simple, ...aRules.fixed];
   const aAdjustments = trackExchange ? skillBreakdown(a.skill, enemyAttacks ? [] : a.modifiers, aFixed) : null;
-  const bFixed = enemyAttacks ? [...bRules.fixed, ...parryGear] : [];
+  // A worn weapon property: after dealing damage, Dodge +N until the PC's next turn.
+  const dodgeAfterDamage = enemyAttacks && pcSheet && (bSkillName || 'Dodge') === 'Dodge' ? pcSheet.gearRules.situational.dodgeAfterDamage : 0;
+  const [dealtDamage, setDealtDamage] = usePlayDraftState('dodge-after-damage', false);
+  const bFixed = enemyAttacks ? [...bRules.fixed, ...parryGear, ...(dodgeAfterDamage && dealtDamage ? [{ label: '피해 뒤 Dodge', value: dodgeAfterDamage }] : [])] : [];
   const bAdjustments = trackExchange ? skillBreakdown(b.skill, enemyAttacks ? b.modifiers : [], bFixed) : null;
   const aSkill = trackExchange ? aAdjustments?.total ?? null : readAdjustedSkill(a.skill);
   const bSkill = trackExchange ? bAdjustments?.total ?? null : readAdjustedSkill(b.skill);
@@ -242,6 +245,10 @@ export function CheckCalculator({ attackOnly = false, creature }: { attackOnly?:
         disabled={false} field={defenseField} editableSkill={trackExchange && enemyAttacks} fixed={bFixed} />}
       {attackingRolls && aAdjustments && aFixed.length > 0 &&
         <p className="checkcalc-note" aria-label="공격자 계산 수치">공격자 {formatSkillBreakdown(aAdjustments)}</p>}
+      {defendingRolls && dodgeAfterDamage > 0 && <label className="checkcalc-score-kind">
+        <input type="checkbox" checked={dealtDamage} onChange={(event) => setDealtDamage(event.target.checked)} />
+        PC가 직전 턴에 피해를 줌 · Dodge +{dodgeAfterDamage}
+      </label>}
       {defendingRolls && bAdjustments && bFixed.length > 0 &&
         <p className="checkcalc-note" aria-label="방어자 계산 수치">방어자 {formatSkillBreakdown(bAdjustments)}</p>}
       <div className="verdict" role="status" aria-label={attack ? '공격 판정 결과' : '판정 결과'}>

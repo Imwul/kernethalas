@@ -19,7 +19,8 @@ import { PlayExploration, type ExplorationReport } from '../components/play/Play
 import { ExplorationActionLinks, type ExplorationActionsHandle } from '../components/play/PlayExplorationActions';
 import { PlayFocusMode } from '../components/play/PlayFocus';
 import { PlayInventory, useGearLedger } from '../components/play/PlayInventory';
-import { CarriedGearContext, gearCheckRules } from '../lib/play-gear-effects';
+import { splitPcDamage } from '../lib/damage';
+import { CarriedGearContext, GearEffectContext, gearCheckRules, gearMaxBonus } from '../lib/play-gear-effects';
 import { PlayIntroDomain, type IntroStart } from '../components/play/PlayIntroDomain';
 import { PlayOngoingEffects } from '../components/play/PlayOngoingEffects';
 import { findPaperCorrections, paperReceiptKey, PlayPaperCorrections, type PaperReceipt } from '../components/play/PlayPaperCorrections';
@@ -52,7 +53,7 @@ import {
   RETREAT_AMBUSH_ID, RETREAT_BATTLE_ID, RETREAT_RETURN_SLOT,
   type DarknessEvent, type PlayDomainRecord, type RetreatedEncounter, type TensionSides,
 } from '../lib/play-domain';
-import { gearKey, isQuickUseEntry, undoStartingGear, type PaperChange } from '../lib/play-inventory';
+import { applyGearEffect, gearKey, isQuickUseEntry, undoStartingGear, type GearEffect, type PaperChange } from '../lib/play-inventory';
 import { carryPlayLight, lightRemaining, PLAY_LIGHT_SLOT, playSupplies, readPlayLight } from '../lib/play-light';
 import { hasRestoreUndo } from '../lib/site-backup';
 import { SKILL_PRESETS_SLOT } from '../lib/play-skill';
@@ -187,6 +188,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
   const gear = useGearLedger();
   const applyStartingGear = (lines: GearLine[], source: string) => gear.change((ledger) => startingGearToLedger(ledger, lines, source));
   const undoGearGrant = (source: string) => gear.change((ledger) => undoStartingGear(ledger, source));
+  const applyLedgerEffect = (effect: GearEffect, reason: string) => gear.change((ledger) => applyGearEffect(ledger, effect, reason, `direct/${crypto.randomUUID()}`));
   const pendingGrowth = usePendingSkillGrowth();
   const skillCriticalHistory = useSkillCriticalHistory();
   const [active, setActive] = usePlayDraftState<StageId>('active', 'explore');
@@ -621,7 +623,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
     // Moving on folds this place's XP and Exhaustion into the character; clearing the place drops them.
     const carry = !discard;
     const saved = draft.slots[PLAY_CHARACTER_SLOT];
-    const character = isPlayCharacter(saved) && carry ? foldRoomProgress(saved, progress, gearSanityMax) : saved;
+    const character = isPlayCharacter(saved) && carry ? foldRoomProgress(saved, progress, gearMax) : saved;
     const light = carry ? carryPlayLight(draft.slots, sheet) : readPlayLight(draft.slots);
     const nextTimeline = carry ? archiveCurrentPlace() : timeline;
     draft.replaceRoom({ domains: nextDomains, domainId: nextDomain, roomNumber: roomNumber + 1,
@@ -701,9 +703,17 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
   const characterLogSlot = draft.slots[CHARACTER_LOG_SLOT];
   const characterLog: PaperChange[] = Array.isArray(characterLogSlot) ? characterLogSlot.filter((item): item is PaperChange =>
     !!item && typeof item === 'object' && typeof item.id === 'string' && typeof item.text === 'string') : [];
+  // The intro start's damage comes off the Toughness carried into this place first (p.81), once it is tracked.
+  const introSplit = (damage: number) => {
+    const stored = draft.slots[PLAY_CHARACTER_SLOT];
+    const toughness = isPlayCharacter(stored) ? stored.vitals?.toughness : undefined;
+    if (toughness === undefined) return '';
+    const { toughnessLoss, healthLoss } = splitPcDamage(damage, Math.max(0, toughness), false);
+    return ` · Toughness −${toughnessLoss} · Health −${healthLoss}`;
+  };
   const sheet: PaperChange[] = [
     ...(introStart && domain.progress?.mode === 'intro' ? [
-      { id: 'intro-start:damage', text: `피해 ${introStart.damage} (도입 도메인 시작)` },
+      { id: 'intro-start:damage', text: `피해 ${introStart.damage}${introSplit(introStart.damage)} (도입 도메인 시작)` },
       { id: 'intro-start:sanity', text: `Sanity −${introStart.sanity} (도입 도메인 시작)` },
       { id: 'intro-start:exhaustion', text: 'Exhaustion +1 (도입 도메인 시작)' },
     ] : []),
@@ -737,9 +747,11 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
     baseline: { lineIds: [...new Set(sheet.map(({ id }) => id))], xpSpent, goals: baselineGoals },
     priorSurvivor,
   };
-  const gearSanityMax = gearCheckRules(gear.ledger.items).sanityMax;
-  const pcSheetMax = pcRecord?.sanityMax === undefined ? undefined : pcRecord.sanityMax + gearSanityMax;
-  const pcNow = pcRecord ? currentProgress({ ...pcRecord, sanityMax: pcSheetMax }, progress) : null;
+  const gearBonus = gearMaxBonus(gearCheckRules(gear.ledger.items));
+  const gearMax = { ...gearBonus, toughness: gearBonus.toughness - pcMadness.toughnessMax,
+    aether: gearBonus.aether - ongoing.abilities.reduce((total, { reserved }) => total + (reserved ?? 0), 0) };
+  const pcSheetMax = pcRecord?.sanityMax === undefined ? undefined : pcRecord.sanityMax + gearMax.sanity;
+  const pcNow = pcRecord ? currentProgress(pcRecord, progress, gearMax) : null;
   type Alert = { id: string; label: string; level: string; icon: StatusKind; onClick: () => void };
   const characterAlerts: Alert[] = [
     ...ongoing.conditions.map((id) => {
@@ -750,6 +762,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
     ...(!pcNow ? [] : [
       ...((pcNow.exhaustion ?? 0) >= 21 || pcMadness.dead || pcRecord?.rotStage === 8
         ? [{ id: 'dead', label: '사망 확인', level: 'danger', icon: 'death' as const, onClick: () => openCharacterSection('state') }] : []),
+      ...(pcNow.vitals.health === 0 ? [{ id: 'health', label: 'Health 0', level: 'danger', icon: 'death' as const, onClick: () => openCharacterSection('state') }] : []),
       ...(pcNow.sanity === 0 ? [{ id: 'madness', label: 'Sanity 0 · 광기', level: 'danger', icon: 'madness' as const, onClick: () => openCharacterSection('state') }] : []),
       ...(pcNow.exhaustion !== undefined && pcNow.exhaustion >= 11 && pcNow.exhaustion <= 20
         ? [{ id: 'exhaustion', label: pcNow.exhaustion >= 16 ? `Exh ${pcNow.exhaustion} · 판정 불리` : `Exh ${pcNow.exhaustion} · 회복 절반`,
@@ -757,8 +770,16 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
       ...(pcNow.xp !== undefined && pcNow.xp >= XP_TO_LEVEL ? [{ id: 'level', label: '레벨업 가능', level: 'good', icon: 'level' as const, onClick: goToLevelUp }] : []),
     ]),
   ];
-  // The running values the app tracks (Health stays on paper), always in sight; warnings above replace them when they fire.
+  // The running values the app tracks, always in sight; warnings above replace them when they fire.
+  const vitalChip = (id: 'health' | 'toughness' | 'aether', label: string) => {
+    const value = pcNow?.vitals[id];
+    const max = pcNow?.vitals[`${id}Max`];
+    return value === undefined || (id === 'health' && value === 0) ? [] : [{ id, label: `${label} ${value}${max !== undefined ? `/${max}` : ''}` }];
+  };
   const characterVitals = pcNow && pcRecord ? [
+    ...vitalChip('health', 'HP'),
+    ...vitalChip('toughness', 'Tgh'),
+    ...vitalChip('aether', 'Ae'),
     ...(pcNow.sanity !== undefined && pcNow.sanity > 0
       ? [{ id: 'sanity', label: `Sanity ${pcNow.sanity}${pcSheetMax !== undefined ? `/${pcSheetMax}` : ''}` }] : []),
     ...(pcNow.exhaustion !== undefined && pcNow.exhaustion < 11 ? [{ id: 'exhaustion', label: `Exh ${pcNow.exhaustion}` }] : []),
@@ -878,6 +899,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
   return (
     <CharacterRoomContext.Provider value={progress}>
     <CarriedGearContext.Provider value={gear.ledger.items}>
+    <GearEffectContext.Provider value={applyLedgerEffect}>
     <PlayDiscoveryMode.Provider value={discovery}>
     <div className="play-desk" ref={desk} data-physical-first={physicalFirst || undefined} data-drawer={drawer ?? undefined}
       data-character-workspace={showWorkspace || undefined}
@@ -1162,6 +1184,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
       {!showWorkspace && <PlayActionBar stage={active} onHistory={goToRollHistory} />}
     </div>
     </PlayDiscoveryMode.Provider>
+    </GearEffectContext.Provider>
     </CarriedGearContext.Provider>
     </CharacterRoomContext.Provider>
   );

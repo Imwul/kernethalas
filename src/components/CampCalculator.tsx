@@ -9,6 +9,7 @@ import { attunedName, repairTargets, repairableGear, unattunedMagicItems, type A
 import { journalRarity, journalRow } from '../lib/loot-journal';
 import { showIntegrity, type Integrity } from '../lib/play-inventory';
 import { useGearEffects } from '../lib/play-gear-effects';
+import { usePlayCharacter } from '../lib/play-character';
 import { XRef } from './bits';
 import { AttunementRolls, attunementSlots, type PropertyRoll } from './LootJournal';
 import { TogglePanel } from './TogglePanel';
@@ -231,6 +232,14 @@ export function CampCalculator({ onEncounter, encounterResolved, domainDarkness,
     return { summary: `야영 D20 ${roll} ${signed(plan.check)} = ${result.total} (${outcome})`, sheet, canCompleteRest: !needsEncounter, preview };
   }, [plan, result, roll, needsEncounter, lostToughness, sanityDie, treated, attuneSelection, attuneNames, repairSelection]);
   useEffect(() => { onReport?.(report); }, [onReport, report]);
+  // With Toughness tracked, the amount lost is read once the benefits apply (before this camp's own recovery line counts).
+  const pc = usePlayCharacter();
+  const trackedLoss = pc && pc.vitals.toughness !== undefined && pc.vitals.toughnessMax !== undefined
+    ? Math.max(0, pc.vitals.toughnessMax - pc.vitals.toughness) : null;
+  const benefitsApply = !!result && result.benefits !== 'unclear' && !needsEncounter;
+  useEffect(() => {
+    if (onReport && benefitsApply && lostToughness === '' && trackedLoss !== null) setLostToughness(String(trackedLoss));
+  }, [onReport, benefitsApply, lostToughness, trackedLoss, setLostToughness]);
   const spend = plan ? materials(plan.spent) : '';
   const produce = plan ? materials(plan.produced) : '';
 

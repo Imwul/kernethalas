@@ -356,6 +356,10 @@ function LockResponse({ container, embedded, onReport, attemptKey }: {
   const [pickFailures, setPickFailures] = usePlayDraftState('pick-failures', embedded?.resume?.pickFailures ?? 0);
   const [forceFailures, setForceFailures] = usePlayDraftState('force-failures', embedded?.resume?.forceFailures ?? 0);
   const carriesCrowbar = useGearEffects().crowbar;
+  // A worn ring property: Athletics +20 when breaking down a door (not a container).
+  const wearer = usePlayCharacter();
+  const doorRing = container ? 0 : wearer?.gearRules.situational.doorForce ?? 0;
+  const forceBonus = (failures: number) => forceOpeningBonus(failures, crowbar) + doorRing;
   const [crowbar, setCrowbar] = usePlayDraftState('crowbar', carriesCrowbar);
   const [forceResult, setForceResult] = usePlayDraftState<Outcome | null>('force-result', null);
   const [standaloneTension, setStandaloneTension] = usePlayDraftState<Record<number, TensionResult>>('force-tension', {});
@@ -389,7 +393,7 @@ function LockResponse({ container, embedded, onReport, attemptKey }: {
         <div className="lock-trap-links"><XRef id="t-deep-search">깊은 수색으로 찾은 용기 보상</XRef></div>
       )}
       {embedded && !container && !opened && (!forceResult || tensionReady) && <OpeningComparison
-        pickBonus={lockpickDifficulty(pickFailures)} forceBonus={forceOpeningBonus(completedForceFailures, crowbar)}
+        pickBonus={lockpickDifficulty(pickFailures)} forceBonus={forceBonus(completedForceFailures)}
         crowbar={crowbar} nextTension={embedded.nextTension} ledger={embedded.gearLedger} />}
       {!opened && !forceResult && (
         <ChoiceButtons className="lock-trap-select" label="개방 방법" value={method} focusRef={openingMethod} onChange={setMethod} options={[
@@ -406,11 +410,11 @@ function LockResponse({ container, embedded, onReport, attemptKey }: {
       {!opened && method === 'force' && !forceResult && (
         <>
           <label className="lock-trap-check"><input type="checkbox" checked={crowbar} onChange={(event) => setCrowbar(event.target.checked)} /> Crowbar 사용 (+10)</label>
-          <p role="status">{forceFailures + 1}번째 시도 · Athletics +{forceOpeningBonus(forceFailures, crowbar)}</p>
+          <p role="status">{forceFailures + 1}번째 시도 · Athletics +{forceBonus(forceFailures)}{doorRing > 0 && ` (착용 반지 문 부수기 +${doorRing} 포함)`}</p>
         </>
       )}
       {method === 'force' && <RollCheck key={attempt} slot={attempt} label="강제 개방" skill="Athletics"
-        modifier={forceOpeningBonus(forceFailures, crowbar)} readOnly={forceResult !== null} onResult={applyForce} />}
+        modifier={forceBonus(forceFailures)} readOnly={forceResult !== null} onResult={applyForce} />}
       {forceResult && (
         <section className="lock-trap-step" aria-label="강제 개방 시도의 긴장 주사위">
           <h4 ref={tensionHeading} tabIndex={-1}>{forceFailures + 1}번째 시도의 긴장 주사위</h4>

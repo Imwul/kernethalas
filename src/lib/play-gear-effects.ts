@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { GearItem } from './play-inventory';
+import type { GearEffect, GearItem } from './play-inventory';
 
 // Same normalisation as the ledger's gearKey, kept here so the ledger module can import this one.
 const gearKey = (name: string) => name.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -9,6 +9,8 @@ const gearKey = (name: string) => name.normalize('NFC').trim().replace(/\s+/g, '
  * Only carried, unbroken items count; the player can still change any default it sets.
  */
 export const CarriedGearContext = createContext<readonly GearItem[] | null>(null);
+/** Posts one gear effect to the ledger from outside the gear drawer (e.g. naming a ring's chosen skill). */
+export const GearEffectContext = createContext<((effect: GearEffect, reason: string) => Promise<boolean>) | null>(null);
 
 const GEAR_RULES = {
   bedroll: { names: ['bedroll', '침낭'], text: 'Bedroll · 야영 판정 +1' },
@@ -68,8 +70,12 @@ export type GearCheckRules = {
   bonuses: GearBonus[];
   advantages: { skill: string; source: string }[];
   sanityMax: number;
+  /** Maximum Health, Toughness and Aether changes from worn gear */
+  maxima: { health: number; toughness: number; aether: number };
+  /** Situational bonuses the matching tool applies when that situation comes up */
+  situational: { doorForce: number; dodgeAfterDamage: number };
   /** Equipped properties that need a choice the name does not record, e.g. "원하는 Skill +20" without its skill. */
-  unassigned: string[];
+  unassigned: { itemId: string; name: string; part: string; label: string }[];
 };
 
 const RESISTANCES = ['Endurance', 'Resolve', 'Spellward'];
@@ -79,16 +85,21 @@ const ALL_RESISTANCES = /^세 Resistance가 모두 희귀도에 따라 \+(\d+) �
 const FLAT_BONUS = /^([A-Z][A-Za-z&' ]*[a-z]) \+(\d+)$/;
 const CHOSEN_SKILL = /^원하는 Skill \+(\d+)$/;
 const ADVANTAGE = /^([A-Z][A-Za-z]+)(?: 판정)? Advantage$/;
-const SANITY_MAX = /^최대 Sanity \+(\d+)$/;
+const MAXIMUM = /최대 (Health|Toughness|Aether|Sanity) ([+−-])(\d+)(?!\s*[dD]\d)/g;
+const DOOR_FORCE = /^문을 부술 때 Athletics \+(\d+)$/;
+const DODGE_AFTER_DAMAGE = /^피해를 주면 다음 턴까지 Dodge \+(\d+)$/;
 const PARRY_ATTACK = /^Parry할 때 공격 Skill \+(\d+)$/;
 // Core p.239: relics with flat check rules.
-const RELIC_BONUSES: Record<string, { bonuses?: [string, number][]; advantages?: string[] }> = {
+const RELIC_BONUSES: Record<string, { bonuses?: [string, number][]; advantages?: string[]; maxima?: Partial<Record<'health' | 'aether', number>> }> = {
   'aegis of the eternal sentinel': { bonuses: [['Parry', 20]] },
+  'vitalbane cinch': { maxima: { health: 5 } },
+  'diadem of aetheric power': { maxima: { aether: 10 } },
 };
 
 /** Check rules from worn gear: only items in the 착용 (equipped) slot apply. */
 export function gearCheckRules(items: readonly GearItem[] | null | undefined): GearCheckRules {
-  const rules: GearCheckRules = { bonuses: [], advantages: [], sanityMax: 0, unassigned: [] };
+  const rules: GearCheckRules = { bonuses: [], advantages: [], sanityMax: 0, maxima: { health: 0, toughness: 0, aether: 0 },
+    situational: { doorForce: 0, dodgeAfterDamage: 0 }, unassigned: [] };
   for (const item of items ?? []) {
     if (item.count < 1 || item.integrity === 'broken' || item.location !== 'equipped') continue;
     const parts = item.name.split(' · ').map((part) => part.trim().replace(/\.$/, ''));
@@ -96,16 +107,25 @@ export function gearCheckRules(items: readonly GearItem[] | null | undefined): G
     const relic = RELIC_BONUSES[gearKey(source)];
     for (const [skill, value] of relic?.bonuses ?? []) rules.bonuses.push({ skill, value, source });
     for (const skill of relic?.advantages ?? []) rules.advantages.push({ skill, source });
+    for (const [key, value] of Object.entries(relic?.maxima ?? {}) as ['health' | 'aether', number][]) rules.maxima[key] += value;
     for (const part of parts.slice(1)) {
       let match: RegExpExecArray | null;
+      const maxima = [...part.matchAll(MAXIMUM)];
+      for (const found of maxima) {
+        const amount = (found[2] === '+' ? 1 : -1) * Number(found[3]);
+        if (found[1] === 'Sanity') rules.sanityMax += amount;
+        else rules.maxima[found[1].toLowerCase() as 'health' | 'toughness' | 'aether'] += amount;
+      }
+      if (maxima.length) continue;
       if ((match = RESISTANCE_RISE.exec(part))) rules.bonuses.push({ skill: match[1], value: Number(match[2]), source });
       else if ((match = ALL_RESISTANCES.exec(part))) {
         for (const skill of RESISTANCES) rules.bonuses.push({ skill, value: Number(match[1]), source });
       } else if ((match = FLAT_BONUS.exec(part))) rules.bonuses.push({ skill: match[1], value: Number(match[2]), source });
       else if ((match = ADVANTAGE.exec(part))) rules.advantages.push({ skill: match[1], source });
-      else if ((match = SANITY_MAX.exec(part))) rules.sanityMax += Number(match[1]);
+      else if ((match = DOOR_FORCE.exec(part))) rules.situational.doorForce += Number(match[1]);
+      else if ((match = DODGE_AFTER_DAMAGE.exec(part))) rules.situational.dodgeAfterDamage += Number(match[1]);
       else if ((match = PARRY_ATTACK.exec(part))) rules.bonuses.push({ skill: 'Parry', value: Number(match[1]), source });
-      else if (CHOSEN_SKILL.test(part)) rules.unassigned.push(`${source} · ${part}`);
+      else if (CHOSEN_SKILL.test(part)) rules.unassigned.push({ itemId: item.id, name: item.name, part, label: `${source} · ${part}` });
     }
   }
   return rules;
@@ -118,4 +138,9 @@ export function gearRulesFor(rules: GearCheckRules, skill: string) {
     fixed: rules.bonuses.filter((bonus) => names.includes(bonus.skill)).map(({ value, source }) => ({ label: source, value })),
     advantage: rules.advantages.filter((rule) => names.includes(rule.skill)).map(({ source }) => source),
   };
+}
+
+/** The maximum changes from worn gear, in the shape the character progress uses. */
+export function gearMaxBonus(rules: GearCheckRules) {
+  return { ...rules.maxima, sanity: rules.sanityMax };
 }

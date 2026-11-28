@@ -3,7 +3,7 @@ import { usePlayDraft } from './play-draft';
 import { SKILL_PRESETS_SLOT, skillPresetName } from './play-skill';
 import { EMPTY_PLAY_ONGOING, PLAY_EFFECTS_SLOT, LINGERING_ENTRY_SLOT, LINGERING_RECORDED_SLOT, readPlayOngoing, type LingeringCondition, type PlayOngoing } from './play-effects';
 import { SKILL_GROWTH_SLOT, type GrowthSkill } from './skill-growth';
-import { CarriedGearContext, gearCheckRules, gearEffects } from './play-gear-effects';
+import { CarriedGearContext, gearCheckRules, gearEffects, gearMaxBonus } from './play-gear-effects';
 
 /**
  * What the player copies once from the paper sheet: name, level, XP, main weapon, defense, Masteries,
@@ -12,6 +12,8 @@ import { CarriedGearContext, gearCheckRules, gearEffects } from './play-gear-eff
  * and folded in when the player moves on.
  */
 export const PLAY_CHARACTER_SLOT = 'pcCharacter';
+/** Paper changes the character tab records for the current place (Sanity, Exhaustion, damage taken). */
+export const CHARACTER_LOG_SLOT = 'character/sheet-log';
 export const SURVIVOR_BASELINE_SLOT = 'survivorBaseline';
 export const MADNESS_TIMING_SLOT = 'madnessTiming';
 export const CHARACTER_WEAPONS = ['Bladed Weapons', 'Bludgeoning Weapons', 'Shafted Weapons', 'Unarmed Combat & Fist Weapons'] as const;
@@ -25,6 +27,11 @@ export const DIARY_GOAL_LIMIT = 3;
 export const XP_TO_LEVEL = 1000;
 
 export type CharacterMastery = { id: string; tier: number };
+export type Vitals = Partial<Record<'health' | 'healthMax' | 'toughness' | 'toughnessMax' | 'aether' | 'aetherMax', number>>;
+const VITAL_FIELDS = ['health', 'healthMax', 'toughness', 'toughnessMax', 'aether', 'aetherMax'] as const;
+/** Maximums raised (or lowered) by worn gear, added to the sheet's values. */
+export type MaxBonus = { health: number; toughness: number; aether: number; sanity: number };
+export const NO_MAX_BONUS: MaxBonus = { health: 0, toughness: 0, aether: 0, sanity: 0 };
 export type CharacterGoal = { name: string; progress: number };
 export type PlayCharacter = {
   name?: string;
@@ -43,6 +50,8 @@ export type PlayCharacter = {
   /** current Sanity carried into this place (this place's records add on top) and the sheet's maximum */
   sanity?: number;
   sanityMax?: number;
+  /** Health, Toughness and Aether carried into this place (records add on top) and the sheet's maximums before gear */
+  vitals?: Vitals;
   /** Madness table results so far (p.91); most of them stack */
   madness?: number[];
   perks?: string[];
@@ -72,7 +81,7 @@ const isName = (value: unknown) => typeof value === 'string' && value.trim().len
 
 export function isPlayCharacter(value: unknown): value is PlayCharacter {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const { name, level, xp, weapon, defense, masteries, amulet, goals, completedGoals, exhaustion, rotStage, sanity, sanityMax, madness, perks, ...rest } = value as Record<string, unknown>;
+  const { name, level, xp, weapon, defense, masteries, amulet, goals, completedGoals, exhaustion, rotStage, sanity, sanityMax, madness, perks, vitals, ...rest } = value as Record<string, unknown>;
   if (Object.keys(rest).length) return false;
   if (name !== undefined && !(typeof name === 'string' && name.length <= 40)) return false;
   if (level !== undefined && !isLevel(level)) return false;
@@ -82,6 +91,9 @@ export function isPlayCharacter(value: unknown): value is PlayCharacter {
   if (rotStage !== undefined && !isCount(rotStage, 8)) return false;
   if (sanity !== undefined && !(Number.isSafeInteger(sanity) && Math.abs(sanity as number) <= 999)) return false;
   if (sanityMax !== undefined && !isCount(sanityMax, 999)) return false;
+  if (vitals !== undefined && !(!!vitals && typeof vitals === 'object' && !Array.isArray(vitals)
+    && Object.entries(vitals).every(([key, score]) => VITAL_FIELDS.some((field) => field === key)
+      && Number.isSafeInteger(score) && Math.abs(score as number) <= 999))) return false;
   if (madness !== undefined && !(Array.isArray(madness) && madness.length <= 100 && madness.every((result) => Number.isSafeInteger(result) && result >= 1 && result <= 10))) return false;
   if (perks !== undefined && !(Array.isArray(perks) && perks.every(oneOf(PERKS)) && new Set(perks).size === perks.length)) return false;
   if (weapon !== undefined && !oneOf(CHARACTER_WEAPONS)(weapon)) return false;
@@ -126,6 +138,8 @@ export type RoomProgress = {
   xp: number;
   exhaustion: number;
   sanity: number;
+  /** Health, Toughness and Aether changes this place's records show */
+  vitals?: { health: number; toughness: number; aether: number };
   xpItems: string[];
   exhaustionItems: string[];
   sanityItems: string[];
@@ -138,9 +152,33 @@ export type RoomProgress = {
 export const NO_ROOM_PROGRESS: RoomProgress = { xp: 0, exhaustion: 0, sanity: 0, xpItems: [], exhaustionItems: [], sanityItems: [], goals: {}, lineIds: [] };
 export const CharacterRoomContext = createContext<RoomProgress>(NO_ROOM_PROGRESS);
 
-export function currentProgress(character: PlayCharacter, room: RoomProgress) {
-  const sanity = character.sanity === undefined ? undefined : character.sanity + room.sanity;
+const vitalNow = (stored: number | undefined, change: number, max: number | undefined) => {
+  if (stored === undefined) return undefined;
+  const value = Math.max(0, stored + change);
+  return max === undefined ? value : Math.min(value, max);
+};
+
+/** Current Health, Toughness and Aether with their maximums (sheet + gear). */
+export function currentVitals(character: PlayCharacter, room: RoomProgress, bonus: MaxBonus = NO_MAX_BONUS) {
+  const stored = character.vitals ?? {};
+  const change = room.vitals ?? { health: 0, toughness: 0, aether: 0 };
+  const max = (base: number | undefined, extra: number) => base === undefined ? undefined : Math.max(0, base + extra);
+  const healthMax = max(stored.healthMax, bonus.health);
+  const toughnessMax = max(stored.toughnessMax, bonus.toughness);
+  const aetherMax = max(stored.aetherMax, bonus.aether);
   return {
+    health: vitalNow(stored.health, change.health, healthMax), healthMax,
+    toughness: vitalNow(stored.toughness, change.toughness, toughnessMax), toughnessMax,
+    aether: vitalNow(stored.aether, change.aether, aetherMax), aetherMax,
+  };
+}
+
+export function currentProgress(character: PlayCharacter, room: RoomProgress, bonus: MaxBonus = NO_MAX_BONUS) {
+  const raised = bonus.sanity && character.sanityMax !== undefined ? { ...character, sanityMax: character.sanityMax + bonus.sanity } : character;
+  const sanity = character.sanity === undefined ? undefined : character.sanity + room.sanity;
+  character = raised;
+  return {
+    vitals: currentVitals(character, room, bonus),
     xp: character.xp === undefined ? undefined : Math.max(0, character.xp + room.xp),
     exhaustion: character.exhaustion === undefined ? undefined : Math.max(0, character.exhaustion + room.exhaustion),
     sanity: sanity === undefined ? undefined : Math.max(0, character.sanityMax === undefined ? sanity : Math.min(sanity, character.sanityMax)),
@@ -149,15 +187,20 @@ export function currentProgress(character: PlayCharacter, room: RoomProgress) {
 }
 
 /** Carries this place's XP and Exhaustion into the record before the next place starts. */
-export function foldRoomProgress(character: PlayCharacter, room: RoomProgress, sanityMaxBonus = 0): PlayCharacter {
-  // Worn gear can lift maximum Sanity above the sheet's value; the clamp uses that raised maximum.
-  const now = currentProgress(sanityMaxBonus && character.sanityMax !== undefined
-    ? { ...character, sanityMax: character.sanityMax + sanityMaxBonus } : character, room);
+export function foldRoomProgress(character: PlayCharacter, room: RoomProgress, bonus: MaxBonus = NO_MAX_BONUS): PlayCharacter {
+  // Worn gear can lift maximums above the sheet's values; the clamps use those raised maximums.
+  const now = currentProgress(character, room, bonus);
+  const { health, toughness, aether } = now.vitals;
+  // Core p.18: all Aether is replenished on entering a new room.
+  const refilled = now.vitals.aetherMax ?? aether;
+  const vitals = character.vitals && { ...character.vitals,
+    ...(health !== undefined ? { health } : {}), ...(toughness !== undefined ? { toughness } : {}), ...(refilled !== undefined ? { aether: refilled } : {}) };
   return {
     ...character,
     ...(now.xp !== undefined ? { xp: Math.min(now.xp, 1_000_000) } : {}),
     ...(now.exhaustion !== undefined ? { exhaustion: Math.min(now.exhaustion, 99) } : {}),
     ...(now.sanity !== undefined ? { sanity: Math.min(now.sanity, 999) } : {}),
+    ...(vitals ? { vitals } : {}),
     ...(character.goals ? { goals: now.goals.map((goal) => ({ ...goal, progress: Math.min(goal.progress, 1_000_000) })) } : {}),
   };
 }
@@ -171,9 +214,12 @@ export function usePlayCharacter() {
   const gear = gearEffects(carried);
   const character = (play.slots[PLAY_CHARACTER_SLOT] as PlayCharacter | undefined) ?? EMPTY_CHARACTER;
   const gearRules = gearCheckRules(carried);
-  // Worn gear raising maximum Sanity (a ring property) adds to the maximum written on the sheet.
-  const sheetCharacter = gearRules.sanityMax && character.sanityMax !== undefined
-    ? { ...character, sanityMax: character.sanityMax + gearRules.sanityMax } : character;
+  // Worn gear raising a maximum (Sanity, Health, Toughness, Aether) adds to the maximum written on the sheet.
+  // Madness result 3 lowers maximum Toughness by 1 each time (p.91).
+  const gearBonus = gearMaxBonus(gearRules);
+  // Sustained abilities hold part of maximum Aether while they last.
+  const reserved = readPlayOngoing(play.slots).abilities.reduce((total, { reserved: held }) => total + (held ?? 0), 0);
+  const maxBonus = { ...gearBonus, toughness: gearBonus.toughness - madnessEffects(character.madness).toughnessMax, aether: gearBonus.aether - reserved };
   const presets = (play.slots[SKILL_PRESETS_SLOT] as Record<string, number> | undefined) ?? EMPTY_PRESETS;
   const write = <T>(slot: string, value: T) => play.write<T | undefined>(play.generation, slot, value, undefined);
   const madnessTiming = (play.slots[MADNESS_TIMING_SLOT] as MadnessTiming[] | undefined) ?? [];
@@ -191,9 +237,10 @@ export function usePlayCharacter() {
     defenseSkill: skill(character.defense),
     room,
     /** XP, Exhaustion, Sanity and goal progress including what this place has recorded so far. */
-    ...currentProgress(sheetCharacter, room),
+    ...currentProgress(character, room, maxBonus),
     /** Maximum Sanity including worn gear, when the sheet maximum is known. */
-    sanityMax: sheetCharacter.sanityMax,
+    sanityMax: character.sanityMax === undefined ? undefined : character.sanityMax + maxBonus.sanity,
+    maxBonus,
     madness: madnessEffects(character.madness),
     hasPerk: (perk: (typeof PERKS)[number]) => !!character.perks?.includes(perk),
     /** Rules switched on by gear in the ledger (Third Eye, Blank Diary, ...). */
@@ -246,6 +293,25 @@ export function usePlayCharacter() {
     },
     recordMadnessTiming(result: 4 | 7) {
       write(MADNESS_TIMING_SLOT, [...madnessTiming, { result, previousLines: room.lineIds }]);
+    },
+    /** Sets the current value shown now (this place's records stay on top of the stored one). */
+    setVital(key: 'health' | 'toughness' | 'aether', value: number | undefined) {
+      play.write(play.generation, PLAY_CHARACTER_SLOT, (previous: PlayCharacter) => {
+        const vitals = { ...previous.vitals };
+        if (value === undefined) delete vitals[key];
+        else vitals[key] = Math.max(0, Math.min(999, value)) - (room.vitals?.[key] ?? 0);
+        return { ...previous, vitals };
+      }, EMPTY_CHARACTER);
+    },
+    /** Stores the sheet maximum without gear, so worn gear keeps adding on top. */
+    setVitalMax(key: 'health' | 'toughness' | 'aether', shown: number | undefined) {
+      play.write(play.generation, PLAY_CHARACTER_SLOT, (previous: PlayCharacter) => {
+        const vitals = { ...previous.vitals };
+        const field = `${key}Max` as const;
+        if (shown === undefined) delete vitals[field];
+        else vitals[field] = Math.max(0, Math.min(999, shown - maxBonus[key]));
+        return { ...previous, vitals };
+      }, EMPTY_CHARACTER);
     },
     setSkill(name: string, value: number | undefined) {
       const key = skillPresetName(name);

@@ -5,7 +5,9 @@ import {
 } from '../lib/damage';
 import { formatAttackDamage, poolDieCount, type CreatureAttackPool } from '../lib/creature-combat';
 import { pooledDie, type RollResult } from '../lib/dice';
-import { usePlayDraftState } from '../lib/play-draft';
+import { usePlayDraft, usePlayDraftState, usePlayRoll } from '../lib/play-draft';
+import { CHARACTER_LOG_SLOT, usePlayCharacter } from '../lib/play-character';
+import type { PaperChange } from '../lib/play-inventory';
 import { XRef } from './bits';
 import { PerkNote } from './PerkNote';
 import { TogglePanel } from './TogglePanel';
@@ -195,7 +197,8 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
           )}
         </>
       )}
-      {pc && <PcDamageApplication amount={incomingAmount} />}
+      {pc && <PcDamageApplication amount={incomingAmount} type={confirmed ? null : damageType}
+        restored={!confirmed && !invalid && result?.restored ? result.amount : null} />}
       {(!confirmed || (pc && !confirmedFirst)) && (
         <div className="damage-refs">
           {!confirmed && <><XRef id="damage-pool" /><XRef id="damage-types" /><XRef id="vulnerability">피해 반응</XRef></>}
@@ -208,27 +211,51 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
 
 const lossText = (value: number) => value > 0 ? `−${value}` : '0';
 
-function PcDamageApplication({ amount }: { amount: number | null }) {
+function PcDamageApplication({ amount, type, restored }: { amount: number | null; type: string | null; restored: number | null }) {
+  const pc = usePlayCharacter();
+  const play = usePlayDraft();
+  const commit = usePlayRoll();
   const [toughnessText, setToughnessText] = usePlayDraftState('damage-toughness', '');
   const [directHealth, setDirectHealth] = usePlayDraftState('damage-direct-health', false);
-  const toughness = readInteger(toughnessText, 0);
+  const [recorded, setRecorded] = usePlayDraftState<string | null>('damage-recorded', null);
+  // The tracked Toughness fills the field until the player types another value.
+  const tracked = pc?.vitals.toughness;
+  const shownToughness = toughnessText === '' && tracked !== undefined ? String(tracked) : toughnessText;
+  const toughness = readInteger(shownToughness, 0);
   const loss = amount !== null && (directHealth || toughness !== null)
     ? splitPcDamage(amount, toughness ?? 0, directHealth)
     : null;
+  const label = [amount ?? restored, type].filter((part) => part !== null && part !== '').join(' ');
+  const key = restored !== null ? `restored:${restored}` : loss ? `${amount}:${loss.toughnessLoss}:${loss.healthLoss}` : null;
+  const done = key !== null && recorded === key;
+  const record = () => {
+    if (!play || !key) return;
+    const text = restored !== null ? `Health +${restored} (Wounds 회복 · ${label})`
+      : loss ? `Toughness −${loss.toughnessLoss} · Health −${loss.healthLoss} (받은 피해 ${label})` : '';
+    if (!text) return;
+    commit(() => {
+      play.write(play.generation, CHARACTER_LOG_SLOT, (previous: PaperChange[]) =>
+        [...previous, { id: `pc-damage-${crypto.randomUUID()}`, text }], []);
+      if (loss && !directHealth) setToughnessText(shownToughness);
+      setRecorded(key);
+    });
+  };
 
   return (
     <section className="pc-damage-application" aria-label="PC 피해 적용">
       <h3>PC 피해 적용</h3>
-      <div className="damage-fields">
+      {restored === null && <div className="damage-fields">
         <label className="field"><span>현재 Toughness</span>
-          <input inputMode="numeric" value={toughnessText} disabled={directHealth}
-            aria-invalid={!directHealth && toughnessText !== '' && toughness === null || undefined}
+          <input inputMode="numeric" value={shownToughness} disabled={directHealth || done}
+            aria-invalid={!directHealth && shownToughness !== '' && toughness === null || undefined}
             onChange={(event) => setToughnessText(event.target.value)} placeholder="예: 3" />
         </label>
-        <label className="damage-check"><input type="checkbox" checked={directHealth}
+        <label className="damage-check"><input type="checkbox" checked={directHealth} disabled={done}
           onChange={(event) => setDirectHealth(event.target.checked)} />Health 직접 적용</label>
-      </div>
-      {loss ? (
+      </div>}
+      {restored !== null ? (
+        <dl className="pc-damage-loss" aria-live="polite"><div><dt>Health</dt><dd>+{restored}</dd></div></dl>
+      ) : loss ? (
         <dl className="pc-damage-loss" aria-live="polite">
           <div><dt>Toughness</dt><dd>{lossText(loss.toughnessLoss)}</dd></div>
           <div><dt>Health</dt><dd>{lossText(loss.healthLoss)}</dd></div>
@@ -236,6 +263,9 @@ function PcDamageApplication({ amount }: { amount: number | null }) {
       ) : amount !== null && (
         <p className="damage-note">현재 Toughness를 0 이상의 정수로 입력하세요.</p>
       )}
+      {play && pc && key && (pc.vitals.toughness !== undefined || pc.vitals.health !== undefined) && <button type="button" className="btn primary" disabled={done} onClick={record}>
+        {done ? '캐릭터에 반영됨' : restored !== null ? 'Health 회복 반영' : '캐릭터에 피해 반영'}
+      </button>}
     </section>
   );
 }
