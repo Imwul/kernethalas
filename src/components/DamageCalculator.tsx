@@ -15,6 +15,7 @@ import { DamageTypeGuide } from './DamageTypeGuide';
 import '../styles/damage-calculator.css';
 import { ChoiceButtons } from './ChoiceButtons';
 import { PhysicalDiceRoll } from './PhysicalDiceRoll';
+import { PhysicalSkillRoll, skillCheckSucceeded } from './PhysicalSkillRoll';
 
 interface Impact {
   location: string;
@@ -34,7 +35,9 @@ function readInteger(text: string, min: number): number | null {
   return /^[+-]?\d+$/.test(text.trim()) && Number.isSafeInteger(value) && value >= min ? value : null;
 }
 
-export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCritical, pc = false, confirmedFirst = false, attack, fixed }: {
+export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCritical, pc = false, confirmedFirst = false, attack, fixed, corrupting = false }: {
+  /** The attacker carries the Corrupting Influence: 5+ damage in one attack calls for Resolve. */
+  corrupting?: boolean;
   impact?: Impact;
   unlocatedArmor: number | null;
   defenses?: ReturnType<typeof creatureDefenses>;
@@ -50,6 +53,8 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
   const [modifierText, setModifierText] = usePlayDraftState('damage-modifier', attack?.dice && attack.mod ? String(attack.mod) : '');
   const [poolRoll, setPoolRoll] = usePlayDraftState<RollResult | undefined>('damage-pool-roll', undefined);
   const [critical, setCritical] = usePlayDraftState<1 | 2 | 3>('damage-critical', initialCritical ? 2 : 1);
+  // Overseer Influence "Tough": the domain's creatures are immune to Critical Strikes.
+  const critImmune = !pc && !!defenses?.critImmune;
   const [useImpact, setUseImpact] = usePlayDraftState('damage-use-impact', true);
   const [armorOverride, setArmorOverride] = usePlayDraftState<string | null>('damage-armor', null);
   const [ignoreText, setIgnoreText] = usePlayDraftState('damage-ignore', attack?.armorIgnore ? String(attack.armorIgnore) : '');
@@ -75,7 +80,7 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
   const reactions = { ...listedDamageReactions(damageType ?? '', magical, defenses), ...reactionOverrides };
   const weak = activeImpact?.weak ?? (pc && !impact && manualWeak);
   const result = typed && roll !== null && modifier !== null && (armor !== null || bypass) && extraArmorIgnore !== null && reduction !== null
-    ? calculateDirectDamage({ roll, modifier, armor: armor ?? 0, extraArmorIgnore, reduction, critical, weak, reactions, type: damageType })
+    ? calculateDirectDamage({ roll, modifier, armor: armor ?? 0, extraArmorIgnore, reduction, critical: critImmune ? 1 : critical, weak, reactions, type: damageType })
     : null;
   const overflow = !!result && (!Number.isSafeInteger(result.beforeArmor) || !Number.isSafeInteger(result.reacted));
   const invalid = (rollText !== '' && roll === null) || modifier === null || (!bypass && armorText !== '' && armor === null)
@@ -147,6 +152,7 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
             <ChoiceButtons label="공격 판정" value={critical} onChange={setCritical} options={[
               { value: 1, label: '일반 명중' }, { value: 2, label: '치명타 ×2' }, { value: 3, label: '특수 치명타 ×3' },
             ]} />
+            {critImmune && critical > 1 && <p className="damage-note">이 도메인의 적은 Critical Strike에 면역이라 배수를 적용하지 않습니다 (Tough).</p>}
             {!pc && critical > 1 && <PerkNote perk="Precision Striker">치명타 피해를 다시 굴릴 수 있습니다.</PerkNote>}
             <label className="field"><span>대상 부위 Armor</span>
               <input value={armorText} onChange={(event) => setArmorOverride(event.target.value)} disabled={bypass}
@@ -189,7 +195,7 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
           </TogglePanel>
           {invalid ? <p className="field-err" role="alert">주사위 값은 양의 정수로 입력하세요. Armor·무시·감소에는 0 이상의 정수를 사용하세요.</p>
             : result && (
-              <DamageBreakdown result={result} armor={armor ?? 0} critical={critical} weak={weak}
+              <DamageBreakdown result={result} armor={armor ?? 0} critical={critImmune ? 1 : critical} weak={weak}
                 type={damageType} reactions={reactions} reduction={reduction ?? 0} pc={pc} />
             )}
           {typed && roll !== null && armorText === '' && !bypass && (
@@ -197,6 +203,7 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
           )}
         </>
       )}
+      {pc && corrupting && incomingAmount !== null && incomingAmount >= 5 && <CorruptingCheck amount={incomingAmount} />}
       {pc && <PcDamageApplication amount={incomingAmount} type={confirmed ? null : damageType}
         restored={!confirmed && !invalid && result?.restored ? result.amount : null} />}
       {(!confirmed || (pc && !confirmedFirst)) && (
@@ -205,6 +212,28 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
           {pc && !confirmedFirst && <XRef id="damage-to-pc" />}
         </div>
       )}
+    </section>
+  );
+}
+
+/** Overseer Influence "Corrupting" (p.100): a hit of 5+ damage calls for Resolve; failing costs 1 Sanity. */
+function CorruptingCheck({ amount }: { amount: number }) {
+  const play = usePlayDraft();
+  const commit = usePlayRoll();
+  const [result, setResult] = usePlayDraftState<'passed' | 'failed' | null>('corrupting-result', null);
+  return (
+    <section className="pc-damage-application" aria-label="Corrupting Resolve">
+      <h3>Corrupting · 피해 {amount}</h3>
+      <PhysicalSkillRoll label="Corrupting Resolve 판정" skill="Resolve" slot="corrupting-resolve" readOnly={result !== null}
+        onResult={(check) => {
+          const passed = skillCheckSucceeded(check);
+          commit(() => {
+            setResult(passed ? 'passed' : 'failed');
+            if (!passed && play) play.write(play.generation, CHARACTER_LOG_SLOT, (previous: PaperChange[]) =>
+              [...previous, { id: `corrupting-${crypto.randomUUID()}`, text: 'Sanity −1 (Corrupting · Resolve 실패)' }], []);
+          });
+        }} />
+      {result && <p className="damage-note">{result === 'passed' ? 'Resolve 성공 · Sanity 유지' : 'Resolve 실패 · Sanity −1 기록'}</p>}
     </section>
   );
 }

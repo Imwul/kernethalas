@@ -1,3 +1,6 @@
+import { DomainCombatContext, fieldedCreature } from '../../lib/domain-influence';
+import { readCreatureLevel } from '../../lib/creature-adaptation';
+import { usePlayCharacter } from '../../lib/play-character';
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { entryById, tableById } from '../../content';
 import { creatureById, type CreatureRecord } from '../../content/entries/creatures';
@@ -211,12 +214,16 @@ export function PlayCombat({ initialKind = 'encounter', domainOverseer, domainOv
   const customSet = customSets.find(({ id }) => id === customSetId) ?? customSets[0];
   const requestedCreature = bestiaryCreatureId ? creatureById.get(bestiaryCreatureId) : undefined;
 
+  // The domain's Overseer Influence and Growing Darkness change the creatures fought here.
+  const domainCombat = useContext(DomainCombatContext);
+  const pcLevel = readCreatureLevel(usePlayCharacter()?.level ?? '');
   const targets = useMemo(() => lineup.targets.flatMap((target) => {
-    const creature = creatureById.get(target.creatureId);
+    const known = creatureById.get(target.creatureId);
+    const creature = known && fieldedCreature(known, domainCombat, pcLevel);
     if (!creature) return [];
     const label = target.ordinal ? `${creature.name} ${target.ordinal}` : creature.name;
     return [{ ...target, creature, label }];
-  }), [lineup.targets]);
+  }), [lineup.targets, domainCombat, pcLevel]);
   const primary = targets[0]?.creature ?? null;
   const selected = targets.find(({ id }) => id === lineup.activeId) ?? targets[0];
   const activeTargets = targets.filter(({ status }) => !status);

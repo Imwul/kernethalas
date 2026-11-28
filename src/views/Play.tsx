@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { tableById } from '../content';
 import { creatureById, type CreatureRecord } from '../content/entries/creatures';
 import { CopyButton, XRef } from '../components/bits';
@@ -20,6 +20,7 @@ import { ExplorationActionLinks, type ExplorationActionsHandle } from '../compon
 import { PlayFocusMode } from '../components/play/PlayFocus';
 import { PlayInventory, useGearLedger } from '../components/play/PlayInventory';
 import { splitPcDamage } from '../lib/damage';
+import { DomainCombatContext, type DomainCombat } from '../lib/domain-influence';
 import { CarriedGearContext, GearEffectContext, gearCheckRules, gearMaxBonus } from '../lib/play-gear-effects';
 import { activeItemEffects, itemEffectLines, ITEM_EFFECTS_SLOT } from '../lib/item-use';
 import { carryItemEffects, placeNumber, readItemEffects } from '../lib/play-item-effects';
@@ -51,7 +52,7 @@ import { carrySessionIntent, EMPTY_SESSION, isPlaySession, PLAY_SESSION_SLOT, SE
   type PlaySession, type SessionPause } from '../lib/play-session';
 import { appendPlayTimeline, createPlayTimelineEntry, PLAY_TIMELINE_SLOT, type PlayTimelineEntry } from '../lib/play-timeline';
 import {
-  activeDarkness, darknessDetails, domainOverseer, influenceText, newPlayDomain, tensionSides,
+  activeDarkness, darknessDetails, domainOverseer, influenceText, newPlayDomain, playTableRow, tensionSides, DAMAGE_TYPE_TABLE,
   RETREAT_AMBUSH_ID, RETREAT_BATTLE_ID, RETREAT_RETURN_SLOT,
   type DarknessEvent, type PlayDomainRecord, type RetreatedEncounter, type TensionSides,
 } from '../lib/play-domain';
@@ -311,6 +312,16 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
     ...effects.filter(({ roll }) => roll >= 81).map(({ id }) => domain.extra[id]
       ? influenceText(domain.extra[id]) : '추가 영향력 굴림 필요'),
   ].filter(Boolean);
+  // What the combat tools apply to this domain's creatures: Influence rolls in force and type-strengthening darkness.
+  const influenceRolls = defeated ? [] : [domain.influence, ...effects.filter(({ roll }) => roll >= 81).flatMap(({ id }) => domain.extra[id] ?? [])];
+  const domainCombatKey = JSON.stringify([influenceRolls, effects.map(({ roll }) => roll), overseer?.id]);
+  const domainCombat = useMemo<DomainCombat>(() => ({
+    influences: influenceRolls.flatMap(({ roll, damageRoll }) => roll === null ? []
+      : [{ roll, damageType: playTableRow(DAMAGE_TYPE_TABLE, damageRoll)?.label }]),
+    darkness: effects.flatMap((effect) => darknessDetails(effect)?.min ?? []),
+    overseerId: overseer?.id,
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by the values it reads
+  }), [domainCombatKey]);
 
   const combat = battles[combatId] ?? BASE_BATTLE;
   const returnRetreat = domain.retreats?.find(({ id }) => id === retreatReturnId);
@@ -906,6 +917,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
   return (
     <CharacterRoomContext.Provider value={progress}>
     <CarriedGearContext.Provider value={gear.ledger.items}>
+    <DomainCombatContext.Provider value={domainCombat}>
     <GearEffectContext.Provider value={applyLedgerEffect}>
     <PlayDiscoveryMode.Provider value={discovery}>
     <div className="play-desk" ref={desk} data-physical-first={physicalFirst || undefined} data-drawer={drawer ?? undefined}
@@ -1192,6 +1204,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
     </div>
     </PlayDiscoveryMode.Provider>
     </GearEffectContext.Provider>
+    </DomainCombatContext.Provider>
     </CarriedGearContext.Provider>
     </CharacterRoomContext.Provider>
   );

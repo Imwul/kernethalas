@@ -1,3 +1,5 @@
+import { PhysicalDiceRoll } from './PhysicalDiceRoll';
+import { CORRUPTING_TRAIT, domainNotes, FRENZIED_TRAIT, vitalDice } from '../lib/domain-influence';
 import { useContext, useId, useImperativeHandle, useRef, type Ref } from 'react';
 import { tableById, titleOf } from '../content';
 import { creatureActionRule } from '../content/creature-action-rules';
@@ -83,6 +85,9 @@ export function CreatureCombatCard({ creature, entry, targetName, summons, showE
   };
   useImperativeHandle(ref, () => ({ openEnemyAction: () => open('enemy'), openPcAttack: () => open('pc') }));
   const adjustment = calculateCreatureAdaptation(creature, readCreatureLevel(levelText));
+  // An Overseer's Frenzied Influence adds 1 to all damage the domain's creatures deal.
+  const damageBonuses = creature.traits.includes(FRENZIED_TRAIT) ? [...adjustment.damageBonuses, '+1'] : adjustment.damageBonuses;
+  const domainChanges = domainNotes(creature);
   const { value: combatSkill, unknown: unknownCS } = adjustment.stats.combatSkill;
   const action = creatureActionTable(creature, entry);
   const selectedAction = actionValue === null ? undefined : creature.actions.find(({ min, max }) => min <= actionValue && actionValue <= max);
@@ -94,7 +99,7 @@ export function CreatureCombatCard({ creature, entry, targetName, summons, showE
   const penetration = creaturePenetration(creature);
   const incoming: IncomingAttack | undefined = selectedAction && chosenAttack && {
     name: selectedAction.name, when: chosenAttack.when, armorIgnore: penetration,
-    ...creatureAttackPool(chosenAttack, adjustment.damageBonuses),
+    ...creatureAttackPool(chosenAttack, damageBonuses),
   };
   // The PC's attack: the weapon carried for the main weapon Skill, or bare hands for Unarmed Combat (Core p.81).
   const weapon = attackWeapon(weapons, weaponName, player?.character.weapon);
@@ -115,7 +120,7 @@ export function CreatureCombatCard({ creature, entry, targetName, summons, showE
       <AttackOutcome result={result} exchangeId={exchangeId} enemyAttacks={enemyAttacks} targetName={combatName}
         hitTable={enemyAttacks ? PC_HIT_TABLE : hitTable} fixedHit={entry.stats?.['Hit Location']}
         hitImpact={(label) => creatureHitImpact(creature, label, adjustment.armorBonuses)}
-        unlocatedArmor={unlocatedArmor} defenses={defenses} attack={enemyAttacks ? incoming : outgoing} />
+        unlocatedArmor={unlocatedArmor} defenses={defenses} attack={enemyAttacks ? incoming : outgoing} corrupting={creature.traits.includes(CORRUPTING_TRAIT)} />
     </PlayDraftScope>
   );
   const attacker = { name: combatName, combatSkill: unknownCS ? null : combatSkill };
@@ -134,6 +139,13 @@ export function CreatureCombatCard({ creature, entry, targetName, summons, showE
         <div><dt>명중 부위</dt><dd>{entry.stats?.['Hit Location']}</dd></div>
         {ruthlessness && <div><dt>라운드당 턴</dt><dd>{Number(ruthlessness[1]) + 1} <XRef id="ruthlessness">{ruthlessness[0]}</XRef></dd></div>}
       </dl>
+      {domainChanges.length > 0 && <section className="creature-domain" aria-label="이 도메인의 영향">
+        <h3><XRef id="overseer-influence">이 도메인의 영향</XRef></h3>
+        <ul>{domainChanges.map((change) => <li key={change}>{change}</li>)}</ul>
+        {vitalDice(creature) && <PhysicalDiceRoll label="Vital 추가 Health" dice={`${vitalDice(creature)}D6`}
+          resultText={(value) => adjustment.stats.health.value === null ? `Health +${value.total}` : `Health ${adjustment.stats.health.value + value.total} (+${value.total})`}
+          onValue={() => {}} />}
+      </section>}
       <CreatureDefenseSummary defenses={defenses} />
       <CreatureDamageGuide defenses={defenses} />
       <CreatureTraitSummary traits={ruthlessness ? [...defenses.otherTraits, ruthlessness[0]] : defenses.otherTraits} />
@@ -167,11 +179,11 @@ export function CreatureCombatCard({ creature, entry, targetName, summons, showE
             <PlayDraftScope name={actionScope} key={actionScope}>
               {allowApplyingConditions && selectedActionText && <ApplyConditions text={selectedActionText} />}
               {selectedAction.tag !== 'Physical' && <CreatureActionResolution action={selectedAction} rule={creatureActionRule(creature, selectedAction)} summons={summons}
-                damageBonuses={adjustment.damageBonuses} />}
+                damageBonuses={damageBonuses} />}
               {incoming && <section className="creature-enemy-attack" aria-label="적 공격">
                 {attackOptions.length > 1 && <ChoiceButtons label="공격 방식" value={Math.min(attackChoice, attackOptions.length - 1)}
                   onChange={setAttackChoice} options={attackOptions.map((option, index) => ({
-                    value: index, label: `${option.when} · ${formatAttackDamage(creatureAttackPool(option, adjustment.damageBonuses))}`,
+                    value: index, label: `${option.when} · ${formatAttackDamage(creatureAttackPool(option, damageBonuses))}`,
                   }))} />}
                 <p className="creature-attack-line"><span>공격</span> <b lang="en">{incoming.name}</b>
                   {incoming.when && attackOptions.length === 1 && ` · ${incoming.when}`} · {formatAttackDamage(incoming, penetration)}</p>
@@ -226,7 +238,8 @@ export function CreatureCombatCard({ creature, entry, targetName, summons, showE
 type HitImpact = { armor: number | null; weak: boolean };
 
 /** What follows one attack exchange, right under its result: hit location and damage, or the defense/fumble roll. */
-function AttackOutcome({ result, exchangeId, enemyAttacks, targetName, hitTable, fixedHit, hitImpact, unlocatedArmor, defenses, attack }: {
+function AttackOutcome({ result, exchangeId, enemyAttacks, targetName, hitTable, fixedHit, hitImpact, unlocatedArmor, defenses, attack, corrupting = false }: {
+  corrupting?: boolean;
   result: PhysicalAttackResult;
   exchangeId: string;
   enemyAttacks: boolean;
@@ -256,7 +269,7 @@ function AttackOutcome({ result, exchangeId, enemyAttacks, targetName, hitTable,
             : <p className="creature-fixed-hit">{fixedHit}</p>}
         </section>
         <DamageCalculator impact={impact} unlocatedArmor={enemyAttacks ? null : unlocatedArmor} defenses={enemyAttacks ? undefined : defenses}
-          initialCritical={result.outcome === 'critical-hit'} pc={enemyAttacks} attack={attack} />
+          initialCritical={result.outcome === 'critical-hit'} pc={enemyAttacks} attack={attack} corrupting={enemyAttacks && corrupting} />
       </>}
       {result.outcome === 'both-failed' && (
         <DamageCalculator unlocatedArmor={null} defenses={enemyAttacks ? undefined : defenses} initialCritical={false}
@@ -302,7 +315,7 @@ function CreatureDamageGuide({ defenses }: { defenses: ReturnType<typeof creatur
 function CreatureDefenseSummary({ defenses }: { defenses: ReturnType<typeof creatureDefenses> }) {
   const rows = [
     { key: 'vulnerable', label: '취약 ×2', items: defenses.vulnerable },
-    { key: 'resistant', label: '저항 ½', items: defenses.resistsNonMagicalPhysical ? ['비마법 물리 피해'] : [] },
+    { key: 'resistant', label: '저항 ½', items: [...(defenses.resistsNonMagicalPhysical ? ['비마법 물리 피해'] : []), ...defenses.resistant] },
     { key: 'restored', label: '회복', items: defenses.restored },
     { key: 'immune', label: '상태 면역', items: defenses.immuneConditions.map((condition) => titleOf(condition.toLowerCase()).ko) },
   ].filter(({ items }) => items.length > 0);

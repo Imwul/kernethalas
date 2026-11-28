@@ -236,3 +236,32 @@ test('using ledger items applies their effects to the tracked character and the 
   // Used items are gone from the list.
   await expect(use.getByRole('listitem')).toHaveCount(0);
 });
+
+test('the domain Overseer Influence changes the creatures fought there but not the Overseer', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/play');
+  const drawer = await openDrawer(page, '도메인');
+  const domain = drawer.getByRole('region', { name: '도메인 효과', exact: true });
+  const roll = async (group: string, value: string) => {
+    const input = domain.getByRole('group', { name: group, exact: true }).getByRole('textbox', { name: '직접 굴린 값', exact: true });
+    await input.fill(value);
+    await input.press('Enter');
+  };
+  await roll('Overseer D10', '2');
+  await roll('Overseer 영향력 D10', '4');
+  await closeDrawer(page);
+
+  await go(page, '조우·전투');
+  const combat = page.getByRole('region', { name: '조우와 전투 도구' });
+  await choose(combat, '조우 방식', 'search');
+  await combat.getByRole('searchbox', { name: '생물 이름', exact: true }).fill('Necropede');
+  await combat.getByRole('button', { name: 'Necropede', exact: true }).click();
+  const card = combat.getByRole('region', { name: '전투 카드' });
+  await expect(card.getByRole('region', { name: '이 도메인의 영향' })).toContainText('Combat Skill +10 (Skilled)');
+
+  await combat.getByRole('button', { name: '다른 생물 추가' }).click();
+  await combat.getByRole('searchbox', { name: '추가할 생물 이름' }).fill('Dreadlord');
+  await combat.getByRole('button', { name: 'Dreadlord', exact: true }).click();
+  await combat.getByRole('button', { name: /^Dreadlord/ }).first().click();
+  await expect(card.getByRole('region', { name: '이 도메인의 영향' })).toHaveCount(0);
+});

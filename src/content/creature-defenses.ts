@@ -39,7 +39,9 @@ export function creatureDefenses(creature: Pick<CreatureRecord, 'id' | 'types' |
   let resistsNonMagicalPhysical = false;
   const restored = new Set<string>();
   const immuneConditions = new Set<string>();
+  const resistant = new Set<string>();
   const otherTraits: string[] = [];
+  let critImmune = false;
 
   for (const kind of creature.types) {
     const type = CREATURE_TYPE_DEFENSES[kind];
@@ -53,6 +55,13 @@ export function creatureDefenses(creature: Pick<CreatureRecord, 'id' | 'types' |
     const affinity = /^Elemental Affinity:\s*(\w+)$/.exec(trait);
     const restoredBy = /^Restored by (\w+) damage$/.exec(trait);
     const vulnerableTo = /^Vulnerable to (\w+) damage$/.exec(trait);
+    const resistantTo = /^Resistant to (\w+) damage$/.exec(trait);
+    // Domain changes (Overseer Influence, Growing Darkness) are listed apart from the creature's own traits.
+    if (trait.startsWith('Domain: ')) {
+      if (trait.startsWith('Domain: Critical Strike 면역')) critImmune = true;
+      continue;
+    }
+    if (resistantTo) { resistant.add(resistantTo[1]); continue; }
     if (affinity) restored.add(affinity[1]);
     else if (restoredBy) restored.add(restoredBy[1]);
     else if (vulnerableTo) vulnerable.add(vulnerableTo[1]);
@@ -63,6 +72,8 @@ export function creatureDefenses(creature: Pick<CreatureRecord, 'id' | 'types' |
   return {
     vulnerable: [...vulnerable],
     resistsNonMagicalPhysical,
+    resistant: [...resistant],
+    critImmune,
     restored: [...restored],
     immuneConditions: [...immuneConditions],
     otherTraits,

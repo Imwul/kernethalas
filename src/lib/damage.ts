@@ -29,13 +29,15 @@ export interface DamageReactions {
 interface ListedDamageReactions {
   vulnerable: readonly string[];
   resistsNonMagicalPhysical: boolean;
+  /** Resistant to these types outright (an Overseer Influence). */
+  resistant?: readonly string[];
   restored: readonly string[];
 }
 
 export function listedDamageReactions(type: DamageType | '', magical: boolean, defenses?: ListedDamageReactions): DamageReactions {
   return {
     vulnerable: defenses?.vulnerable.includes(type) ?? false,
-    resistant: !!type && !!defenses?.resistsNonMagicalPhysical && isPhysicalDamage(type) && !magical,
+    resistant: !!type && (!!defenses?.resistsNonMagicalPhysical && isPhysicalDamage(type) && !magical || !!defenses?.resistant?.includes(type)),
     immune: false,
     restored: defenses?.restored.includes(type) ?? false,
   };
