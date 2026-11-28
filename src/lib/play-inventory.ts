@@ -1,6 +1,7 @@
 import { tableById } from '../content';
 import { CARRY_TYPES, type CarryType } from './play-equipment';
 import { campaignStorageKey } from './play-campaigns';
+import { defaultGearLocation } from './play-gear-effects';
 
 export const GEAR_LOCATIONS = { equipped: '착용', belt: '벨트', pack: '가방' } as const;
 export const GEAR_WEIGHTS = { normal: 'Normal', heavy: 'Heavy', light: 'Light', coins: '동전', gems: '보석', free: '칸 제외' } as const;
@@ -21,7 +22,8 @@ export interface GearItem {
 
 export type GearEffect =
   | { kind: 'count'; name: string; amount: number; weight?: GearWeight }
-  | { kind: 'integrity'; itemId: string; before: Integrity; after: Integrity };
+  | { kind: 'integrity'; itemId: string; before: Integrity; after: Integrity }
+  | { kind: 'rename'; itemId: string; before: string; after: string };
 
 export interface PaperChange {
   id: string;
@@ -171,7 +173,14 @@ export function applyGearEffect(ledger: GearLedger, effect: GearEffect, reason: 
   if (effect.kind === 'integrity') {
     const item = ledger.items.find(({ id }) => id === effect.itemId);
     if (!item || item.integrity !== effect.before) return { error: '장부의 현재 내구도가 굴릴 때와 다릅니다. 내구도를 확인하세요.' };
-    return saveGearItem(ledger, { ...item, integrity: effect.after, count: effect.after === 'broken' ? 0 : item.count }, reason, source);
+    // A broken piece sits at 0 in the ledger; repairing it puts it back as one item.
+    const count = effect.after === 'broken' ? 0 : effect.before === 'broken' ? Math.max(1, item.count) : item.count;
+    return saveGearItem(ledger, { ...item, integrity: effect.after, count }, reason, source);
+  }
+  if (effect.kind === 'rename') {
+    const item = ledger.items.find(({ id }) => id === effect.itemId);
+    if (!item || item.name !== effect.before) return { error: '장부의 품목 이름이 바뀌었습니다. 품목을 확인하세요.' };
+    return saveGearItem(ledger, { ...item, name: effect.after }, reason, source);
   }
   const matches = matchingGear(ledger, effect.name);
   const current = target ? matches.find(({ id }) => id === target) : matches.length === 1 ? matches[0] : undefined;
@@ -185,7 +194,7 @@ export function applyGearEffect(ledger: GearLedger, effect: GearEffect, reason: 
   const count = (current?.count ?? 0) + effect.amount + (accounted?.ids.length ?? 0);
   if (!Number.isSafeInteger(count) || count < 0) return { error: '현재 수량으로 반영할 수 없습니다. 장부의 수량을 확인하세요.' };
   const item = current ? { ...current, count } : {
-    id: crypto.randomUUID(), name: effect.name, count, location: 'pack' as const, weight: effect.weight ?? gearWeight(effect.name),
+    id: crypto.randomUUID(), name: effect.name, count, location: defaultGearLocation(effect.name), weight: effect.weight ?? gearWeight(effect.name),
   };
   return saveGearItem(ledger, item, reason, source, accounted?.ids);
 }

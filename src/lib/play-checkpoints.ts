@@ -84,7 +84,8 @@ const damageChoice = oneOf(['', UNTYPED_DAMAGE, ...DAMAGE_TYPES]);
 const storyEffect: Validator = (value) => isRecord(value) && (
   value.kind === 'count'
     ? isText(value.name) && isFiniteNumber(value.amount) && optional(oneOf(Object.keys(GEAR_WEIGHTS)))(value.weight)
-    : value.kind === 'integrity' && isText(value.itemId) && integrity(value.before) && integrity(value.after)
+    : value.kind === 'integrity' ? isText(value.itemId) && integrity(value.before) && integrity(value.after)
+      : value.kind === 'rename' && isText(value.itemId) && isText(value.before) && isText(value.after)
 );
 const paperChange = shape({ id: isText, text: isText, gear: optional(storyEffect) });
 const discovery = shape({ id: isText, name: isText, source: oneOf(['roll', 'map']) });
@@ -279,9 +280,11 @@ const SCOPED_FIELDS: Record<string, Validator> = {
   'attack-inputs': recordOf(shape({ skill: optional(isText), rollv: optional(isText),
     edge: optional(oneOf(EDGE)), growthSkill: optional(isText), growthRecorded: optional(isBoolean), modifiers: optional(isSkillModifierList),
     attackSkillKind: optional(oneOf(['base', 'adjusted'])) })),
-  'camp-plan': shape({ quantities: recordOf(isText), hasRation: isBoolean, sleep: isBoolean, bedroll: isBoolean,
+  'camp-plan': shape({ quantities: recordOf(isText), hasRation: isBoolean, sleep: isBoolean, bedroll: nullable(isBoolean),
     darkness: isBoolean, swapAmulets: isBoolean, other: isText, die: isText, lostToughness: isText, sanityDie: isText,
-    treatConditions: optional(lingeringConditions) }),
+    treatConditions: optional(lingeringConditions),
+    attuneItems: optional(list(shape({ id: isText, name: isText, propertiesId: isText }))),
+    repairItems: optional(list(shape({ id: isText, name: isText, before: integrity, after: optional(oneOf(ARMOR_DICE)) }))) }),
   'camp-treated': lingeringConditions,
   'camp-lost-toughness': isText,
   'camp-sanity-die': isText,

@@ -6,6 +6,7 @@ import { automaticRollSides, readOracleValue, rollTable } from '../lib/oracle';
 import { PlayDraftScope, useClearPlayDraftScope, usePlayDraftState, usePlayRoll, usePlayRollField, usePlayRollInput } from '../lib/play-draft';
 import type { PlayRollDetails } from '../lib/play-roll-history';
 import { gearCount, type GearEffect } from '../lib/play-inventory';
+import { useGearEffects } from '../lib/play-gear-effects';
 import { CopyButton, XRef } from './bits';
 import { PhysicalSkillRoll, skillCheckSucceeded } from './PhysicalSkillRoll';
 import { PlayDieHint, PlayZeroKey } from './play/PlayDieHints';
@@ -101,7 +102,8 @@ type PotionMethod = '' | 'medicine-check' | 'medicine' | 'failed' | 'drank' | 's
 type JournalResult = (text: string, gear?: GearEffect) => void;
 
 function PotionJournal({ onJournalChange }: { onJournalChange?: JournalResult }) {
-  const [method, setMethod] = usePlayDraftState<PotionMethod>('potion-method', '');
+  // Core p.240: with a Borestian Stone in the ledger the potion is identified without a Medicine check.
+  const [method, setMethod] = usePlayDraftState<PotionMethod>('potion-method', useGearEffects().borestian ? 'stone' : '');
   const [kindRoll, setKindRoll] = usePlayDraftState<number | null>('potion-kind', null);
   const [ageRoll, setAgeRoll] = usePlayDraftState<number | null>('potion-age', null);
   const [medicineAttempt, setMedicineAttempt] = usePlayDraftState('potion-medicine-attempt', 0);
@@ -171,7 +173,7 @@ function PotionJournal({ onJournalChange }: { onJournalChange?: JournalResult })
 
 type Attunement = '' | 'camp' | 'reason' | 'reason-roll';
 
-interface PropertyRoll {
+export interface PropertyRoll {
   value: number;
   detail: number | null;
 }
@@ -190,6 +192,63 @@ interface MagicDraft {
 const EMPTY_MAGIC_DRAFT: MagicDraft = {
   item: null, base: null, detail: null, mastery: null, attuned: '', rarity: null, properties: [], peculiarity: '',
 };
+
+type Rarity = NonNullable<ReturnType<typeof journalRarity>>;
+
+/** Property slots for a rarity (core pp.224–229): each slot's roll, follow-up table and finished effect text. */
+export function attunementSlots(propertiesId: string | undefined, rarity: Rarity | undefined, properties: (PropertyRoll | undefined)[],
+  setProperties: (update: (previous: (PropertyRoll | undefined)[]) => (PropertyRoll | undefined)[]) => void) {
+  const propertySlots = Array.from({ length: rarity ? propertyCount(rarity) : 0 }, (_, index) => {
+    const selected = properties[index];
+    const row = propertiesId ? journalRow(propertiesId, selected?.value ?? null) : undefined;
+    const followUpId = row?.next?.find(({ id }) => id === 't-damage-type' || id === 't-enemy-type')?.id;
+    const followUp = followUpId ? journalRow(followUpId, selected?.detail ?? null) : undefined;
+    // Core p.229. These maximum-stat bonuses use a D10 when the property is determined.
+    const fixedD10 = propertiesId === 't-props-gloves' && (row?.min === 15 || row?.min === 20);
+    const effect = row && rarity && journalPropertyText(row, rarity, {
+      subject: followUp && journalRowName(followUp),
+      fixedD10: fixedD10 ? selected?.detail ?? undefined : undefined,
+    });
+    const complete = !!row && (!followUpId || !!followUp) && (!fixedD10 || selected?.detail != null);
+    return { selected, followUpId, fixedD10, effect, complete };
+  });
+  const changeProperty = (index: number, selected: PropertyRoll) => {
+    setProperties((previous) => propertySlots.map((_, i) => i === index ? selected : previous[i]));
+  };
+  return { propertySlots, changeProperty };
+}
+
+export function AttunementRolls({ rarityRoll, rarity, slots, propertiesId, onRarity, onProperty, rollContext = '' }: {
+  rarityRoll: number | null;
+  rarity: Rarity | undefined;
+  slots: ReturnType<typeof attunementSlots>['propertySlots'];
+  propertiesId: string;
+  onRarity: (roll: number) => void;
+  onProperty: (index: number, selected: PropertyRoll) => void;
+  rollContext?: string;
+}) {
+  const context = (rest: string) => [rollContext, rest].filter(Boolean).join(':');
+  return <>
+    <JournalRoll tableId="t-item-rarity" value={rarityRoll} onValue={onRarity} rollContext={rollContext || undefined}
+      resultText={rarity && `${rarity} · 속성 ${propertyCount(rarity)}개`} />
+    {rarity && slots.map(({ selected, followUpId, fixedD10, effect }, index) => (
+      <div className="loot-property" key={`${rarity}-${index}`}>
+        <JournalRoll tableId={propertiesId} label={`속성 ${index + 1}`} rollContext={context(rarity)} value={selected?.value ?? null}
+          onValue={(value) => onProperty(index, { value, detail: null })}
+          resultText={effect} />
+        {selected && followUpId && (
+          <JournalRoll key={`${selected.value}-${followUpId}`} tableId={followUpId} rollContext={context(`${rarity}:${index}:${selected.value}`)} value={selected.detail}
+            onValue={(detail) => onProperty(index, { ...selected, detail })} />
+        )}
+        {selected && fixedD10 && (
+          <JournalRoll key={selected.value} die="D10" label="속성 수치" rollContext={context(`${rarity}:${index}:${selected.value}`)} value={selected.detail}
+            onValue={(detail) => onProperty(index, { ...selected, detail })} />
+        )}
+      </div>
+    ))}
+    {slots.length > 1 && <p className="loot-help">같은 속성이 나오면 중첩합니다.</p>}
+  </>;
+}
 
 function MagicItemJournal({ onJournalChange }: { onJournalChange?: JournalResult }) {
   const [draft, setDraft] = usePlayDraftState<MagicDraft>('magic-item', EMPTY_MAGIC_DRAFT);
@@ -210,26 +269,8 @@ function MagicItemJournal({ onJournalChange }: { onJournalChange?: JournalResult
   const attuned = draft.attuned === 'camp' || draft.attuned === 'reason';
   const rarity = attuned ? journalRarity(journalRow('t-item-rarity', draft.rarity)) : undefined;
   const lookups = (detail ?? base)?.next?.filter(({ id }) => tableById.get(id)?.dice === '—') ?? [];
-  const propertySlots = Array.from({ length: rarity ? propertyCount(rarity) : 0 }, (_, index) => {
-    const selected = draft.properties[index];
-    const row = propertiesId ? journalRow(propertiesId, selected?.value ?? null) : undefined;
-    const followUpId = row?.next?.find(({ id }) => id === 't-damage-type' || id === 't-enemy-type')?.id;
-    const followUp = followUpId ? journalRow(followUpId, selected?.detail ?? null) : undefined;
-    // Core p.229. These maximum-stat bonuses use a D10 when the property is determined.
-    const fixedD10 = propertiesId === 't-props-gloves' && (row?.min === 15 || row?.min === 20);
-    const effect = row && rarity && journalPropertyText(row, rarity, {
-      subject: followUp && journalRowName(followUp),
-      fixedD10: fixedD10 ? selected?.detail ?? undefined : undefined,
-    });
-    const complete = !!row && (!followUpId || !!followUp) && (!fixedD10 || selected?.detail != null);
-    return { selected, followUpId, fixedD10, effect, complete };
-  });
-  const changeProperty = (index: number, selected: PropertyRoll) => {
-    setDraft((previous) => ({
-      ...previous,
-      properties: propertySlots.map((_, i) => i === index ? selected : previous.properties[i]),
-    }));
-  };
+  const { propertySlots, changeProperty } = attunementSlots(propertiesId, rarity, draft.properties, (properties) =>
+    setDraft((previous) => ({ ...previous, properties: properties(previous.properties) })));
   const itemName = item && [journalRowName(item), base && journalRowName(base), detail && journalRowName(detail)].filter(Boolean).join(' ');
   const note = draft.peculiarity.trim();
   const text = itemName && baseReady && (amulet
@@ -281,25 +322,8 @@ function MagicItemJournal({ onJournalChange }: { onJournalChange?: JournalResult
             </PlayDraftScope>
           </>}
           {!attuned && <p className="loot-help"><XRef id="attunement">조율</XRef>한 뒤 희귀도와 속성을 굴립니다.</p>}
-          {attuned && <JournalRoll tableId="t-item-rarity" value={draft.rarity} onValue={(roll) => {
-            setDraft({ ...draft, rarity: roll, properties: [] });
-          }} resultText={rarity && `${rarity} · 속성 ${propertyCount(rarity)}개`} />}
-          {rarity && propertySlots.map(({ selected, followUpId, fixedD10, effect }, index) => (
-            <div className="loot-property" key={`${rarity}-${index}`}>
-              <JournalRoll tableId={propertiesId} label={`속성 ${index + 1}`} rollContext={rarity} value={selected?.value ?? null}
-                onValue={(value) => changeProperty(index, { value, detail: null })}
-                resultText={effect} />
-              {selected && followUpId && (
-                <JournalRoll key={`${selected.value}-${followUpId}`} tableId={followUpId} rollContext={`${rarity}:${index}:${selected.value}`} value={selected.detail}
-                  onValue={(detail) => changeProperty(index, { ...selected, detail })} />
-              )}
-              {selected && fixedD10 && (
-                <JournalRoll key={selected.value} die="D10" label="속성 수치" rollContext={`${rarity}:${index}:${selected.value}`} value={selected.detail}
-                  onValue={(detail) => changeProperty(index, { ...selected, detail })} />
-              )}
-            </div>
-          ))}
-          {propertySlots.length > 1 && <p className="loot-help">같은 속성이 나오면 중첩합니다.</p>}
+          {attuned && propertiesId && <AttunementRolls rarityRoll={draft.rarity} rarity={rarity} slots={propertySlots} propertiesId={propertiesId}
+            onRarity={(roll) => setDraft({ ...draft, rarity: roll, properties: [] })} onProperty={changeProperty} />}
         </>
       )}
       {baseReady && (

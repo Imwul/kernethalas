@@ -13,6 +13,7 @@ import { GROWTH_SKILLS } from '../../lib/skill-growth';
 import { CharacterCreator, GoalCards, perkText } from '../CharacterCreator';
 import { MasteryBrowser, MasteryNodeDetail, MasteryTree, tierNumeral } from '../MasteryTree';
 import { TogglePanel } from '../TogglePanel';
+import { gearEffectLines } from '../../lib/play-gear-effects';
 import { StatusIcon } from '../StatusIcon';
 import { PlayExhaustion } from './PlayExhaustion';
 import { PlaySanity } from './PlaySanity';
@@ -191,6 +192,7 @@ function CharacterSheet({ onCreate }: { onCreate?: () => void }) {
       </div>
       <div className="play-character-section" hidden={section !== 'state'} role="group" aria-label="상태">
         {onCreate && <DeathCheck onCreate={onCreate} />}
+        <GearEffectList />
         <PlayExhaustion />
         <PlaySanity onDeath={() => setSection('state')} />
       </div>
@@ -376,7 +378,7 @@ function PersonalGoals() {
     <section className="play-character-goals" aria-labelledby="play-character-goals-title">
       <div className="play-character-section-head">
         <h3 id="play-character-goals-title">Personal Goal</h3>
-        <span className="play-character-note">동시에 {ACTIVE_GOAL_LIMIT}개 · 고른 뒤 바꿀 수 없음</span>
+        <span className="play-character-note">동시에 {pc.goalLimit}개{pc.goalLimit > ACTIVE_GOAL_LIMIT && ' (Blank Diary)'} · 고른 뒤 바꿀 수 없음</span>
       </div>
       {goals.length > 0 && <ul className="play-character-goal-list">
         {goals.map(({ name, progress }) => {
@@ -406,7 +408,7 @@ function PersonalGoals() {
         })}
       </ul>}
       {done.length > 0 && <p className="play-character-note">이룬 목표: <span lang="en">{done.join(', ')}</span></p>}
-      {goals.length < ACTIVE_GOAL_LIMIT && <TogglePanel label="목표 고르기" open={picking} onOpenChange={setPicking}>
+      {goals.length < pc.goalLimit && <TogglePanel label="목표 고르기" open={picking} onOpenChange={setPicking}>
         <GoalCards chosen={[]} limit={1} exclude={[...goals.map(({ name }) => name), ...done]} onToggle={(name) => {
           pc.update({ goals: [...stored, { name, progress: 0 }] });
           setPicking(false);
@@ -435,6 +437,19 @@ function Perks() {
             onClick={() => { pc.update({ perks: [...perks, perk] }); setAdding(false); }}>{perk}</button>)}
         </div>
       </TogglePanel>}
+    </section>
+  );
+}
+
+/** Gear in the ledger whose rule the desk applies (or keeps in view) without a manual toggle. */
+function GearEffectList() {
+  const pc = usePlayCharacter();
+  const lines = pc ? gearEffectLines(pc.gear) : [];
+  if (!lines.length) return null;
+  return (
+    <section className="play-character-gear" aria-label="장비 효과">
+      <h3>장부 장비 효과</h3>
+      <ul>{lines.map((line) => <li key={line}>{line}</li>)}</ul>
     </section>
   );
 }
@@ -497,6 +512,7 @@ function DeathCheck({ onCreate }: { onCreate: () => void }) {
   ) : (
     <div className="play-character-death">
       <button type="button" className="linkbtn" aria-expanded={manual} onClick={() => setManual((open) => !open)}>사망 처리</button>
+      {manual && pc.gear.echo && <p className="play-exhaustion-note">Echo of Resurgence 소지 · 한 번의 일격으로 죽는다면 그 피해를 무시하고 Health D10을 회복한 뒤 장신구가 부서집니다.</p>}
       {manual && <div className="creator-filter-chips" role="group" aria-label="사망 원인">
         {CAUSES.map((cause) => <button key={cause} type="button" onClick={() => bury(cause)}>{cause}</button>)}
       </div>}

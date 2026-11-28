@@ -121,7 +121,7 @@ test('camp treatment removes only the selected condition and its roll can be rew
   const wrap = page.getByRole('region', { name: '휴식과 전리품 정리' });
   await wrap.getByRole('button', { name: '야영', exact: true }).click();
   await wrap.getByRole('button', { name: /^요리 · 제작 · 그 밖의 야영 활동/ }).click();
-  const treatment = wrap.getByRole('group', { name: '치료할 상태' });
+  const treatment = wrap.getByRole('group', { name: 'Heal Condition · 상태 치료' });
   await treatment.getByRole('checkbox', { name: '출혈' }).check();
   const die = wrap.getByRole('textbox', { name: '직접 굴린 D20', exact: true });
   await die.fill('12');

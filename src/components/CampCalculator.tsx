@@ -1,11 +1,16 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { CAMP_ACTIVITIES, CAMP_BARRICADE, campTotals, resolveCampCheck, type CampActivityId, type CampQuantities } from '../lib/camp';
 import { rollDie } from '../lib/dice';
 import { readOracleValue } from '../lib/oracle';
 import { usePlayDraftState, usePlayRoll, usePlayRollField, usePlayRollInput } from '../lib/play-draft';
 import { LINGERING_CONDITIONS, usePlayOngoingEffects, type LingeringCondition } from '../lib/play-effects';
 import { GEAR_LOCATIONS, gearCount, gearKey, type GearItem, type PaperChange } from '../lib/play-inventory';
+import { attunedName, repairTargets, repairableGear, unattunedMagicItems, type ArmorDie } from '../lib/camp-gear';
+import { journalRarity, journalRow } from '../lib/loot-journal';
+import { showIntegrity, type Integrity } from '../lib/play-inventory';
+import { useGearEffects } from '../lib/play-gear-effects';
 import { XRef } from './bits';
+import { AttunementRolls, attunementSlots, type PropertyRoll } from './LootJournal';
 import { TogglePanel } from './TogglePanel';
 import { JournalRoll } from './LootJournal';
 import { PlayDieHint } from './play/PlayDieHints';
@@ -53,12 +58,19 @@ function CampNumberField({
   );
 }
 
+type AttuneChoice = { id: string; name: string; propertiesId: string };
+type RepairChoice = { id: string; name: string; before: Integrity; after?: ArmorDie };
+
 interface CampDraft {
   quantities: Partial<Record<CampActivityId, string>>;
   treatConditions?: LingeringCondition[];
+  /** Ledger magic items picked for Attune and ledger gear picked for Repair, kept as picked so the camp stays readable once the ledger changes. */
+  attuneItems?: AttuneChoice[];
+  repairItems?: RepairChoice[];
   hasRation: boolean;
   sleep: boolean;
-  bedroll: boolean;
+  /** null follows the ledger's Bedroll. */
+  bedroll: boolean | null;
   darkness: boolean;
   swapAmulets: boolean;
   other: string;
@@ -68,7 +80,7 @@ interface CampDraft {
 }
 
 const INITIAL_CAMP: CampDraft = {
-  quantities: {}, hasRation: true, sleep: false, bedroll: false, darkness: false,
+  quantities: {}, hasRation: true, sleep: false, bedroll: null, darkness: false,
   swapAmulets: false, other: '', die: '', lostToughness: '', sanityDie: '',
 };
 
@@ -83,6 +95,11 @@ export interface CampReport {
 
 const EMPTY_REPORT: CampReport = { summary: '', sheet: [] };
 const NO_CONDITIONS: LingeringCondition[] = [];
+const NO_ATTUNE: AttuneChoice[] = [];
+const NO_REPAIR: RepairChoice[] = [];
+const NO_ITEMS: GearItem[] = [];
+/** In play the ledger picks these three; their count fields only add what the ledger does not hold. */
+const LINKED_ACTIVITIES = new Set<CampActivityId>(['treat', 'attune', 'repair']);
 
 interface CampProps {
   onEncounter?: (planKey: string) => void;
@@ -112,7 +129,9 @@ export function CampCalculator({ onEncounter, encounterResolved, domainDarkness,
   const commitRoll = usePlayRoll();
   const { current, removeConditions } = usePlayOngoingEffects();
   const [treated, setTreated] = usePlayDraftState<LingeringCondition[]>('camp-treated', NO_CONDITIONS);
-  const { quantities, hasRation, sleep, bedroll, darkness, swapAmulets, other, die } = draft;
+  const { quantities, hasRation, sleep, darkness, swapAmulets, other, die } = draft;
+  const carriesBedroll = useGearEffects().bedroll;
+  const bedroll = draft.bedroll ?? carriesBedroll;
   const [lostToughness, setLostToughness] = usePlayDraftState('camp-lost-toughness', draft.lostToughness);
   const [sanityDie, setSanityDie] = usePlayDraftState('camp-sanity-die', draft.sanityDie);
   const [encounterKey, setEncounterKey] = usePlayDraftState('camp-encounter-key', '');
@@ -124,21 +143,34 @@ export function CampCalculator({ onEncounter, encounterResolved, domainDarkness,
   const effectiveDarkness = darkness || domainDarkness === true;
   const roll = readOracleValue(die.trim(), 20);
   const lockedTreatment = treated.length > 0;
-  // Older saves only entered a count. Preserve their booked costs without guessing which conditions were treated.
-  const legacyTreatment = roll !== null && !draft.treatConditions && !lockedTreatment ? readInteger(quantities.treat ?? '') ?? 0 : 0;
+  const linked = !!onReport;
+  const items = inventory ?? NO_ITEMS;
+  const attuneCandidates = useMemo(() => unattunedMagicItems(items), [items]);
+  const repairCandidates = useMemo(() => repairableGear(items), [items]);
+  // Once the camp check is recorded the picks are kept as made; before that, items that left the ledger drop out.
+  const attuneSelection = useMemo(() => !linked || sleep || attunementBlocked ? NO_ATTUNE : roll !== null ? draft.attuneItems ?? NO_ATTUNE
+    : (draft.attuneItems ?? NO_ATTUNE).filter(({ id }) => attuneCandidates.some(({ item }) => item.id === id)),
+  [linked, sleep, attunementBlocked, roll, draft.attuneItems, attuneCandidates]);
+  const repairSelection = useMemo(() => !linked || sleep ? NO_REPAIR : roll !== null ? draft.repairItems ?? NO_REPAIR
+    : (draft.repairItems ?? NO_REPAIR).filter(({ id, before }) => repairCandidates.some(({ item }) => item.id === id && item.integrity === before)),
+  [linked, sleep, roll, draft.repairItems, repairCandidates]);
+  const [attuneNames, setAttuneNames] = useState<Record<string, string>>({});
   const available = LINGERING_CONDITIONS.filter(({ id }) => current.conditions.includes(id) || treated.includes(id));
   const treatment = useMemo(() => lockedTreatment ? treated : sleep ? NO_CONDITIONS
     : LINGERING_CONDITIONS.filter(({ id }) => draft.treatConditions?.includes(id) && current.conditions.includes(id)).map(({ id }) => id),
   [lockedTreatment, treated, sleep, draft.treatConditions, current.conditions]);
   const campRollField = usePlayRollField('camp-check', '야영 판정', 'D20', roll !== null && !manual);
   const extraCheck = readInteger(other, true);
-  const { plan, result, rangeError, planKey } = useMemo(() => {
+  const { plan, result, rangeError, planKey, counts } = useMemo(() => {
     const counts: CampQuantities = {};
     let validCounts = true;
     for (const { id: key } of [CAMP_BARRICADE, ...CAMP_ACTIVITIES]) {
       if (sleep && key !== CAMP_BARRICADE.id) continue;
       if (attunementBlocked && key === 'attune') continue;
-      const value = key === 'treat' && onReport ? treatment.length + legacyTreatment : readInteger(quantities[key] ?? '');
+      const typed = readInteger(quantities[key] ?? '');
+      const picked = !linked || typed === null ? 0
+        : key === 'treat' ? treatment.length : key === 'attune' ? attuneSelection.length : key === 'repair' ? repairSelection.length : 0;
+      const value = typed === null ? null : typed + picked;
       if (value === null) validCounts = false;
       else counts[key] = value;
     }
@@ -151,8 +183,9 @@ export function CampCalculator({ onEncounter, encounterResolved, domainDarkness,
     const plan = rangeError ? null : totals;
     const result = plan && roll !== null ? resolveCampCheck(roll, plan.check, plan.ration !== 'missing') : null;
     const planKey = result ? JSON.stringify([counts, hasRation, sleep, swapAmulets && !sleep, bedroll, effectiveDarkness, extraCheck, roll]) : '';
-    return { plan, result, rangeError, planKey };
-  }, [quantities, hasRation, sleep, bedroll, swapAmulets, effectiveDarkness, attunementBlocked, extraCheck, roll, treatment, onReport, legacyTreatment]);
+    return { plan, result, rangeError, planKey, counts };
+  }, [quantities, hasRation, sleep, bedroll, swapAmulets, effectiveDarkness, attunementBlocked, extraCheck, roll, treatment, linked,
+    attuneSelection, repairSelection]);
   const recordCampCheck = (value: number, source: 'manual' | 'app') => {
     if (!plan || lockedTreatment) return;
     commitRoll(() => {
@@ -160,7 +193,7 @@ export function CampCalculator({ onEncounter, encounterResolved, domainDarkness,
         removeConditions(treatment);
         setTreated(treatment);
       }
-      setField('die', String(value));
+      setDraft((previous) => ({ ...previous, die: String(value), attuneItems: attuneSelection, repairItems: repairSelection }));
     }, { label: '야영 판정', dice: 'D20', value: String(value), source, field: campRollField['data-play-roll-field'] });
   };
   const recordedEncounter = Array.isArray(encounterResolved)
@@ -177,6 +210,14 @@ export function CampCalculator({ onEncounter, encounterResolved, domainDarkness,
     for (const { id: condition, label } of LINGERING_CONDITIONS) {
       if (treated.includes(condition)) sheet.push({ id: `camp:condition:${condition}`, text: `${label} 해제 (야영 치료)` });
     }
+    for (const { id: itemId, name } of attuneSelection) {
+      const after = attuneNames[itemId];
+      if (after && after !== name) sheet.push({ id: `camp:attune:${itemId}`, text: `${after} (야영 조율)`, gear: { kind: 'rename', itemId, before: name, after } });
+    }
+    for (const { id: itemId, name, before, after } of repairSelection) {
+      if (after) sheet.push({ id: `camp:repair:${itemId}`, text: `${name.split(' · ')[0]} 수리 · 내구도 ${showIntegrity(before)} → ${after} (야영)`,
+        gear: { kind: 'integrity', itemId, before, after } });
+    }
     if (plan.exhaustion) sheet.push({ id: 'camp:activity-exhaustion', text: `Exhaustion ${signed(plan.exhaustion)} (야영 활동)` });
     if (plan.sleepHealth) sheet.push({ id: 'camp:sleep-health', text: `Health +${plan.sleepHealth} (취침)` });
     if (!needsEncounter && result.benefits !== 'unclear') {
@@ -188,12 +229,21 @@ export function CampCalculator({ onEncounter, encounterResolved, domainDarkness,
     }
     const outcome = result.passed ? '성공' : needsEncounter ? '실패 · 조우 대기' : '실패 · 조우 종료';
     return { summary: `야영 D20 ${roll} ${signed(plan.check)} = ${result.total} (${outcome})`, sheet, canCompleteRest: !needsEncounter, preview };
-  }, [plan, result, roll, needsEncounter, lostToughness, sanityDie, treated]);
+  }, [plan, result, roll, needsEncounter, lostToughness, sanityDie, treated, attuneSelection, attuneNames, repairSelection]);
   useEffect(() => { onReport?.(report); }, [onReport, report]);
   const spend = plan ? materials(plan.spent) : '';
   const produce = plan ? materials(plan.produced) : '';
 
-  const activityCount = CAMP_ACTIVITIES.filter(({ id: key }) => (key === 'treat' && onReport ? treatment.length : readInteger(quantities[key] ?? '') ?? 0) > 0).length + Number(swapAmulets);
+  const activityCount = CAMP_ACTIVITIES.filter(({ id: key }) => (counts?.[key] ?? readInteger(quantities[key] ?? '') ?? 0) > 0).length + Number(swapAmulets);
+  const setChoices = <K extends 'attuneItems' | 'repairItems'>(key: K, update: (previous: NonNullable<CampDraft[K]>) => NonNullable<CampDraft[K]>) =>
+    setDraft((previous) => ({ ...previous, [key]: update((previous[key] ?? []) as NonNullable<CampDraft[K]>) }));
+  const reportAttunement = useCallback((itemId: string, name: string | null) => setAttuneNames((previous) => {
+    if ((previous[itemId] ?? null) === name) return previous;
+    const next = { ...previous };
+    if (name) next[itemId] = name;
+    else delete next[itemId];
+    return next;
+  }), []);
   const quantityField = (key: CampActivityId, label: string) => (
     <CampNumberField
       key={key} label={label} value={quantities[key] ?? ''}
@@ -214,7 +264,7 @@ export function CampCalculator({ onEncounter, encounterResolved, domainDarkness,
       </div>
       <div className="camp-options">
         <label><input type="checkbox" checked={sleep} disabled={lockedTreatment} onChange={(event) => setField('sleep', event.target.checked)} /> 취침 (Sleep)</label>
-        <label><input type="checkbox" checked={bedroll} disabled={lockedTreatment} onChange={(event) => setField('bedroll', event.target.checked)} /> 침낭 (Bedroll)</label>
+        <label><input type="checkbox" checked={bedroll} disabled={lockedTreatment} onChange={(event) => setField('bedroll', event.target.checked)} /> 침낭 (Bedroll){carriesBedroll && draft.bedroll === null && ' · 장부'}</label>
         <label><input type="checkbox" checked={effectiveDarkness} disabled={lockedTreatment || domainDarkness} onChange={(event) => setField('darkness', event.target.checked)} /> 짙어지는 어둠 17–18</label>
       </div>
       {sleep && <p>취침 중에는 방어벽만 설치할 수 있습니다.</p>}
@@ -223,23 +273,65 @@ export function CampCalculator({ onEncounter, encounterResolved, domainDarkness,
         {attunementBlocked && <p>짙어지는 어둠 19–20 · 야영 중 아이템 조율 불가</p>}
         <fieldset className="camp-grid" disabled={sleep || lockedTreatment}>
           <legend className="sr-only">추가 야영 활동</legend>
-          {CAMP_ACTIVITIES.filter(({ id: key }) => !onReport || key !== 'treat').map(({ id: key, label }) => quantityField(key, label))}
+          {CAMP_ACTIVITIES.filter(({ id: key }) => !linked || !LINKED_ACTIVITIES.has(key)).map(({ id: key, label }) => quantityField(key, label))}
           <label className="camp-amulets">
             <input type="checkbox" checked={swapAmulets} onChange={(event) => setField('swapAmulets', event.target.checked)} /> Mastery Amulet 교체
           </label>
         </fieldset>
-        {onReport && available.length > 0 && <fieldset className="camp-options camp-treatments" disabled={sleep || roll !== null}>
-          <legend>치료할 상태</legend>
-          {available.map(({ id: condition, label }) => <label key={condition}>
-            <input type="checkbox" checked={treatment.includes(condition)} onChange={(event) => {
-              const checked = event.target.checked;
-              setDraft((previous) => ({ ...previous, treatConditions: [
-                ...(previous.treatConditions ?? []).filter((id) => id !== condition), ...(checked ? [condition] : []),
-              ] }));
-            }} /> {label}</label>)}
-          <p>선택한 상태마다 Bandage 1개와 Exhaustion +1. 야영 판정을 기록할 때 치료합니다.</p>
-        </fieldset>}
-        {onReport && legacyTreatment > 0 && <p>이전 야영의 치료 수 {legacyTreatment}건 · 해제한 상태는 시트에서 확인하세요.</p>}
+        {linked && <>
+          <fieldset className="camp-options camp-treatments" disabled={sleep || lockedTreatment}>
+            <legend>Heal Condition · 상태 치료</legend>
+            {available.map(({ id: condition, label }) => <label key={condition}>
+              <input type="checkbox" checked={treatment.includes(condition)} disabled={roll !== null} onChange={(event) => {
+                const checked = event.target.checked;
+                setDraft((previous) => ({ ...previous, treatConditions: [
+                  ...(previous.treatConditions ?? []).filter((id) => id !== condition), ...(checked ? [condition] : []),
+                ] }));
+              }} /> {label}</label>)}
+            <div className="camp-grid">{quantityField('treat', available.length ? '그 밖에 시트의 상태 수' : '치료할 상태 수')}</div>
+            <p>상태마다 Bandage 1개와 Exhaustion +1. Medicine 판정 없이 야영 판정을 기록할 때 치료합니다.</p>
+          </fieldset>
+          <fieldset className="camp-options camp-treatments" disabled={sleep || lockedTreatment || attunementBlocked}>
+            <legend>Attune · 마법 아이템 조율</legend>
+            {attuneCandidates.map(({ item, propertiesId }) => {
+              const checked = attuneSelection.some(({ id: itemId }) => itemId === item.id);
+              return <label key={item.id}>
+                <input type="checkbox" checked={checked} disabled={roll !== null} onChange={(event) => {
+                  const on = event.target.checked;
+                  setChoices('attuneItems', (previous) => [...previous.filter(({ id: itemId }) => itemId !== item.id),
+                    ...(on ? [{ id: item.id, name: item.name, propertiesId }] : [])]);
+                }} /> {item.name}</label>;
+            })}
+            {roll !== null && attuneSelection.filter(({ id: itemId }) => !attuneCandidates.some(({ item }) => item.id === itemId)).map(({ id: itemId, name }) =>
+              <label key={itemId}><input type="checkbox" checked disabled /> {name}</label>)}
+            <div className="camp-grid">{quantityField('attune', attuneCandidates.length ? '장부에 없는 조율 아이템 수' : '조율할 마법 아이템 수')}</div>
+            <p>{attuneCandidates.length ? '아이템마다 Attunement Crystal 1개와 Exhaustion +1. 야영 판정을 기록하면 희귀도와 속성을 굴립니다.'
+              : '장부에 미조율 마법 아이템이 없습니다. 아이템마다 Attunement Crystal 1개와 Exhaustion +1.'}</p>
+          </fieldset>
+          <fieldset className="camp-options camp-treatments" disabled={sleep || lockedTreatment}>
+            <legend>Repair · 장비 수리</legend>
+            {[...repairCandidates.map(({ item, base }) => ({ id: item.id, name: item.name, before: item.integrity!, base })),
+              ...(roll !== null ? repairSelection.filter(({ id: itemId }) => !repairCandidates.some(({ item }) => item.id === itemId))
+                .map(({ id: itemId, name, before }) => ({ id: itemId, name, before, base: null })) : [])].map(({ id: itemId, name, before, base }) => {
+              const choice = repairSelection.find(({ id: picked }) => picked === itemId);
+              const targets = repairTargets(before);
+              return <div key={itemId} className="camp-repair">
+                <label>
+                  <input type="checkbox" checked={!!choice} disabled={roll !== null} onChange={(event) => {
+                    const on = event.target.checked;
+                    setChoices('repairItems', (previous) => [...previous.filter(({ id: picked }) => picked !== itemId),
+                      ...(on ? [{ id: itemId, name, before, ...(base ? { after: base } : {}) }] : [])]);
+                  }} /> {name.split(' · ')[0]} · 내구도 {showIntegrity(before)}</label>
+                {choice && targets.length > 0 && <ChoiceButtons label="수리 후 내구도" value={choice.after ?? ''} disabled={roll !== null}
+                  onChange={(after) => setChoices('repairItems', (previous) => previous.map((picked) =>
+                    picked.id === itemId ? { ...picked, after: after as ArmorDie } : picked))}
+                  options={targets.map((die) => ({ value: die, label: die === base ? `${die} · 원래 값` : die }))} />}
+              </div>;
+            })}
+            <div className="camp-grid">{quantityField('repair', repairCandidates.length ? '장부 밖에서 수리할 장비 수' : '수리할 장비 수')}</div>
+            <p>장비마다 Crafting Supplies 2개. 고치는 개수와 관계없이 Exhaustion +2, 야영 판정 −2.</p>
+          </fieldset>
+        </>}
       </TogglePanel>
       {inventory && plan && roll === null && Object.keys(plan.spent).length > 0 && <CampStock spent={plan.spent} inventory={inventory} />}
       <div className="camp-grid">
@@ -293,6 +385,10 @@ export function CampCalculator({ onEncounter, encounterResolved, domainDarkness,
             {!result.passed && <p>{onEncounter && !needsEncounter ? '전투를 마쳤습니다. 아래에서 야영 혜택을 확인하세요.' : '전투 조우를 해결한 뒤 야영 혜택을 적용하세요.'}</p>}
             {result.benefits === 'unclear' && <p>Ration 부족과 판정 실패가 겹쳤습니다. 두 절반 처리를 어떻게 합치는지는 룰북에 명시되어 있지 않습니다.</p>}
           </div>
+          {attuneSelection.length > 0 && <section className="camp-attunement" aria-label="야영 조율 굴림">
+            <h3>조율한 아이템의 희귀도와 속성</h3>
+            {attuneSelection.map((choice) => <CampAttunement key={choice.id} choice={choice} onName={reportAttunement} />)}
+          </section>}
           {!result.passed && (onEncounter ? needsEncounter && <button className="btn primary camp-encounter" type="button" onClick={() => {
             setEncounterKey(planKey);
             setLostToughness('');
@@ -388,5 +484,27 @@ function CampBenefits({
           onValue={(value) => setSanityDie(String(value))} resultText={`Sanity ${sanityRecovery}`} />}
       </TogglePanel>
     </section>
+  );
+}
+
+type AttuneRolls = { rarity: number | null; properties: (PropertyRoll | undefined)[] };
+const EMPTY_ATTUNE: AttuneRolls = { rarity: null, properties: [] };
+
+/** Core p.224: once attuned, roll the item's rarity and one property per rarity step; the ledger name takes them in place of "미조율". */
+function CampAttunement({ choice, onName }: { choice: AttuneChoice; onName: (itemId: string, name: string | null) => void }) {
+  const [rolls, setRolls] = usePlayDraftState<AttuneRolls>(`camp-attune:${choice.id}`, EMPTY_ATTUNE);
+  const rarity = journalRarity(journalRow('t-item-rarity', rolls.rarity));
+  const { propertySlots, changeProperty } = attunementSlots(choice.propertiesId, rarity, rolls.properties, (update) =>
+    setRolls((previous) => ({ ...previous, properties: update(previous.properties) })));
+  const complete = !!rarity && propertySlots.every(({ complete: done }) => done);
+  const name = complete ? attunedName(choice.name, [rarity, ...propertySlots.flatMap(({ effect }) => effect ? [effect] : [])]) : null;
+  useEffect(() => { onName(choice.id, name); }, [onName, choice.id, name]);
+  return (
+    <div className="camp-attune-item">
+      <h4>{choice.name.split(' · ')[0]}</h4>
+      <AttunementRolls rarityRoll={rolls.rarity} rarity={rarity} slots={propertySlots} propertiesId={choice.propertiesId} rollContext={choice.id}
+        onRarity={(roll) => setRolls({ rarity: roll, properties: [] })} onProperty={changeProperty} />
+      {name && <p className="camp-attune-name">장부 이름 → {name}</p>}
+    </div>
   );
 }

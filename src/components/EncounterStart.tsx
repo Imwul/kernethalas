@@ -1,4 +1,4 @@
-import { useEffect, useId } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { EdgeToggle } from './EdgeToggle';
 import type { CreatureRecord } from '../content/entries/creatures';
 import type { CheckResult, Edge } from '../lib/dice';
@@ -105,9 +105,11 @@ export function EncounterStart({ creature, onResolved, quickWeapon = false }: {
   const mind = mindOverride ?? creature?.mind ?? '';
   const alertActive = knownAlert || alert;
   const livingShadow = pc?.hasPerk('Living Shadow') ?? false;
+  // Living Shadow and the Third Eye of Emaricus both mean the PC is never surprised.
+  const neverSurprised = livingShadow || (pc?.gear.thirdEye ?? false);
   const automaticSurprise = livingShadow && !alertActive;
   const activeMode = automaticSurprise ? 'shadow'
-    : (mode === 'surprise' && alertActive || mode === 'ambushed' && livingShadow) ? 'initiative' : mode;
+    : (mode === 'surprise' && alertActive || mode === 'ambushed' && neverSurprised) ? 'initiative' : mode;
   const fearLoss = Math.max(knownFear, fear);
   const enemyMind = encounterInteger(mind);
   const resolveRules = pcCheckModifiers(pc, 'Resolve');
@@ -143,11 +145,15 @@ export function EncounterStart({ creature, onResolved, quickWeapon = false }: {
   // A double leaves an effect to read and a growth mark to make, so the step stays open for the player to close.
   const doubled = [fearLoss > 0 ? resolveCheck : null, activeMode === 'surprise' ? surprisePC : null, showInitiative ? initiativePC : null]
     .some((check) => check && isSkillDouble(check.outcome));
-  const fold = !!settled && !doubled;
+  // Typing "4" on the way to "45" already reads as a roll, so the step folds only once focus has left its fields.
+  const [editing, setEditing] = useState(false);
+  const fold = !!settled && !doubled && !editing;
   useEffect(() => { onResolved?.(settled, fold); }, [onResolved, settled, fold]);
 
   return (
-    <section className="encounter-start" aria-label="조우 시작 계산기">
+    <section className="encounter-start" aria-label="조우 시작 계산기"
+      onFocus={() => setEditing(true)}
+      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setEditing(false); }}>
       <div className="encounter-grid">
         <CheckField label="적 최고 Mind" value={mind} set={setMind} />
         <ChoiceButtons label="조우 시작 방식" value={activeMode} disabled={automaticSurprise}
@@ -155,11 +161,12 @@ export function EncounterStart({ creature, onResolved, quickWeapon = false }: {
             ...(automaticSurprise ? [{ value: 'shadow', label: 'Living Shadow · 자동 기습' }] : []),
             { value: 'initiative', label: 'Initiative부터' },
             { value: 'surprise', label: 'PC가 기습 시도', disabled: alertActive },
-            { value: 'ambushed', label: '적에게 기습당함', disabled: livingShadow },
+            { value: 'ambushed', label: '적에게 기습당함', disabled: neverSurprised },
           ]} />
       </div>
       {creature && <p className="encounter-note">{creature.name} 기본 Mind {creature.mind}. 적이 여럿이면 가장 높은 Mind를 사용하세요.</p>}
       {livingShadow && <p className="encounter-note encounter-perk">Living Shadow Perk · 기습당하지 않습니다.</p>}
+      {!livingShadow && neverSurprised && <p className="encounter-note encounter-perk">Third Eye of Emaricus · 기습당하지 않습니다.</p>}
       {initiativeRules.notes.length > 0 && <p className="encounter-note">{initiativeRules.notes.join(' / ')}</p>}
       <div className="encounter-traits">
         <label className="encounter-option">

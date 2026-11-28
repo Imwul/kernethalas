@@ -3,6 +3,7 @@ import { usePlayDraft } from './play-draft';
 import { SKILL_PRESETS_SLOT, skillPresetName } from './play-skill';
 import { EMPTY_PLAY_ONGOING, PLAY_EFFECTS_SLOT, LINGERING_ENTRY_SLOT, LINGERING_RECORDED_SLOT, readPlayOngoing, type LingeringCondition, type PlayOngoing } from './play-effects';
 import { SKILL_GROWTH_SLOT, type GrowthSkill } from './skill-growth';
+import { CarriedGearContext, gearEffects } from './play-gear-effects';
 
 /**
  * What the player copies once from the paper sheet: name, level, XP, main weapon, defense, Masteries,
@@ -19,6 +20,8 @@ export const CHARACTER_DEFENSES = ['Dodge', ...CHARACTER_WEAPONS] as const;
 export const CHARACTER_MASTERY_LIMIT = 6;
 export const BASE_MASTERY_LIMIT = 2;
 export const ACTIVE_GOAL_LIMIT = 2;
+/** Core p.240: a Blank Diary lets the survivor pursue a third Personal Goal. */
+export const DIARY_GOAL_LIMIT = 3;
 export const XP_TO_LEVEL = 1000;
 
 export type CharacterMastery = { id: string; tier: number };
@@ -84,7 +87,7 @@ export function isPlayCharacter(value: unknown): value is PlayCharacter {
   if (weapon !== undefined && !oneOf(CHARACTER_WEAPONS)(weapon)) return false;
   if (defense !== undefined && !oneOf(CHARACTER_DEFENSES)(defense)) return false;
   if (amulet !== undefined && !isMastery(amulet, 0)) return false;
-  if (goals !== undefined && !(Array.isArray(goals) && goals.length <= ACTIVE_GOAL_LIMIT && goals.every((goal) => !!goal && typeof goal === 'object'
+  if (goals !== undefined && !(Array.isArray(goals) && goals.length <= DIARY_GOAL_LIMIT && goals.every((goal) => !!goal && typeof goal === 'object'
     && isName(goal.name) && Number.isSafeInteger(goal.progress) && Math.abs(goal.progress) <= 1_000_000 && Object.keys(goal).length === 2)
     && new Set(goals.map(({ name: goal }) => goal)).size === goals.length)) return false;
   if (completedGoals !== undefined && !(Array.isArray(completedGoals) && completedGoals.length <= 100 && completedGoals.every(isName)
@@ -161,7 +164,9 @@ export function foldRoomProgress(character: PlayCharacter, room: RoomProgress): 
 export function usePlayCharacter() {
   const play = usePlayDraft();
   const room = useContext(CharacterRoomContext);
+  const carried = useContext(CarriedGearContext);
   if (!play) return null;
+  const gear = gearEffects(carried);
   const character = (play.slots[PLAY_CHARACTER_SLOT] as PlayCharacter | undefined) ?? EMPTY_CHARACTER;
   const presets = (play.slots[SKILL_PRESETS_SLOT] as Record<string, number> | undefined) ?? EMPTY_PRESETS;
   const write = <T>(slot: string, value: T) => play.write<T | undefined>(play.generation, slot, value, undefined);
@@ -183,6 +188,9 @@ export function usePlayCharacter() {
     ...currentProgress(character, room),
     madness: madnessEffects(character.madness),
     hasPerk: (perk: (typeof PERKS)[number]) => !!character.perks?.includes(perk),
+    /** Rules switched on by gear in the ledger (Third Eye, Blank Diary, ...). */
+    gear,
+    goalLimit: gear.diary ? DIARY_GOAL_LIMIT : ACTIVE_GOAL_LIMIT,
     points: abilityPoints(character),
     update(patch: Partial<PlayCharacter>) {
       play.write(play.generation, PLAY_CHARACTER_SLOT, (previous: PlayCharacter) => {

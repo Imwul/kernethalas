@@ -19,6 +19,7 @@ import { PlayExploration, type ExplorationReport } from '../components/play/Play
 import { ExplorationActionLinks, type ExplorationActionsHandle } from '../components/play/PlayExplorationActions';
 import { PlayFocusMode } from '../components/play/PlayFocus';
 import { PlayInventory, useGearLedger } from '../components/play/PlayInventory';
+import { CarriedGearContext } from '../lib/play-gear-effects';
 import { PlayIntroDomain, type IntroStart } from '../components/play/PlayIntroDomain';
 import { PlayOngoingEffects } from '../components/play/PlayOngoingEffects';
 import { findPaperCorrections, paperReceiptKey, PlayPaperCorrections, type PaperReceipt } from '../components/play/PlayPaperCorrections';
@@ -874,6 +875,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
 
   return (
     <CharacterRoomContext.Provider value={progress}>
+    <CarriedGearContext.Provider value={gear.ledger.items}>
     <PlayDiscoveryMode.Provider value={discovery}>
     <div className="play-desk" ref={desk} data-physical-first={physicalFirst || undefined} data-drawer={drawer ?? undefined}
       data-character-workspace={showWorkspace || undefined}
@@ -1158,6 +1160,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
       {!showWorkspace && <PlayActionBar stage={active} onHistory={goToRollHistory} />}
     </div>
     </PlayDiscoveryMode.Provider>
+    </CarriedGearContext.Provider>
     </CharacterRoomContext.Provider>
   );
 }

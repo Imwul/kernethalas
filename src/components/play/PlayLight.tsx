@@ -4,6 +4,7 @@ import { readEquipmentCount } from '../../lib/play-equipment';
 import { CANDLE_LIGHT_UNITS, PLAY_LIGHT_SLOT, STANDARD_LIGHT_UNITS, lightRemaining, readPlayLight, type PlayLight as LightRecord, type PlaySupplies } from '../../lib/play-light';
 import { playAction } from '../../lib/play-roll-history';
 import { XRef } from '../bits';
+import { useGearEffects } from '../../lib/play-gear-effects';
 import { TogglePanel } from '../TogglePanel';
 import '../../styles/play-light.css';
 
@@ -12,6 +13,7 @@ export function PlayLight({ supplies, onOpenGear }: { supplies: PlaySupplies; on
   const commit = usePlayRoll();
   const [typed, setTyped] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
+  const beltLamp = useGearEffects().beltLamp;
   if (!draft) return null;
   const remaining = lightRemaining(readPlayLight(draft.slots), supplies.lightEntries);
   const stockText = (value: number | null) => value === null ? '미기록' : `${value}개`;
@@ -25,6 +27,7 @@ export function PlayLight({ supplies, onOpenGear }: { supplies: PlaySupplies; on
   return (
     <TogglePanel className="play-light" label="광원 기록" badge={remaining === null ? '미기록' : `잔량 ${remaining}`}>
       <p className="play-light-stock">예비 Torch {stockText(supplies.torch)} · 램프 {stockText(supplies.lamp)} · Lamp Oil {stockText(supplies.oil)} · 양초 {stockText(supplies.candle)}</p>
+      {beltLamp && <p className="play-light-stock">Belt Lamp · 벨트에 걸려 있어 두 손이 자유롭습니다. Lamp Oil로 밝힙니다.</p>}
       <form className="play-light-entry" onSubmit={(event) => {
         event.preventDefault();
         const value = typed?.trim();

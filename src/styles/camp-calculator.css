@@ -111,3 +111,9 @@
 .camp-roll-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .camp-encounter { justify-self: start; }
 .camp-benefits .loot-roll { margin-top: var(--s2); }
+
+.camp-repair { display: grid; gap: var(--s2); }
+.camp-attunement { display: grid; gap: var(--s3); }
+.camp-attunement h3, .camp-attune-item h4 { margin: 0; }
+.camp-attune-item { display: grid; gap: var(--s2); }
+.camp-attune-name { margin: 0; line-height: 1.6; }

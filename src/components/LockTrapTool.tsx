@@ -9,6 +9,7 @@ import { pcCheckModifiers } from '../lib/play-check-modifiers';
 import { PlayDraftScope, usePlayDraftScope, usePlayDraftState, usePlayRoll, usePlayRollField, usePlayRollInput } from '../lib/play-draft';
 import type { PlayRollDetails } from '../lib/play-roll-history';
 import { matchingGear, type GearLedger } from '../lib/play-inventory';
+import { useGearEffects } from '../lib/play-gear-effects';
 import { skillBreakdown } from '../lib/play-skill';
 import { XRef } from './bits';
 import { PerkNote } from './PerkNote';
@@ -354,7 +355,8 @@ function LockResponse({ container, embedded, onReport, attemptKey }: {
   const [opened, setOpened] = usePlayDraftState('opened', false);
   const [pickFailures, setPickFailures] = usePlayDraftState('pick-failures', embedded?.resume?.pickFailures ?? 0);
   const [forceFailures, setForceFailures] = usePlayDraftState('force-failures', embedded?.resume?.forceFailures ?? 0);
-  const [crowbar, setCrowbar] = usePlayDraftState('crowbar', false);
+  const carriesCrowbar = useGearEffects().crowbar;
+  const [crowbar, setCrowbar] = usePlayDraftState('crowbar', carriesCrowbar);
   const [forceResult, setForceResult] = usePlayDraftState<Outcome | null>('force-result', null);
   const [standaloneTension, setStandaloneTension] = usePlayDraftState<Record<number, TensionResult>>('force-tension', {});
   const openingMethod = useRef<HTMLButtonElement>(null);

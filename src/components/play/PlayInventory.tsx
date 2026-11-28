@@ -7,6 +7,8 @@ import {
   type GearItem, type GearLedger, type PaperChange,
 } from '../../lib/play-inventory';
 import { PlayQuickGear } from './PlayQuickGear';
+import { baseIntegrity } from '../../lib/camp-gear';
+import { defaultGearLocation } from '../../lib/play-gear-effects';
 import '../../styles/play-inventory.css';
 
 type LedgerOperation = (ledger: GearLedger) => ReturnType<typeof saveGearItem>;
@@ -64,9 +66,12 @@ function GearEditor({ item, onSave, onCancel }: {
   const [original] = useState(item);
   const [name, setName] = useState(item?.name ?? '');
   const [count, setCount] = useState(item ? String(item.count) : '1');
-  const [location, setLocation] = useState<GearItem['location']>(item?.location ?? 'pack');
+  // A new entry takes its place and Integrity from the item's name (Belt Lamp on the Belt, armor at its table Integrity) until changed.
+  const [chosenLocation, setLocation] = useState<GearItem['location'] | null>(item?.location ?? null);
+  const location = chosenLocation ?? defaultGearLocation(name);
   const [weight, setWeight] = useState<GearItem['weight'] | ''>(item?.weight ?? '');
-  const [integrity, setIntegrity] = useState<GearItem['integrity']>(item?.integrity);
+  const [chosenIntegrity, setIntegrity] = useState<GearItem['integrity'] | null>(item ? item.integrity : null);
+  const integrity = chosenIntegrity === null ? baseIntegrity(name) ?? undefined : chosenIntegrity;
   const [quickUse, setQuickUse] = useState(item?.quickUse);
   const [reason, setReason] = useState(item ? '' : '처음 등록');
   const [pending, setPending] = useState(false);
@@ -77,12 +82,13 @@ function GearEditor({ item, onSave, onCancel }: {
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const amount = count.trim() ? readEquipmentCount(count) : null;
-    if (!name.trim() || !reason.trim() || amount === null || (integrity && integrity !== 'broken' && amount !== 1)) {
+    if (!name.trim() || amount === null || (integrity && integrity !== 'broken' && amount !== 1)) {
       setInvalid(true);
       return;
     }
     setPending(true);
-    await onSave({ ...details, id: original?.id ?? crypto.randomUUID(), count: integrity === 'broken' ? 0 : amount }, reason.trim(), original);
+    // The reason is optional: a blank one is logged as a plain edit.
+    await onSave({ ...details, id: original?.id ?? crypto.randomUUID(), count: integrity === 'broken' ? 0 : amount }, reason.trim() || (original ? '직접 수정' : '처음 등록'), original);
     setPending(false);
   };
   return (
@@ -104,13 +110,13 @@ function GearEditor({ item, onSave, onCancel }: {
           {ARMOR_DICE.map((die) => <option key={die}>{die}</option>)}
           {item?.integrity === 'broken' && <option value="broken">파괴</option>}
         </select></label>
-        <label className="field"><span>변경 이유</span><input value={reason} onChange={(event) => setReason(event.target.value)} /></label>
+        <label className="field"><span>변경 이유 (선택)</span><input value={reason} onChange={(event) => setReason(event.target.value)} /></label>
       </div>
       {canUseQuickly && <label className="play-gear-quick-option">
         <input type="checkbox" checked={isQuickGear(quickSample)} onChange={(event) => setQuickUse(event.target.checked)} />
         <span>빠른 사용에 표시</span>
       </label>}
-      {invalid && <p className="field-err" role="alert">품목 이름, 0 이상의 수량과 변경 이유를 입력하세요. 내구도를 기록하는 방어구는 한 개씩 등록합니다.</p>}
+      {invalid && <p className="field-err" role="alert">품목 이름과 0 이상의 수량을 입력하세요. 내구도를 기록하는 방어구는 한 개씩 등록합니다.</p>}
       <div className="play-header-actions">
         <button type="submit" className="btn primary" disabled={pending}>장부에 저장</button>
         <button type="button" className="btn ghost" onClick={onCancel}>취소</button>
