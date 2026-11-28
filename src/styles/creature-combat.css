@@ -284,3 +284,4 @@
 .creature-domain h3 { margin: 0; font: 700 14px/1.45 var(--f-ui); }
 .creature-domain ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .creature-domain li { overflow-wrap: anywhere; }
+.creature-domain :is(li, span) { font-family: var(--f-ui); }

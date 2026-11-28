@@ -22,8 +22,10 @@
   border-bottom: 1px solid var(--rule-soft);
 }
 .play-ledger-apply li:last-child { border-bottom: 0; }
-.play-ledger-apply-text { display: grid; min-width: 0; overflow-wrap: anywhere; font-family: var(--f-ui); }
+.play-ledger-apply-text { display: grid; min-width: 0; overflow-wrap: anywhere; }
+/* The global :lang(ko) body font would otherwise win over single-class rules. */
+.play-ledger-apply :is(span, li, label, select) { font-family: var(--f-ui); }
 .play-ledger-apply-text small { color: var(--ink-2); font: 12.5px var(--f-mono); }
 .play-ledger-apply-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: var(--s1); }
-.play-ledger-apply-actions select { max-width: 12rem; min-height: 40px; }
+.play-ledger-apply-actions select { max-width: 12rem; min-height: 40px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--bone); color: var(--ink); font: 13px var(--f-ui); }
 .play-ledger-apply-done { color: var(--ink-2); font: 13px var(--f-ui); }

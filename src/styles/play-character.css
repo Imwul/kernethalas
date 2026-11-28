@@ -184,7 +184,7 @@ html:has(.play-desk[data-character-workspace]) { overflow-anchor: none; }
 .play-character-links { display: inline-flex; flex-wrap: wrap; gap: var(--s3); }
 .play-sanity-values { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .play-sanity-max { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-2); font: 13px/1.4 var(--f-ui); }
-.play-sanity-max input { width: 3.25rem; height: 40px; text-align: center; font: 700 15px/1 var(--f-mono); }
+.play-sanity-max input { width: 3.25rem; height: 40px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--bone); color: var(--ink); text-align: center; font: 700 15px/1 var(--f-mono); }
 .play-sanity-bar > span { background: var(--slate-2); }
 .play-sanity-madness { margin: 0; color: var(--oxblood-ink); font: 13px/1.5 var(--f-ui); }
 
@@ -241,7 +241,8 @@ html:has(.play-desk[data-character-workspace]) { overflow-anchor: none; }
   align-items: center;
   gap: 4px var(--s2);
 }
-.play-vitals-name { font: 700 14px/1.4 var(--f-ui); }
+/* Two classes: the global :lang(ko) body font would otherwise win. */
+.play-vitals .play-vitals-name { font: 700 14px/1.4 var(--f-ui); }
 .play-vitals-row > :is(.play-vitals-bar, .play-exhaustion-note) { grid-column: 1 / -1; }
 .play-vitals-bar > span { background: var(--copper-ink); }
 @container (max-width: 19rem) {

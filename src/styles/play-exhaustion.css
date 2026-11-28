@@ -8,7 +8,7 @@
   border: 1px solid var(--rule);
   background: var(--paper);
 }
-.play-exhaustion-value input { width: 100%; min-width: 0; height: auto; border: 0; border-inline: 1px solid var(--rule-soft); text-align: center; font: 700 17px/1 var(--f-mono); }
+.play-exhaustion-value input { width: 100%; min-width: 0; height: auto; border: 0; border-inline: 1px solid var(--rule-soft); background: transparent; color: var(--ink); text-align: center; font: 700 17px/1 var(--f-mono); }
 .play-exhaustion-note { margin: 0; color: var(--ink-2); font: 13px/1.5 var(--f-ui); }
 .play-exhaustion-effect { margin: 0; font: 14px/1.5 var(--f-ui); }
 .play-exhaustion-effect.is-warn strong { color: var(--ochre); }
