@@ -166,9 +166,8 @@ export function EncounterStart({ creature, onResolved, quickWeapon = false }: {
           ]} />
       </div>
       {creature && <p className="encounter-note">{creature.name} 기본 Mind {creature.mind}. 적이 여럿이면 가장 높은 Mind를 사용하세요.</p>}
-      {livingShadow && <p className="encounter-note encounter-perk">Living Shadow Perk · 기습당하지 않습니다.</p>}
-      {!livingShadow && neverSurprised && <p className="encounter-note encounter-perk">Third Eye of Emaricus · 기습당하지 않습니다.</p>}
-      {initiativeRules.notes.length > 0 && <p className="encounter-note">{initiativeRules.notes.join(' / ')}</p>}
+      {neverSurprised && <p className="encounter-note encounter-perk">
+        {livingShadow ? 'Living Shadow Perk' : 'Third Eye of Emaricus'} · 기습당하지 않습니다.</p>}
       <div className="encounter-traits">
         <label className="encounter-option">
           <input type="checkbox" checked={alertActive} disabled={knownAlert} onChange={(event) => {
@@ -265,6 +264,7 @@ export function EncounterStart({ creature, onResolved, quickWeapon = false }: {
           <label className="encounter-option">
             <input type="checkbox" checked={quick} onChange={(event) => setQuick(event.target.checked)} /> Quick 무기 +10
           </label>
+          {initiativeRules.notes.length > 0 && <p className="encounter-note">{initiativeRules.notes.join(' / ')}</p>}
           {initiativeTarget !== null && (quick || failedSurprise || initiativeRules.fixed.length > 0) && <p className="encounter-note">보정된 Perception {initiativeTarget}.</p>}
           {initiative && (
             <div className="verdict" role="status" aria-label="Initiative 결과">

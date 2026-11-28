@@ -231,3 +231,28 @@ html:has(.play-desk[data-character-workspace]) { overflow-anchor: none; }
 
 .play-character-gear h3 { margin: 0 0 var(--s2); font: 600 14px/1.4 var(--f-ui); }
 .play-character-gear ul { margin: 0; padding-left: 1.1em; line-height: 1.6; }
+
+/* Health · Toughness · Aether: name | − value + | 최대 [ ] on one line, the bar and notes under it. */
+.play-vitals-rows { display: grid; gap: var(--s2); }
+.play-vitals-row {
+  display: grid;
+  grid-template-columns: 5.75rem auto auto;
+  justify-content: start;
+  align-items: center;
+  gap: 4px var(--s2);
+}
+.play-vitals-name { font: 700 14px/1.4 var(--f-ui); }
+.play-vitals-row > :is(.play-vitals-bar, .play-exhaustion-note) { grid-column: 1 / -1; }
+.play-vitals-bar > span { background: var(--copper-ink); }
+@container (max-width: 19rem) {
+  .play-vitals-row { grid-template-columns: auto auto; }
+  .play-vitals-name { grid-column: 1 / -1; }
+}
+.play-character-gear { display: grid; gap: var(--s2); padding: var(--s2) var(--s3); border: 1px solid var(--rule-soft); }
+.play-character-gear h3 { margin: 0; font: 700 14px/1.4 var(--f-ui); }
+.play-character-gear ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.play-character-gear :is(li, p) { font: 13.5px/1.55 var(--f-ui); }
+.play-character-gear-pick { display: grid; gap: var(--s1); }
+.play-sanity-max > span { white-space: nowrap; }
+.play-character-gear li { padding-left: var(--s3); text-indent: calc(-1 * var(--s3)); }
+.play-character-gear li::before { content: '· '; color: var(--ink-2); }

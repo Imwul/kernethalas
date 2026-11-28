@@ -271,3 +271,16 @@
   margin-block: var(--s2);
 }
 .creature-reference-actions .btn { min-height: 44px; }
+
+/* Domain changes (Overseer Influence, Growing Darkness) read like the defense block beside them. */
+.creature-domain {
+  display: grid;
+  gap: var(--s1);
+  padding: var(--s2) var(--s3);
+  border-inline-start: 2px solid var(--copper-ink);
+  background: var(--paper);
+  font: 14px/1.5 var(--f-ui);
+}
+.creature-domain h3 { margin: 0; font: 700 14px/1.45 var(--f-ui); }
+.creature-domain ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.creature-domain li { overflow-wrap: anywhere; }

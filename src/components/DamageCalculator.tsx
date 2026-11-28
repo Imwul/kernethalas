@@ -203,9 +203,9 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
           )}
         </>
       )}
-      {pc && corrupting && incomingAmount !== null && incomingAmount >= 5 && <CorruptingCheck amount={incomingAmount} />}
       {pc && <PcDamageApplication amount={incomingAmount} type={confirmed ? null : damageType}
         restored={!confirmed && !invalid && result?.restored ? result.amount : null} />}
+      {pc && corrupting && incomingAmount !== null && incomingAmount >= 5 && <CorruptingCheck amount={incomingAmount} />}
       {(!confirmed || (pc && !confirmedFirst)) && (
         <div className="damage-refs">
           {!confirmed && <><XRef id="damage-pool" /><XRef id="damage-types" /><XRef id="vulnerability">피해 반응</XRef></>}

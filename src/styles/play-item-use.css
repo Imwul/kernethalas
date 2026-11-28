@@ -1,10 +1,13 @@
-.play-item-use { display: grid; gap: var(--s2); min-width: 0; font: 14px/1.5 var(--f-ui); }
-.play-item-use :is(h3, h4) { margin: 0; color: var(--ink); font: 700 15px/1.4 var(--f-ui); }
+.play-item-use { display: grid; gap: var(--s2); min-width: 0; padding: var(--s2) var(--s3); border: 1px solid var(--rule-soft); font: 14px/1.5 var(--f-ui); }
+.play-gear .play-item-use { padding: 0 0 var(--s2); border: 0; border-bottom: 1px solid var(--rule); }
+.play-item-use :is(h3, h4) { margin: 0; color: var(--ink); font: 700 14px/1.4 var(--f-ui); }
 .play-item-use :is(span, p, li, label):not(.verdict *) { font-family: var(--f-ui); }
 .play-item-list,
 .play-item-effects ul { display: grid; margin: 0; padding: 0; list-style: none; }
 .play-item-list > li,
 .play-item-effects li { padding-block: 6px; border-bottom: 1px solid var(--rule-soft); }
+.play-item-list > li:last-child,
+.play-item-effects li:last-child { border-bottom: 0; }
 .play-item-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

@@ -89,7 +89,7 @@ export function PlayVitals() {
           resultText={echoRoll === null ? undefined : `Health +${echoRoll}`} />
         <button type="button" className="btn primary" disabled={echoRoll === null} onClick={useEcho}>Echo of Resurgence 사용</button>
       </div>}
-      <div className="play-exhaustion-links"><XRef id="damage-to-pc">피해 적용 순서</XRef></div>
+      <XRef id="damage-to-pc">피해 적용 순서</XRef>
     </section>
   );
 }

@@ -14,7 +14,6 @@ import { CharacterCreator, GoalCards, perkText } from '../CharacterCreator';
 import { MasteryBrowser, MasteryNodeDetail, MasteryTree, tierNumeral } from '../MasteryTree';
 import { TogglePanel } from '../TogglePanel';
 import { GearEffectContext, gearEffectLines } from '../../lib/play-gear-effects';
-import { ChoiceButtons } from '../ChoiceButtons';
 import { StatusIcon } from '../StatusIcon';
 import { PlayExhaustion } from './PlayExhaustion';
 import { PlaySanity } from './PlaySanity';
@@ -465,11 +464,15 @@ function GearEffectList() {
     <section className="play-character-gear" aria-label="장비 효과">
       <h3>장부 장비 효과</h3>
       <ul>{lines.map((line, index) => <li key={`${index}-${line}`}>{line}</li>)}</ul>
-      {unassigned.map(({ itemId, name, part, label }) => <ChoiceButtons key={`${itemId}-${part}`} label={`${label} · 받을 Skill`} value={null}
-        disabled={!postEffect} onChange={(skill) => {
-          const after = name.split(' · ').map((segment) => segment.trim() === part ? part.replace(/^원하는 Skill/, skill) : segment).join(' · ');
-          void postEffect?.({ kind: 'rename', itemId, before: name, after }, `${label} → ${skill}`);
-        }} options={GROWTH_SKILLS.map((skill) => ({ value: skill, label: skill }))} />)}
+      {unassigned.map(({ itemId, name, part, label }) => <div key={`${itemId}-${part}`} className="play-character-gear-pick">
+        <p className="play-exhaustion-note">{label} · 받을 Skill을 고르세요</p>
+        <div className="creator-filter-chips" role="group" aria-label={`${label} · 받을 Skill`}>
+          {GROWTH_SKILLS.map((skill) => <button key={skill} type="button" disabled={!postEffect} onClick={() => {
+            const after = name.split(' · ').map((segment) => segment.trim() === part ? part.replace(/^원하는 Skill/, skill) : segment).join(' · ');
+            void postEffect?.({ kind: 'rename', itemId, before: name, after }, `${label} → ${skill}`);
+          }}>{skill}</button>)}
+        </div>
+      </div>)}
       <p className="play-exhaustion-note">마법 아이템 속성은 장부에서 착용 칸에 둔 것만 적용합니다.</p>
     </section>
   );
