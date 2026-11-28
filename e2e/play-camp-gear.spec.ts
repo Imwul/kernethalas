@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { closeDrawer, openDrawer, openPane } from './helpers/play-desk';
 import { choose } from './helpers/choice';
+import { skillRoll } from './helpers/skill-roll';
 
 const textbox = (scope: Locator, name: string) => scope.getByRole('textbox', { name, exact: true });
 const go = (page: Page, name: string) => page.getByRole('navigation', { name: '플레이 단계' }).getByRole('button', { name, exact: true }).click();
@@ -168,4 +169,26 @@ test('tracked Health and Toughness take recorded damage and add worn maximums', 
   await expect(bar).toContainText('HP 10/17');
   await expect(apply.getByRole('button', { name: '캐릭터에 반영됨' })).toBeDisabled();
   await expect(apply.locator('dd')).toHaveText(['−2', '−2']);
+});
+
+test('a pending camp growth mark can be cleared as already resolved at the table', async ({ page }) => {
+  await page.goto('/play');
+  const explore = page.getByRole('region', { name: '장소 탐험', exact: true });
+  await explore.getByRole('button', { name: '방', exact: true }).click();
+  const tension = explore.getByRole('region', { name: '긴장 주사위', exact: true }).getByLabel('긴장 주사위 굴린 값');
+  await tension.fill('3');
+  await tension.press('Enter');
+  for (const [label, value] of [['조우 판정', '9'], ['이벤트', '39']]) {
+    const input = explore.getByRole('region', { name: label, exact: true }).getByLabel('직접 굴린 값');
+    await input.fill(value);
+    await input.press('Enter');
+  }
+  await skillRoll(explore, 'Reason 판정', 'Reason', 45, 33);
+  await go(page, '휴식·정리');
+  const wrap = page.getByRole('region', { name: '휴식과 전리품 정리' });
+  await wrap.getByRole('button', { name: '야영', exact: true }).click();
+  const reminder = wrap.getByRole('group', { name: '야영 성장 대기' });
+  await expect(reminder).toContainText('Reason');
+  await reminder.getByRole('button', { name: 'Reason 성장 처리함 · 표시 지우기' }).click();
+  await expect(reminder).toHaveCount(0);
 });

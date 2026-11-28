@@ -84,3 +84,15 @@
 .survival-notice { margin: 0; color: var(--ink-2); }
 .survival-records { margin: 0; padding-inline-start: 1.5rem; }
 .survival-records li + li { margin-block-start: var(--s1); }
+
+.survival-growth-pending { display: grid; }
+.survival-growth-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 44px;
+  padding-block: 4px;
+  border-bottom: 1px solid var(--rule-soft);
+  font: 14px/1.4 var(--f-ui);
+}

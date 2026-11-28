@@ -10,7 +10,7 @@ import { usePlayOngoingEffects } from '../../lib/play-effects';
 import { gearCount, gearKey, type GearEffect, type GearItem, type PaperChange } from '../../lib/play-inventory';
 import { BREATHER_LIGHT_COST, EMPTY_SUPPLIES, afterLightCost, lightRemaining, readPlayLight, type PlaySupplies } from '../../lib/play-light';
 import { playAction } from '../../lib/play-roll-history';
-import { usePendingSkillGrowth } from '../../lib/skill-growth';
+import { useClearSkillGrowth, usePendingSkillGrowth } from '../../lib/skill-growth';
 import { XRef } from '../bits';
 import { CampCalculator, campSuccessRange, type CampReport } from '../CampCalculator';
 import { JournalRoll, LootJournal } from '../LootJournal';
@@ -105,6 +105,7 @@ export function PlayWrapUp({
 }: Props) {
   const paneId = useId();
   const pendingGrowth = usePendingSkillGrowth();
+  const clearGrowth = useClearSkillGrowth();
   const draft = usePlayDraft();
   const scope = usePlayDraftScope();
   const pc = usePlayCharacter();
@@ -419,8 +420,13 @@ export function PlayWrapUp({
       </div>
       <div className="play-wrap-slot" id={`${paneId}-camp`} hidden={active !== 'camp'}>
         {pendingGrowth.length > 0 && (
-          <div className="play-wrap-links" role="group" aria-label="야영 성장 대기">
-            <p className="play-wrap-note">{pendingGrowth.join(' · ')}</p>
+          <div className="play-wrap-links play-growth-pending" role="group" aria-label="야영 성장 대기">
+            <span className="play-wrap-note">성장 대기</span>
+            {pendingGrowth.map((skill) => <span key={skill} className="play-growth-chip">
+              {skill}
+              <button type="button" className="linkbtn" aria-label={`${skill} 성장 처리함 · 표시 지우기`}
+                onClick={() => commit(() => clearGrowth(skill), playAction(`${skill} 성장 처리함`))}>처리함</button>
+            </span>)}
             <button className="btn ghost" type="button" onClick={() => openSurvival('growth')}>대기 중인 기술 성장으로</button>
           </div>
         )}

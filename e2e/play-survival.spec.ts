@@ -133,7 +133,7 @@ test('PC skill doubles stay marked until camp, and undo restores the mark', asyn
   await reminder.getByRole('button', { name: '대기 중인 기술 성장으로' }).click();
   const growth = page.getByRole('region', { name: '야영 기술 성장' });
   const pending = growth.getByRole('group', { name: '성장 대기 기술' });
-  await expect(pending.getByRole('button')).toHaveCount(1);
+  await expect(pending.getByRole('button', { name: /처리함/ })).toHaveCount(1);
   await pending.getByRole('button', { name: 'Medicine', exact: true }).click();
   await expect(growth.getByLabel('기술 이름')).toHaveValue('Medicine');
   await expect(growth.getByLabel('현재 Skill')).toBeFocused();

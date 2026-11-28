@@ -49,3 +49,14 @@
   margin: 0;
   font: 600 15px/1.4 var(--f-ui);
 }
+
+.play-growth-pending { align-items: center; }
+.play-growth-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: 2px 4px 2px 8px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  font: 13px/1.4 var(--f-ui);
+}

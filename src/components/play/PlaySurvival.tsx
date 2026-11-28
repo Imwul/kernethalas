@@ -314,12 +314,19 @@ function GrowthTool({ recorded, onRecord }: { recorded: string[]; onRecord: Save
     <section className="survival-card" aria-label="야영 기술 성장">
       <h3>야영 기술 성장</h3>
       <p className="survival-notice">종이 시트에서 성장 표시한 기술을 야영 중 기술마다 한 번 처리합니다.</p>
-      {pending.length > 0 && <div className="survival-growth-options" role="group" aria-label="성장 대기 기술">
-        {pending.map((item) => <button type="button" key={item} className="btn ghost"
-          onClick={() => {
+      {pending.length > 0 && <div className="survival-growth-pending" role="group" aria-label="성장 대기 기술">
+        {pending.map((item) => <div key={item} className="survival-growth-row">
+          <button type="button" className="btn ghost" onClick={() => {
             chooseSkill(item);
             scoreField.current?.focus();
-          }}>{item}</button>)}
+          }}>{item}</button>
+          <span className="survival-notice">눌러서 성장 굴리기</span>
+          {/* Resolved at the table already: the mark just goes away, nothing is recorded. */}
+          <button type="button" className="btn ghost" aria-label={`${item} 성장 처리함 · 표시 지우기`} onClick={() => commitRoll(() => {
+            clearGrowth(item);
+            if (skillGrowthKey(name) === skillGrowthKey(item)) setDraft(EMPTY_GROWTH);
+          })}>처리함</button>
+        </div>)}
       </div>}
       <div className="survival-fields">
         <label className="field"><span>기술 이름</span>
