@@ -1,0 +1,29 @@
+/* Posting a tool's gear changes to the ledger right where they happened. */
+.play-ledger-apply {
+  display: grid;
+  gap: var(--s1);
+  min-width: 0;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--rule-soft);
+  border-inline-start: 2px solid var(--copper-ink);
+  background: var(--paper);
+  font: 14px/1.5 var(--f-ui);
+}
+.play-ledger-apply-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); }
+.play-ledger-apply h4 { margin: 0; font: 700 14px/1.4 var(--f-ui); }
+.play-ledger-apply ul { display: grid; margin: 0; padding: 0; list-style: none; }
+.play-ledger-apply li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 44px;
+  padding-block: 4px;
+  border-bottom: 1px solid var(--rule-soft);
+}
+.play-ledger-apply li:last-child { border-bottom: 0; }
+.play-ledger-apply-text { display: grid; min-width: 0; overflow-wrap: anywhere; font-family: var(--f-ui); }
+.play-ledger-apply-text small { color: var(--ink-2); font: 12.5px var(--f-mono); }
+.play-ledger-apply-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: var(--s1); }
+.play-ledger-apply-actions select { max-width: 12rem; min-height: 40px; }
+.play-ledger-apply-done { color: var(--ink-2); font: 13px var(--f-ui); }

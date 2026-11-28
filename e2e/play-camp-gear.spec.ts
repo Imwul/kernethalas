@@ -265,3 +265,30 @@ test('the domain Overseer Influence changes the creatures fought there but not t
   await combat.getByRole('button', { name: /^Dreadlord/ }).first().click();
   await expect(card.getByRole('region', { name: '이 도메인의 영향' })).toHaveCount(0);
 });
+
+test('camp posts its gear changes to the ledger from the camp result in one step', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto('/play');
+  const gear = await openDrawer(page, '장비');
+  await register(gear, 'Crafting Supplies', '5');
+  await register(gear, 'Ration', '2');
+  await closeDrawer(page);
+  await go(page, '휴식·정리');
+  const wrap = page.getByRole('region', { name: '휴식과 전리품 정리' });
+  await wrap.getByRole('button', { name: '야영', exact: true }).click();
+  await wrap.getByLabel('방어벽 재료 수').fill('2');
+  await wrap.getByRole('button', { name: /^요리 · 제작 · 그 밖의 야영 활동/ }).click();
+  await wrap.getByLabel('제작할 Bandage 수').fill('1');
+  const die = textbox(wrap, '직접 굴린 D20');
+  await die.fill('15');
+  await die.press('Enter');
+  const apply = wrap.getByRole('region', { name: '야영 결과를 장비 장부에 반영' });
+  await expect(apply).toContainText('Crafting Supplies −3 (야영)');
+  await apply.getByRole('button', { name: /^모두 반영/ }).click();
+  await expect(apply).toContainText('모두 반영됨');
+  const ledger = await openDrawer(page, '장비');
+  const amount = (name: string) => ledger.locator('.play-gear-groups li').filter({ has: page.getByText(name, { exact: true }) }).locator('.play-gear-amount');
+  await expect(amount('Crafting Supplies')).toHaveText('2');
+  await expect(amount('Ration')).toHaveText('1');
+  await expect(amount('Bandage')).toHaveText('1');
+});

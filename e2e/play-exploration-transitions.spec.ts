@@ -92,3 +92,24 @@ test('combat wrap-up links back to the current room with its encounter and tensi
   await physicalRoll(deep, '긴장 주사위 굴린 값', '3');
   await expect(actions.getByRole('region', { name: '용기 조사', exact: true })).toBeVisible();
 });
+
+test('a disarmed trap gives its XP on the paper record at once, also on a door still locked', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  const { explore } = await enterPlace(page, '방', '9');
+  await physicalRoll(explore.getByRole('region', { name: '이벤트', exact: true }), '직접 굴린 값', '59');
+  const actions = explore.getByRole('region', { name: '선택 탐험 행동' });
+  await actions.getByRole('button', { name: '문·함정 조사', exact: true }).click();
+  await choose(actions, '조사할 대상', 'present');
+  const door = actions.getByRole('region', { name: '문 조사', exact: true });
+  await detectTrap(door);
+  await physicalRoll(door, '함정 여부 D10', '7');
+  await physicalRoll(door, '잠김 여부 D20', '16');
+  const trap = door.getByRole('region', { name: '함정 처리', exact: true });
+  await physicalRoll(trap, '함정 종류 D10', '1');
+  await choose(trap, '함정 처리 방법', 'disarm');
+  await skillRoll(trap, '해제 판정', 'Thievery', 50, 31, 4);
+  await expect(trap.getByText('함정 해제 · XP +10', { exact: true })).toBeVisible();
+  // The lock is still closed: the disarm XP is already on the record.
+  await page.getByRole('navigation', { name: '플레이 단계' }).getByRole('button', { name: '저널', exact: true }).click();
+  await expect(page.getByRole('group', { name: '종이 시트에 반영' })).toContainText('XP +10');
+});

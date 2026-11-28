@@ -18,6 +18,7 @@ import { PlayDieHint } from './play/PlayDieHints';
 import '../styles/camp-calculator.css';
 import { RollButton } from './RollButton';
 import { PhysicalDiceRoll } from './PhysicalDiceRoll';
+import { PlayLedgerApply } from './play/PlayLedgerApply';
 import { ChoiceButtons } from './ChoiceButtons';
 
 function readInteger(raw: string, signed = false) {
@@ -461,6 +462,7 @@ export function CampCalculator({ onEncounter, encounterResolved, domainDarkness,
           )}
         </>
       )}
+      {result && <PlayLedgerApply items={report.sheet} label="야영 결과를 장비 장부에 반영" />}
       <div className="camp-links">
         <XRef id="setting-camp">야영 규칙</XRef>
         <XRef id="camp-activities">야영 활동</XRef>

@@ -20,6 +20,7 @@ import { TensionTool, type TensionDie, type TensionResult } from '../TensionTool
 import { EMPTY_FOLLOW_UP, ExplorationFollowUp } from './ExplorationFollowUp';
 import { armorRollChanges, PlayFightArmor, type ArmorRolls } from './PlayFightArmor';
 import { PlayLight } from './PlayLight';
+import { PlayLedgerApply } from './PlayLedgerApply';
 import { PlayDiscoveryMode } from './PlayDiscovery';
 import { PlaySurvival, ROT_REST_EVENT, type SurvivalPane, type SurvivalReport } from './PlaySurvival';
 import '../../styles/play-wrapup.css';
@@ -226,6 +227,7 @@ export function PlayWrapUp({
     manualLoot ? `전리품 ${manualLoot}` : '',
   ].filter(Boolean).join(' · ');
 
+  const lootIds = new Set([...manualSlots, ...battleSlots].map(({ id }) => id));
   const sheet = useMemo(() => {
     const result: PaperChange[] = [...camp.sheet, ...survival.sheet,
       ...darknessItems.map((item) => ({ ...item, id: `breather:${item.id}` }))];
@@ -375,6 +377,7 @@ export function PlayWrapUp({
       ))}
       <div className="play-wrap-slot" id={`${paneId}-loot`} hidden={active !== 'loot'}>
         <PlaySpoils groups={groups} onReport={updateLoot} />
+        <PlayLedgerApply items={sheet.filter(({ id }) => lootIds.has(id))} label="전리품을 장비 장부에 반영" />
       </div>
       <div className="play-wrap-slot" id={`${paneId}-breather`} hidden={active !== 'breather'}>
         <PlayLight supplies={supplies} onOpenGear={onOpenGear} />
@@ -460,6 +463,7 @@ export function PlayWrapUp({
       </div>
       <div className="play-wrap-slot" id={`${paneId}-survival`} hidden={active !== 'survival'}>
         <PlayDraftScope name="survival"><PlaySurvival pane={survivalPane} onPane={setSurvivalPane} onReport={setSurvival} /></PlayDraftScope>
+        <PlayLedgerApply items={survival.sheet} label="치료에 쓴 장비를 장부에 반영" />
       </div>
       {combatEnded && (
         <div className="play-wrap-slot" id={`${paneId}-recovery`} hidden={active !== 'recovery'}>
@@ -482,6 +486,7 @@ export function PlayWrapUp({
             <PlayDraftScope key={battleId} name={`${battleId}:armor`}>
               <PlayFightArmor items={inventory} rolls={armorRolls} onRoll={setArmorRolls} onReport={setArmorReport} />
             </PlayDraftScope>
+            <PlayLedgerApply items={armorChanges} label="방어구 내구도를 장비 장부에 반영" />
           </section>
           <div className="play-wrap-links">
             <XRef id="combat-end">전투 종료 규칙</XRef>

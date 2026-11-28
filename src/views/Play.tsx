@@ -19,6 +19,7 @@ import { PlayExploration, type ExplorationReport } from '../components/play/Play
 import { ExplorationActionLinks, type ExplorationActionsHandle } from '../components/play/PlayExplorationActions';
 import { PlayFocusMode } from '../components/play/PlayFocus';
 import { PlayInventory, useGearLedger } from '../components/play/PlayInventory';
+import { GearLedgerContext, PlayLedgerApply } from '../components/play/PlayLedgerApply';
 import { splitPcDamage } from '../lib/damage';
 import { DomainCombatContext, type DomainCombat } from '../lib/domain-influence';
 import { CarriedGearContext, GearEffectContext, gearCheckRules, gearMaxBonus } from '../lib/play-gear-effects';
@@ -594,6 +595,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
     setMasteryReports((previous) => (previous[combatId] ?? '') === line ? previous : { ...previous, [combatId]: line });
   }, [setMasteryReports, combatId]);
   const openInventory = () => openDrawer('gear');
+  const ledgerAccess = { ledger: gear.ledger, change: gear.change, roomId: roomLedgerId, openGear: openInventory };
   const saveCustomSets = (sets: EncounterSet[]) => {
     setCustomSets(sets);
     storeEncounterLibrary(sets, campaignId);
@@ -917,6 +919,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
   return (
     <CharacterRoomContext.Provider value={progress}>
     <CarriedGearContext.Provider value={gear.ledger.items}>
+    <GearLedgerContext.Provider value={ledgerAccess}>
     <DomainCombatContext.Provider value={domainCombat}>
     <GearEffectContext.Provider value={applyLedgerEffect}>
     <PlayDiscoveryMode.Provider value={discovery}>
@@ -1050,6 +1053,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
                 } : undefined}
                 onLeaveDomain={switchDomain} />
             </PlayDraftScope>
+            <PlayLedgerApply items={exploration?.sheet ?? []} label="탐험 결과를 장비 장부에 반영" />
           </section>
           <section className="play-stage" id="play-stage-combat" aria-labelledby="play-combat" hidden={active !== 'combat'}>
             {stageHeading('combat')}
@@ -1073,6 +1077,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
                   onMasterySheetChange={reportMasterySheet} onMasteryJournalChange={reportMasteryLine}
                   onCreatureChange={chooseCreature} onTargetsChange={reportTargets} onBattleEnd={endBattle} />
               </PlayDraftScope>
+              <PlayLedgerApply items={(masterySheet[combatId] ?? []).map((item) => ({ ...item, id: `${combatId}:${item.id}` }))} label="능력에 쓴 장비를 장부에 반영" />
             </PlayDraftScope>}
           </section>
           <section className="play-stage" id="play-stage-wrapup" aria-labelledby="play-wrapup" hidden={active !== 'wrapup'}>
@@ -1104,6 +1109,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
                 extraPanes={[
                   { id: 'equipment', label: '소지칸·상인', content: <PlayDraftScope root name="equipment">
                     <PlayEquipment key={`equipment-${revision}`} inventory={gear.ledger.items} onSheetChange={setEquipmentSheet} onJournalChange={setEquipmentReport} />
+                    <PlayLedgerApply items={equipmentSheet} label="거래를 장비 장부에 반영" />
                   </PlayDraftScope> },
                   { id: 'advancement', label: 'XP·레벨업', content: <PlayDraftScope root name="advancement">
                     <PlayAdvancement key={`advancement-${revision}`} onSheetChange={setAdvancementSheet} onJournalChange={setAdvancementReport}
@@ -1205,6 +1211,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
     </PlayDiscoveryMode.Provider>
     </GearEffectContext.Provider>
     </DomainCombatContext.Provider>
+    </GearLedgerContext.Provider>
     </CarriedGearContext.Provider>
     </CharacterRoomContext.Provider>
   );

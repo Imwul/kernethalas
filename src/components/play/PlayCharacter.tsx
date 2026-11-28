@@ -19,6 +19,9 @@ import { PlayExhaustion } from './PlayExhaustion';
 import { PlaySanity } from './PlaySanity';
 import { PlayVitals } from './PlayVitals';
 import { PlayItemUse } from './PlayItemUse';
+import { PlayLedgerApply } from './PlayLedgerApply';
+import { CHARACTER_LOG_SLOT } from '../../lib/play-character';
+import type { PaperChange } from '../../lib/play-inventory';
 import '../../styles/edge-toggle.css';
 import '../../styles/play-character.css';
 
@@ -198,6 +201,7 @@ function CharacterSheet({ onCreate }: { onCreate?: () => void }) {
         <PlayItemUse />
         <GearEffectList />
         <PlayExhaustion />
+        <CharacterLedgerApply />
         <PlaySanity onDeath={() => setSection('state')} />
       </div>
       <div className="play-character-section" hidden={section !== 'mastery'}><MasteryTrees canUseAbility={!!onCreate} /></div>
@@ -443,6 +447,15 @@ function Perks() {
       </TogglePanel>}
     </section>
   );
+}
+
+/** Gear the character tab used this place (Cooking Ingredients eaten, a spent Echo of Resurgence), posted to the ledger. */
+function CharacterLedgerApply() {
+  const play = usePlayDraft();
+  const stored = play?.slots[CHARACTER_LOG_SLOT];
+  const items = Array.isArray(stored) ? stored.filter((item): item is PaperChange =>
+    !!item && typeof item === 'object' && typeof item.id === 'string' && typeof item.text === 'string') : [];
+  return <PlayLedgerApply items={items} label="캐릭터 기록을 장비 장부에 반영" />;
 }
 
 /** Gear in the ledger whose rule the desk applies (or keeps in view) without a manual toggle. */
