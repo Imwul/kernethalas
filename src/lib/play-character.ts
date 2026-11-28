@@ -3,7 +3,7 @@ import { usePlayDraft } from './play-draft';
 import { SKILL_PRESETS_SLOT, skillPresetName } from './play-skill';
 import { EMPTY_PLAY_ONGOING, PLAY_EFFECTS_SLOT, LINGERING_ENTRY_SLOT, LINGERING_RECORDED_SLOT, readPlayOngoing, type LingeringCondition, type PlayOngoing } from './play-effects';
 import { SKILL_GROWTH_SLOT, type GrowthSkill } from './skill-growth';
-import { CarriedGearContext, gearEffects } from './play-gear-effects';
+import { CarriedGearContext, gearCheckRules, gearEffects } from './play-gear-effects';
 
 /**
  * What the player copies once from the paper sheet: name, level, XP, main weapon, defense, Masteries,
@@ -149,8 +149,10 @@ export function currentProgress(character: PlayCharacter, room: RoomProgress) {
 }
 
 /** Carries this place's XP and Exhaustion into the record before the next place starts. */
-export function foldRoomProgress(character: PlayCharacter, room: RoomProgress): PlayCharacter {
-  const now = currentProgress(character, room);
+export function foldRoomProgress(character: PlayCharacter, room: RoomProgress, sanityMaxBonus = 0): PlayCharacter {
+  // Worn gear can lift maximum Sanity above the sheet's value; the clamp uses that raised maximum.
+  const now = currentProgress(sanityMaxBonus && character.sanityMax !== undefined
+    ? { ...character, sanityMax: character.sanityMax + sanityMaxBonus } : character, room);
   return {
     ...character,
     ...(now.xp !== undefined ? { xp: Math.min(now.xp, 1_000_000) } : {}),
@@ -168,6 +170,10 @@ export function usePlayCharacter() {
   if (!play) return null;
   const gear = gearEffects(carried);
   const character = (play.slots[PLAY_CHARACTER_SLOT] as PlayCharacter | undefined) ?? EMPTY_CHARACTER;
+  const gearRules = gearCheckRules(carried);
+  // Worn gear raising maximum Sanity (a ring property) adds to the maximum written on the sheet.
+  const sheetCharacter = gearRules.sanityMax && character.sanityMax !== undefined
+    ? { ...character, sanityMax: character.sanityMax + gearRules.sanityMax } : character;
   const presets = (play.slots[SKILL_PRESETS_SLOT] as Record<string, number> | undefined) ?? EMPTY_PRESETS;
   const write = <T>(slot: string, value: T) => play.write<T | undefined>(play.generation, slot, value, undefined);
   const madnessTiming = (play.slots[MADNESS_TIMING_SLOT] as MadnessTiming[] | undefined) ?? [];
@@ -185,11 +191,14 @@ export function usePlayCharacter() {
     defenseSkill: skill(character.defense),
     room,
     /** XP, Exhaustion, Sanity and goal progress including what this place has recorded so far. */
-    ...currentProgress(character, room),
+    ...currentProgress(sheetCharacter, room),
+    /** Maximum Sanity including worn gear, when the sheet maximum is known. */
+    sanityMax: sheetCharacter.sanityMax,
     madness: madnessEffects(character.madness),
     hasPerk: (perk: (typeof PERKS)[number]) => !!character.perks?.includes(perk),
     /** Rules switched on by gear in the ledger (Third Eye, Blank Diary, ...). */
     gear,
+    gearRules,
     goalLimit: gear.diary ? DIARY_GOAL_LIMIT : ACTIVE_GOAL_LIMIT,
     points: abilityPoints(character),
     update(patch: Partial<PlayCharacter>) {

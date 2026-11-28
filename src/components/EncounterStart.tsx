@@ -15,6 +15,7 @@ import { ChoiceButtons } from './ChoiceButtons';
 import { PlayDieHint, PlayZeroKey } from './play/PlayDieHints';
 import '../styles/encounter-start.css';
 
+const sumTerms = (terms: readonly { value: number }[]) => terms.reduce((total, { value }) => total + value, 0);
 type StartMode = 'initiative' | 'surprise' | 'ambushed';
 type RollDraft = { roll: string; edge?: Edge; growthRecorded?: boolean };
 const emptyRoll: RollDraft = { roll: '' };
@@ -114,7 +115,7 @@ export function EncounterStart({ creature, onResolved, quickWeapon = false }: {
   const enemyMind = encounterInteger(mind);
   const resolveRules = pcCheckModifiers(pc, 'Resolve');
   const stealthRules = pcCheckModifiers(pc, 'Stealth');
-  const initiativeRules = pcCheckModifiers(pc, 'Perception');
+  const initiativeRules = pcCheckModifiers(pc, 'Initiative');
   const resolveTarget = skillBreakdown(resolve.skill, [], resolveRules.fixed)?.total ?? null;
   const resolveEdge = resolve.edge ?? resolveRules.edge;
   const stealthEdge = stealth.edge ?? stealthRules.edge;
@@ -124,7 +125,7 @@ export function EncounterStart({ creature, onResolved, quickWeapon = false }: {
   const followerCount = followers.trim() ? encounterInteger(followers) : 0;
   const stealthSkill = encounterInteger(stealth.skill);
   const stealthTarget = stealthSkill === null || followerCount === null || followerCount < 0
-    ? null : stealthSkill - followerCount * 10;
+    ? null : stealthSkill - followerCount * 10 + sumTerms(stealthRules.fixed);
   const surprisePC = encounterCheck(stealth.roll, stealthTarget, stealthEdge);
   const enemySurpriseCheck = encounterCheck(surpriseEnemy.roll, enemyMind, surpriseEnemy.edge ?? 'none');
   const surprise = activeMode === 'surprise' && surprisePC && enemySurpriseCheck
@@ -132,7 +133,7 @@ export function EncounterStart({ creature, onResolved, quickWeapon = false }: {
   const failedSurprise = surprise?.winner === 'enemy';
   const perceptionSkill = encounterInteger(perception.skill);
   const initiativeModifier = encounterInitiativeModifier(failedSurprise, quick);
-  const initiativeTarget = perceptionSkill === null ? null : perceptionSkill + initiativeModifier;
+  const initiativeTarget = perceptionSkill === null ? null : perceptionSkill + initiativeModifier + sumTerms(initiativeRules.fixed);
   const showInitiative = activeMode === 'initiative' || failedSurprise;
   const initiativePC = encounterCheck(perception.roll, initiativeTarget, initiativeEdge);
   const enemyInitiativeCheck = encounterCheck(initiativeEnemy.roll, enemyMind, initiativeEnemy.edge ?? 'none');
@@ -264,7 +265,7 @@ export function EncounterStart({ creature, onResolved, quickWeapon = false }: {
           <label className="encounter-option">
             <input type="checkbox" checked={quick} onChange={(event) => setQuick(event.target.checked)} /> Quick 무기 +10
           </label>
-          {initiativeTarget !== null && (quick || failedSurprise) && <p className="encounter-note">보정된 Perception {initiativeTarget}.</p>}
+          {initiativeTarget !== null && (quick || failedSurprise || initiativeRules.fixed.length > 0) && <p className="encounter-note">보정된 Perception {initiativeTarget}.</p>}
           {initiative && (
             <div className="verdict" role="status" aria-label="Initiative 결과">
               <b>{labels[initiative.winner]}</b>

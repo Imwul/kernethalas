@@ -290,7 +290,7 @@ const SCOPED_FIELDS: Record<string, Validator> = {
   'camp-sanity-die': isText,
   'magic-item': shape({ item: nullable(isPositive), base: nullable(isPositive), detail: nullable(isPositive),
     mastery: nullable(isPositive), attuned: oneOf(['', 'camp', 'reason', 'reason-roll']), rarity: nullable(isPositive),
-    properties: list(nullable(shape({ value: isPositive, detail: nullable(isPositive) }))), peculiarity: isText }),
+    properties: list(nullable(shape({ value: isPositive, detail: nullable(isPositive), skill: optional(isText) }))), peculiarity: isText }),
   'bandage': shape({ purpose: oneOf(['heal', 'bleeding', 'poisoned']), check: checkDraft,
     recovery: nullable(isPositive), damage: list(nullable(isPositive)) }),
   'lingering': list(oneOf(['bleeding', 'burning', 'poisoned'])),

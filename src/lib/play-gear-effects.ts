@@ -62,3 +62,60 @@ export function useCarriedGear() {
 export function useGearEffects() {
   return gearEffects(useCarriedGear());
 }
+
+export type GearBonus = { skill: string; value: number; source: string };
+export type GearCheckRules = {
+  bonuses: GearBonus[];
+  advantages: { skill: string; source: string }[];
+  sanityMax: number;
+  /** Equipped properties that need a choice the name does not record, e.g. "원하는 Skill +20" without its skill. */
+  unassigned: string[];
+};
+
+const RESISTANCES = ['Endurance', 'Resolve', 'Spellward'];
+// Magic properties are written into the ledger name by the loot journal and camp attunement (core pp.225–229).
+const RESISTANCE_RISE = /^(Endurance|Resolve|Spellward)가 희귀도에 따라 \+(\d+) 오른다$/;
+const ALL_RESISTANCES = /^세 Resistance가 모두 희귀도에 따라 \+(\d+) 오른다$/;
+const FLAT_BONUS = /^([A-Z][A-Za-z&' ]*[a-z]) \+(\d+)$/;
+const CHOSEN_SKILL = /^원하는 Skill \+(\d+)$/;
+const ADVANTAGE = /^([A-Z][A-Za-z]+)(?: 판정)? Advantage$/;
+const SANITY_MAX = /^최대 Sanity \+(\d+)$/;
+const PARRY_ATTACK = /^Parry할 때 공격 Skill \+(\d+)$/;
+// Core p.239: relics with flat check rules.
+const RELIC_BONUSES: Record<string, { bonuses?: [string, number][]; advantages?: string[] }> = {
+  'aegis of the eternal sentinel': { bonuses: [['Parry', 20]] },
+};
+
+/** Check rules from worn gear: only items in the 착용 (equipped) slot apply. */
+export function gearCheckRules(items: readonly GearItem[] | null | undefined): GearCheckRules {
+  const rules: GearCheckRules = { bonuses: [], advantages: [], sanityMax: 0, unassigned: [] };
+  for (const item of items ?? []) {
+    if (item.count < 1 || item.integrity === 'broken' || item.location !== 'equipped') continue;
+    const parts = item.name.split(' · ').map((part) => part.trim().replace(/\.$/, ''));
+    const source = parts[0];
+    const relic = RELIC_BONUSES[gearKey(source)];
+    for (const [skill, value] of relic?.bonuses ?? []) rules.bonuses.push({ skill, value, source });
+    for (const skill of relic?.advantages ?? []) rules.advantages.push({ skill, source });
+    for (const part of parts.slice(1)) {
+      let match: RegExpExecArray | null;
+      if ((match = RESISTANCE_RISE.exec(part))) rules.bonuses.push({ skill: match[1], value: Number(match[2]), source });
+      else if ((match = ALL_RESISTANCES.exec(part))) {
+        for (const skill of RESISTANCES) rules.bonuses.push({ skill, value: Number(match[1]), source });
+      } else if ((match = FLAT_BONUS.exec(part))) rules.bonuses.push({ skill: match[1], value: Number(match[2]), source });
+      else if ((match = ADVANTAGE.exec(part))) rules.advantages.push({ skill: match[1], source });
+      else if ((match = SANITY_MAX.exec(part))) rules.sanityMax += Number(match[1]);
+      else if ((match = PARRY_ATTACK.exec(part))) rules.bonuses.push({ skill: 'Parry', value: Number(match[1]), source });
+      else if (CHOSEN_SKILL.test(part)) rules.unassigned.push(`${source} · ${part}`);
+    }
+  }
+  return rules;
+}
+
+/** Initiative is a Perception check, so Perception gear counts too; Initiative-only gear (a weapon property) adds on top. */
+export function gearRulesFor(rules: GearCheckRules, skill: string) {
+  const names = skill === 'Initiative' ? ['Perception', 'Initiative'] : [skill];
+  return {
+    fixed: rules.bonuses.filter((bonus) => names.includes(bonus.skill)).map(({ value, source }) => ({ label: source, value })),
+    advantage: rules.advantages.filter((rule) => names.includes(rule.skill)).map(({ source }) => source),
+  };
+}

@@ -13,6 +13,10 @@ import { PlayDieHint, PlayZeroKey } from './play/PlayDieHints';
 import { TogglePanel } from './TogglePanel';
 import '../styles/loot-journal.css';
 import { RollButton } from './RollButton';
+import { ChoiceButtons } from './ChoiceButtons';
+import { GROWTH_SKILLS } from '../lib/skill-growth';
+
+const CHOSEN_SKILL = /^원하는 Skill \+(\d+)$/;
 
 type JournalRollProps = {
   value: number | null;
@@ -176,6 +180,8 @@ type Attunement = '' | 'camp' | 'reason' | 'reason-roll';
 export interface PropertyRoll {
   value: number;
   detail: number | null;
+  /** The skill picked for a "원하는 Skill +N" property. */
+  skill?: string;
 }
 
 interface MagicDraft {
@@ -205,12 +211,15 @@ export function attunementSlots(propertiesId: string | undefined, rarity: Rarity
     const followUp = followUpId ? journalRow(followUpId, selected?.detail ?? null) : undefined;
     // Core p.229. These maximum-stat bonuses use a D10 when the property is determined.
     const fixedD10 = propertiesId === 't-props-gloves' && (row?.min === 15 || row?.min === 20);
-    const effect = row && rarity && journalPropertyText(row, rarity, {
+    const text = row && rarity && journalPropertyText(row, rarity, {
       subject: followUp && journalRowName(followUp),
       fixedD10: fixedD10 ? selected?.detail ?? undefined : undefined,
     });
-    const complete = !!row && (!followUpId || !!followUp) && (!fixedD10 || selected?.detail != null);
-    return { selected, followUpId, fixedD10, effect, complete };
+    // "원하는 Skill +N" names its skill once picked, so the play desk can add it to that skill's checks.
+    const choosesSkill = !!text && CHOSEN_SKILL.test(text);
+    const effect = choosesSkill && selected?.skill ? text.replace(CHOSEN_SKILL, `${selected.skill} +$1`) : text;
+    const complete = !!row && (!followUpId || !!followUp) && (!fixedD10 || selected?.detail != null) && (!choosesSkill || !!selected?.skill);
+    return { selected, followUpId, fixedD10, choosesSkill, effect, complete };
   });
   const changeProperty = (index: number, selected: PropertyRoll) => {
     setProperties((previous) => propertySlots.map((_, i) => i === index ? selected : previous[i]));
@@ -231,7 +240,7 @@ export function AttunementRolls({ rarityRoll, rarity, slots, propertiesId, onRar
   return <>
     <JournalRoll tableId="t-item-rarity" value={rarityRoll} onValue={onRarity} rollContext={rollContext || undefined}
       resultText={rarity && `${rarity} · 속성 ${propertyCount(rarity)}개`} />
-    {rarity && slots.map(({ selected, followUpId, fixedD10, effect }, index) => (
+    {rarity && slots.map(({ selected, followUpId, fixedD10, choosesSkill, effect }, index) => (
       <div className="loot-property" key={`${rarity}-${index}`}>
         <JournalRoll tableId={propertiesId} label={`속성 ${index + 1}`} rollContext={context(rarity)} value={selected?.value ?? null}
           onValue={(value) => onProperty(index, { value, detail: null })}
@@ -244,6 +253,9 @@ export function AttunementRolls({ rarityRoll, rarity, slots, propertiesId, onRar
           <JournalRoll key={selected.value} die="D10" label="속성 수치" rollContext={context(`${rarity}:${index}:${selected.value}`)} value={selected.detail}
             onValue={(detail) => onProperty(index, { ...selected, detail })} />
         )}
+        {selected && choosesSkill && <ChoiceButtons label={`속성 ${index + 1}을 받을 Skill`} value={selected.skill ?? null}
+          onChange={(skill) => onProperty(index, { ...selected, skill })}
+          options={GROWTH_SKILLS.map((skill) => ({ value: skill, label: skill }))} />}
       </div>
     ))}
     {slots.length > 1 && <p className="loot-help">같은 속성이 나오면 중첩합니다.</p>}

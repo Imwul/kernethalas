@@ -444,12 +444,23 @@ function Perks() {
 /** Gear in the ledger whose rule the desk applies (or keeps in view) without a manual toggle. */
 function GearEffectList() {
   const pc = usePlayCharacter();
-  const lines = pc ? gearEffectLines(pc.gear) : [];
-  if (!lines.length) return null;
+  if (!pc) return null;
+  const { bonuses, advantages, sanityMax, unassigned } = pc.gearRules;
+  const lines = [
+    ...gearEffectLines(pc.gear),
+    ...bonuses.map(({ skill, value, source }) => `${source} · ${skill} +${value} (판정에 자동 반영)`),
+    ...advantages.map(({ skill, source }) => `${source} · ${skill} 유리 (판정에 자동 반영)`),
+    ...(sanityMax ? [`착용 장비 · 최대 Sanity +${sanityMax}`] : []),
+  ];
+  if (!lines.length && !unassigned.length) return null;
   return (
     <section className="play-character-gear" aria-label="장비 효과">
       <h3>장부 장비 효과</h3>
-      <ul>{lines.map((line) => <li key={line}>{line}</li>)}</ul>
+      <ul>{lines.map((line, index) => <li key={`${index}-${line}`}>{line}</li>)}</ul>
+      {unassigned.length > 0 && <p className="play-exhaustion-note">
+        {unassigned.join(' / ')} · 장부에서 이 부분을 「Stealth +20」처럼 Skill 이름으로 고치면 판정에 반영됩니다.
+      </p>}
+      <p className="play-exhaustion-note">마법 아이템 속성은 장부에서 착용 칸에 둔 것만 적용합니다. 최대 Health·Aether·Toughness는 종이 시트에 적으세요.</p>
     </section>
   );
 }

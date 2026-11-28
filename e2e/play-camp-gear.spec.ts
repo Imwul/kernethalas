@@ -87,3 +87,31 @@ test('camp attunes and repairs ledger gear, rolls the attuned properties and rea
   await expect(journal.getByRole('checkbox', { name: /^Ring · Uncommon .*\(야영 조율\)$/ })).toBeVisible();
   await expect(journal.getByRole('checkbox', { name: 'Mail 수리 · 내구도 D4 → D8 (야영)' })).toBeVisible();
 });
+
+test('worn magic properties raise the matching check and show on the character tab', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto('/play');
+  const gear = await openDrawer(page, '장비');
+  await gear.getByRole('button', { name: '장비 추가', exact: true }).click();
+  const form = gear.getByRole('form', { name: '장비 등록' });
+  await textbox(form, '품목 이름').fill('Ring · Uncommon · Perception +10 · 최대 Sanity +5');
+  await form.getByRole('combobox', { name: '보관 위치' }).selectOption('equipped');
+  await form.getByRole('button', { name: '장부에 저장' }).click();
+  await closeDrawer(page);
+
+  await go(page, '조우·전투');
+  const combat = page.getByRole('region', { name: '조우와 전투 도구' });
+  await choose(combat, '조우 방식', 'search');
+  await combat.getByRole('searchbox', { name: '생물 이름', exact: true }).fill('Necropede');
+  await combat.getByRole('button', { name: 'Necropede', exact: true }).click();
+  const start = combat.getByRole('region', { name: '조우 시작 계산기' });
+  await textbox(start, 'PC 최고 Perception').fill('70');
+  await expect(start).toContainText('보정된 Perception 80');
+  await expect(start).toContainText('Ring · Initiative +10');
+
+  const drawer = await openDrawer(page, '캐릭터');
+  await drawer.getByRole('group', { name: '캐릭터 항목' }).getByRole('button', { name: /^상태/ }).click();
+  const effects = drawer.getByRole('region', { name: '장비 효과' });
+  await expect(effects).toContainText('Ring · Perception +10 (판정에 자동 반영)');
+  await expect(effects).toContainText('최대 Sanity +5');
+});

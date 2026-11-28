@@ -29,7 +29,8 @@ export function PlaySanity({ onDeath }: { onDeath: (cause: string) => void }) {
   if (!pc) return null;
   const { character, room } = pc;
   const value = pc.sanity;
-  const max = character.sanityMax;
+  const max = pc.sanityMax;
+  const gearMax = pc.gearRules.sanityMax;
   const effects = pc.madness;
   const record = (text: string) => commit(() => setLog((previous) => [...previous, { id: `sanity-${crypto.randomUUID()}`, text }]));
   const setCurrent = (score: number) => pc.update({ sanity: Math.max(0, Math.min(999, score)) - room.sanity });
@@ -95,10 +96,11 @@ export function PlaySanity({ onDeath }: { onDeath: (cause: string) => void }) {
             {field('current', value === undefined ? '' : String(value), (score) => score === undefined ? pc.update({ sanity: undefined }) : setCurrent(score))}
             <button type="button" className="edge-btn" aria-label="Sanity 1 올리기 (종이 값 맞추기)" onClick={() => setCurrent((value ?? 0) + 1)}>+</button>
           </div>
-          <label className="play-sanity-max"><span>최대</span>{field('max', max === undefined ? '' : String(max), (score) => pc.update({ sanityMax: score }))}</label>
+          <label className="play-sanity-max"><span>최대</span>{field('max', max === undefined ? '' : String(max), (score) => pc.update({ sanityMax: score === undefined ? undefined : Math.max(0, score - gearMax) }))}</label>
         </div>
       </div>
       {ratio !== null && <div className="play-character-xp-bar play-sanity-bar" aria-hidden="true"><span style={{ inlineSize: `${ratio}%` }} /></div>}
+      {gearMax > 0 && max !== undefined && <p className="play-exhaustion-note">착용 장비 최대 Sanity +{gearMax} 포함</p>}
       {room.sanity !== 0 && <p className="play-exhaustion-note">이번 장소 기록 {room.sanity > 0 ? '+' : '−'}{Math.abs(room.sanity)} 포함</p>}
       {active.length > 0 && <p className="play-sanity-madness" role="status"><strong>광기 누적</strong> · {active.join(' · ')}</p>}
 

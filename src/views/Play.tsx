@@ -19,7 +19,7 @@ import { PlayExploration, type ExplorationReport } from '../components/play/Play
 import { ExplorationActionLinks, type ExplorationActionsHandle } from '../components/play/PlayExplorationActions';
 import { PlayFocusMode } from '../components/play/PlayFocus';
 import { PlayInventory, useGearLedger } from '../components/play/PlayInventory';
-import { CarriedGearContext } from '../lib/play-gear-effects';
+import { CarriedGearContext, gearCheckRules } from '../lib/play-gear-effects';
 import { PlayIntroDomain, type IntroStart } from '../components/play/PlayIntroDomain';
 import { PlayOngoingEffects } from '../components/play/PlayOngoingEffects';
 import { findPaperCorrections, paperReceiptKey, PlayPaperCorrections, type PaperReceipt } from '../components/play/PlayPaperCorrections';
@@ -621,7 +621,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
     // Moving on folds this place's XP and Exhaustion into the character; clearing the place drops them.
     const carry = !discard;
     const saved = draft.slots[PLAY_CHARACTER_SLOT];
-    const character = isPlayCharacter(saved) && carry ? foldRoomProgress(saved, progress) : saved;
+    const character = isPlayCharacter(saved) && carry ? foldRoomProgress(saved, progress, gearSanityMax) : saved;
     const light = carry ? carryPlayLight(draft.slots, sheet) : readPlayLight(draft.slots);
     const nextTimeline = carry ? archiveCurrentPlace() : timeline;
     draft.replaceRoom({ domains: nextDomains, domainId: nextDomain, roomNumber: roomNumber + 1,
@@ -737,7 +737,9 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
     baseline: { lineIds: [...new Set(sheet.map(({ id }) => id))], xpSpent, goals: baselineGoals },
     priorSurvivor,
   };
-  const pcNow = pcRecord ? currentProgress(pcRecord, progress) : null;
+  const gearSanityMax = gearCheckRules(gear.ledger.items).sanityMax;
+  const pcSheetMax = pcRecord?.sanityMax === undefined ? undefined : pcRecord.sanityMax + gearSanityMax;
+  const pcNow = pcRecord ? currentProgress({ ...pcRecord, sanityMax: pcSheetMax }, progress) : null;
   type Alert = { id: string; label: string; level: string; icon: StatusKind; onClick: () => void };
   const characterAlerts: Alert[] = [
     ...ongoing.conditions.map((id) => {
@@ -758,7 +760,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
   // The running values the app tracks (Health stays on paper), always in sight; warnings above replace them when they fire.
   const characterVitals = pcNow && pcRecord ? [
     ...(pcNow.sanity !== undefined && pcNow.sanity > 0
-      ? [{ id: 'sanity', label: `Sanity ${pcNow.sanity}${pcRecord.sanityMax !== undefined ? `/${pcRecord.sanityMax}` : ''}` }] : []),
+      ? [{ id: 'sanity', label: `Sanity ${pcNow.sanity}${pcSheetMax !== undefined ? `/${pcSheetMax}` : ''}` }] : []),
     ...(pcNow.exhaustion !== undefined && pcNow.exhaustion < 11 ? [{ id: 'exhaustion', label: `Exh ${pcNow.exhaustion}` }] : []),
   ] : [];
   const supplies = playSupplies(gear.ledger, sheet, roomLedgerId);
