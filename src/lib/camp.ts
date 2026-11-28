@@ -14,9 +14,11 @@ type CampResource =
 
 type Materials = Partial<Record<CampResource, number>>;
 
-interface CampActivity {
+export interface CampActivity {
   id: string;
   label: string;
+  /** The row name; label stays the count field's accessible name. */
+  short: string;
   spend?: readonly [CampResource, number];
   produce?: CampResource;
   exhaustion: number;
@@ -25,18 +27,18 @@ interface CampActivity {
 }
 
 export const CAMP_BARRICADE = {
-  id: 'barricade', label: '방어벽 재료 수', spend: ['Crafting Supplies', 1], exhaustion: 1, check: 5, perUnit: true,
+  id: 'barricade', label: '방어벽 재료 수', short: '방어벽', spend: ['Crafting Supplies', 1], exhaustion: 1, check: 5, perUnit: true,
 } as const satisfies CampActivity;
 
 export const CAMP_ACTIVITIES = [
-  { id: 'cooking', label: '요리할 Ration 수', spend: ['Cooking Ingredients', 1], produce: 'Ration', exhaustion: 1, check: -1 },
-  { id: 'bandages', label: '제작할 Bandage 수', spend: ['Crafting Supplies', 1], produce: 'Bandage', exhaustion: 1, check: -1 },
-  { id: 'lamp-oil', label: '제작할 Lamp Oil 수', spend: ['Crafting Supplies', 2], produce: 'Lamp Oil', exhaustion: 1, check: -2 },
-  { id: 'lockpicks', label: '제작할 Lockpick 수', spend: ['Crafting Supplies', 1], produce: 'Lockpick', exhaustion: 1, check: -2 },
-  { id: 'torches', label: '제작할 Torch 수', spend: ['Crafting Supplies', 1], produce: 'Torch', exhaustion: 1, check: -2 },
-  { id: 'treat', label: '치료할 상태 수', spend: ['Bandage', 1], exhaustion: 1, check: 0, perUnit: true },
-  { id: 'repair', label: '수리할 장비 수', spend: ['Crafting Supplies', 2], exhaustion: 2, check: -2 },
-  { id: 'attune', label: '조율할 마법 아이템 수', spend: ['Attunement Crystal', 1], exhaustion: 1, check: 0, perUnit: true },
+  { id: 'cooking', label: '요리할 Ration 수', short: '요리', spend: ['Cooking Ingredients', 1], produce: 'Ration', exhaustion: 1, check: -1 },
+  { id: 'bandages', label: '제작할 Bandage 수', short: 'Bandage 제작', spend: ['Crafting Supplies', 1], produce: 'Bandage', exhaustion: 1, check: -1 },
+  { id: 'lamp-oil', label: '제작할 Lamp Oil 수', short: 'Lamp Oil 제작', spend: ['Crafting Supplies', 2], produce: 'Lamp Oil', exhaustion: 1, check: -2 },
+  { id: 'lockpicks', label: '제작할 Lockpick 수', short: 'Lockpick 제작', spend: ['Crafting Supplies', 1], produce: 'Lockpick', exhaustion: 1, check: -2 },
+  { id: 'torches', label: '제작할 Torch 수', short: 'Torch 제작', spend: ['Crafting Supplies', 1], produce: 'Torch', exhaustion: 1, check: -2 },
+  { id: 'treat', label: '치료할 상태 수', short: '상태 치료', spend: ['Bandage', 1], exhaustion: 1, check: 0, perUnit: true },
+  { id: 'repair', label: '수리할 장비 수', short: '장비 수리', spend: ['Crafting Supplies', 2], exhaustion: 2, check: -2 },
+  { id: 'attune', label: '조율할 마법 아이템 수', short: '아이템 조율', spend: ['Attunement Crystal', 1], exhaustion: 1, check: 0, perUnit: true },
 ] as const satisfies readonly CampActivity[];
 
 export type CampActivityId = typeof CAMP_BARRICADE.id | (typeof CAMP_ACTIVITIES)[number]['id'];

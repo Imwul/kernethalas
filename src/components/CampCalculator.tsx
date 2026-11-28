@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
-import { CAMP_ACTIVITIES, CAMP_BARRICADE, campTotals, resolveCampCheck, type CampActivityId, type CampQuantities } from '../lib/camp';
+import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { CAMP_ACTIVITIES, CAMP_BARRICADE, campTotals, resolveCampCheck, type CampActivity, type CampActivityId, type CampQuantities } from '../lib/camp';
 import { rollDie } from '../lib/dice';
 import { readOracleValue } from '../lib/oracle';
 import { usePlayDraftState, usePlayRoll, usePlayRollField, usePlayRollInput } from '../lib/play-draft';
@@ -253,79 +253,102 @@ export function CampCalculator({ onEncounter, encounterResolved, domainDarkness,
     else delete next[itemId];
     return next;
   }), []);
-  const quantityField = (key: CampActivityId, label: string) => (
-    <CampNumberField
-      key={key} label={label} value={quantities[key] ?? ''}
-      onChange={(value) => setDraft((previous) => ({ ...previous, quantities: { ...previous.quantities, [key]: value } }))}
-      invalid={readInteger(quantities[key] ?? '') === null} disabled={lockedTreatment || (attunementBlocked && key === 'attune')}
-    />
+  const countInput = (key: CampActivityId, label: string) => {
+    const invalid = readInteger(quantities[key] ?? '') === null;
+    return <>
+      <input className="camp-count" inputMode="numeric" aria-label={label} placeholder="0" value={quantities[key] ?? ''}
+        disabled={lockedTreatment || (attunementBlocked && key === 'attune')} aria-invalid={invalid || undefined}
+        onChange={(event) => setDraft((previous) => ({ ...previous, quantities: { ...previous.quantities, [key]: event.target.value } }))} />
+      {invalid && <span className="field-err camp-row-error">0 이상의 정수</span>}
+    </>;
+  };
+  const activityRow = (activity: CampActivity & { id: CampActivityId }, name = activity.short, label = activity.label) => (
+    <CampRow key={activity.id} name={name} cost={activityCost(activity)}>{countInput(activity.id, label)}</CampRow>
   );
+  const sheetOnlyRow = (activity: CampActivity & { id: CampActivityId }, label: string) => (
+    <CampRow name="장부 밖" cost="장부에 기록하지 않은 것의 수">{countInput(activity.id, label)}</CampRow>
+  );
+  const activity = (key: CampActivityId) => CAMP_ACTIVITIES.find(({ id: item }) => item === key)!;
 
   return (
     <section className="camp-calc" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`}>야영 계산기</h2>
-      <div className="camp-grid">
-        <ChoiceButtons label="Ration" value={hasRation ? 'available' : 'missing'} disabled={lockedTreatment}
-          onChange={(next) => setField('hasRation', next === 'available')} options={[
-            { value: 'available', label: '보유분 1개 사용' }, { value: 'missing', label: '보유분 없음' },
-          ]} />
-        {quantityField(CAMP_BARRICADE.id, CAMP_BARRICADE.label)}
+      <div className="camp-rows">
+        <CampRow name="Ration" cost={plan?.ration === 'cooked' ? '요리한 Ration 1개를 바로 먹음' : hasRation ? '' : '없으면 회복 절반'}>
+          <ChoiceButtons label="Ration" value={hasRation ? 'available' : 'missing'} disabled={lockedTreatment}
+            onChange={(next) => setField('hasRation', next === 'available')} options={[
+              { value: 'available', label: '1개 사용' }, { value: 'missing', label: '없음' },
+            ]} />
+        </CampRow>
+        <div className="camp-row camp-row-options">
+          <span className="camp-row-name">휴식</span>
+          <div className="camp-options">
+            <label><input type="checkbox" checked={sleep} disabled={lockedTreatment} onChange={(event) => setField('sleep', event.target.checked)} /> 취침 (Sleep)</label>
+            <label><input type="checkbox" checked={bedroll} disabled={lockedTreatment} onChange={(event) => setField('bedroll', event.target.checked)} /> 침낭 (Bedroll){carriesBedroll && draft.bedroll === null && ' · 장부'}</label>
+            <label><input type="checkbox" checked={effectiveDarkness} disabled={lockedTreatment || domainDarkness} onChange={(event) => setField('darkness', event.target.checked)} /> 짙어지는 어둠 17–18</label>
+          </div>
+        </div>
+        {activityRow(CAMP_BARRICADE)}
       </div>
-      <div className="camp-options">
-        <label><input type="checkbox" checked={sleep} disabled={lockedTreatment} onChange={(event) => setField('sleep', event.target.checked)} /> 취침 (Sleep)</label>
-        <label><input type="checkbox" checked={bedroll} disabled={lockedTreatment} onChange={(event) => setField('bedroll', event.target.checked)} /> 침낭 (Bedroll){carriesBedroll && draft.bedroll === null && ' · 장부'}</label>
-        <label><input type="checkbox" checked={effectiveDarkness} disabled={lockedTreatment || domainDarkness} onChange={(event) => setField('darkness', event.target.checked)} /> 짙어지는 어둠 17–18</label>
-      </div>
-      {sleep && <p>취침 중에는 방어벽만 설치할 수 있습니다.</p>}
+      {sleep && <p className="camp-note">취침 중에는 방어벽만 설치할 수 있습니다. 취침: Exhaustion −5 · Health +1 · 판정 +2.</p>}
       <TogglePanel className="camp-activities" label="요리 · 제작 · 그 밖의 야영 활동" open={activitiesOpen} onOpenChange={setActivitiesOpen}
         badge={activityCount || undefined}>
-        {attunementBlocked && <p>짙어지는 어둠 19–20 · 야영 중 아이템 조율 불가</p>}
-        <fieldset className="camp-grid" disabled={sleep || lockedTreatment}>
+        {attunementBlocked && <p className="camp-note">짙어지는 어둠 19–20 · 야영 중 아이템 조율 불가</p>}
+        <fieldset className="camp-rows" disabled={sleep || lockedTreatment}>
           <legend className="sr-only">추가 야영 활동</legend>
-          {CAMP_ACTIVITIES.filter(({ id: key }) => !linked || !LINKED_ACTIVITIES.has(key)).map(({ id: key, label }) => quantityField(key, label))}
-          <label className="camp-amulets">
-            <input type="checkbox" checked={swapAmulets} onChange={(event) => setField('swapAmulets', event.target.checked)} /> Mastery Amulet 교체
-          </label>
+          {CAMP_ACTIVITIES.filter(({ id: key }) => !linked || !LINKED_ACTIVITIES.has(key)).map((item) => activityRow(item))}
+          <div className="camp-row">
+            <label className="camp-row-name camp-check">
+              <input type="checkbox" checked={swapAmulets} onChange={(event) => setField('swapAmulets', event.target.checked)} /> Amulet 교체
+            </label>
+            <span className="camp-row-cost">비용 없음</span>
+          </div>
         </fieldset>
         {linked && <>
-          <fieldset className="camp-options camp-treatments" disabled={sleep || lockedTreatment}>
+          <fieldset className="camp-group" disabled={sleep || lockedTreatment}>
             <legend>Heal Condition · 상태 치료</legend>
-            {available.map(({ id: condition, label }) => <label key={condition}>
-              <input type="checkbox" checked={treatment.includes(condition)} disabled={roll !== null} onChange={(event) => {
-                const checked = event.target.checked;
-                setDraft((previous) => ({ ...previous, treatConditions: [
-                  ...(previous.treatConditions ?? []).filter((id) => id !== condition), ...(checked ? [condition] : []),
-                ] }));
-              }} /> {label}</label>)}
-            <div className="camp-grid">{quantityField('treat', available.length ? '그 밖에 시트의 상태 수' : '치료할 상태 수')}</div>
-            <p>상태마다 Bandage 1개와 Exhaustion +1. Medicine 판정 없이 야영 판정을 기록할 때 치료합니다.</p>
+            <p className="camp-note">{activityCost(activity('treat'))} · Medicine 판정 없이, 야영 판정을 기록할 때 치료합니다.</p>
+            {available.length > 0 && <div className="camp-picks">
+              {available.map(({ id: condition, label }) => <label key={condition} className="camp-check">
+                <input type="checkbox" checked={treatment.includes(condition)} disabled={roll !== null} onChange={(event) => {
+                  const checked = event.target.checked;
+                  setDraft((previous) => ({ ...previous, treatConditions: [
+                    ...(previous.treatConditions ?? []).filter((id) => id !== condition), ...(checked ? [condition] : []),
+                  ] }));
+                }} /> {label}</label>)}
+            </div>}
+            <div className="camp-rows">{available.length ? sheetOnlyRow(activity('treat'), '그 밖에 시트의 상태 수')
+              : <CampRow name="치료할 상태" cost="시트에 적힌 상태 수">{countInput('treat', '치료할 상태 수')}</CampRow>}</div>
           </fieldset>
-          <fieldset className="camp-options camp-treatments" disabled={sleep || lockedTreatment || attunementBlocked}>
+          <fieldset className="camp-group" disabled={sleep || lockedTreatment || attunementBlocked}>
             <legend>Attune · 마법 아이템 조율</legend>
-            {attuneCandidates.map(({ item, propertiesId }) => {
-              const checked = attuneSelection.some(({ id: itemId }) => itemId === item.id);
-              return <label key={item.id}>
-                <input type="checkbox" checked={checked} disabled={roll !== null} onChange={(event) => {
-                  const on = event.target.checked;
-                  setChoices('attuneItems', (previous) => [...previous.filter(({ id: itemId }) => itemId !== item.id),
-                    ...(on ? [{ id: item.id, name: item.name, propertiesId }] : [])]);
-                }} /> {item.name}</label>;
-            })}
-            {roll !== null && attuneSelection.filter(({ id: itemId }) => !attuneCandidates.some(({ item }) => item.id === itemId)).map(({ id: itemId, name }) =>
-              <label key={itemId}><input type="checkbox" checked disabled /> {name}</label>)}
-            <div className="camp-grid">{quantityField('attune', attuneCandidates.length ? '장부에 없는 조율 아이템 수' : '조율할 마법 아이템 수')}</div>
-            <p>{attuneCandidates.length ? '아이템마다 Attunement Crystal 1개와 Exhaustion +1. 야영 판정을 기록하면 희귀도와 속성을 굴립니다.'
-              : '장부에 미조율 마법 아이템이 없습니다. 아이템마다 Attunement Crystal 1개와 Exhaustion +1.'}</p>
+            <p className="camp-note">{activityCost(activity('attune'))} · 야영 판정을 기록하면 희귀도와 속성을 굴립니다.</p>
+            {(attuneCandidates.length > 0 || roll !== null && attuneSelection.length > 0) && <div className="camp-picks">
+              {attuneCandidates.map(({ item, propertiesId }) => {
+                const checked = attuneSelection.some(({ id: itemId }) => itemId === item.id);
+                return <label key={item.id} className="camp-check">
+                  <input type="checkbox" checked={checked} disabled={roll !== null} onChange={(event) => {
+                    const on = event.target.checked;
+                    setChoices('attuneItems', (previous) => [...previous.filter(({ id: itemId }) => itemId !== item.id),
+                      ...(on ? [{ id: item.id, name: item.name, propertiesId }] : [])]);
+                  }} /> {item.name}</label>;
+              })}
+              {roll !== null && attuneSelection.filter(({ id: itemId }) => !attuneCandidates.some(({ item }) => item.id === itemId)).map(({ id: itemId, name }) =>
+                <label key={itemId} className="camp-check"><input type="checkbox" checked disabled /> {name}</label>)}
+            </div>}
+            <div className="camp-rows">{attuneCandidates.length ? sheetOnlyRow(activity('attune'), '장부에 없는 조율 아이템 수')
+              : <CampRow name="조율할 아이템" cost="장부에 미조율 마법 아이템 없음">{countInput('attune', '조율할 마법 아이템 수')}</CampRow>}</div>
           </fieldset>
-          <fieldset className="camp-options camp-treatments" disabled={sleep || lockedTreatment}>
+          <fieldset className="camp-group" disabled={sleep || lockedTreatment}>
             <legend>Repair · 장비 수리</legend>
+            <p className="camp-note">{activityCost(activity('repair'))}</p>
             {[...repairCandidates.map(({ item, base }) => ({ id: item.id, name: item.name, before: item.integrity!, base })),
               ...(roll !== null ? repairSelection.filter(({ id: itemId }) => !repairCandidates.some(({ item }) => item.id === itemId))
                 .map(({ id: itemId, name, before }) => ({ id: itemId, name, before, base: null })) : [])].map(({ id: itemId, name, before, base }) => {
               const choice = repairSelection.find(({ id: picked }) => picked === itemId);
               const targets = repairTargets(before);
               return <div key={itemId} className="camp-repair">
-                <label>
+                <label className="camp-check">
                   <input type="checkbox" checked={!!choice} disabled={roll !== null} onChange={(event) => {
                     const on = event.target.checked;
                     setChoices('repairItems', (previous) => [...previous.filter(({ id: picked }) => picked !== itemId),
@@ -337,42 +360,47 @@ export function CampCalculator({ onEncounter, encounterResolved, domainDarkness,
                   options={targets.map((die) => ({ value: die, label: die === base ? `${die} · 원래 값` : die }))} />}
               </div>;
             })}
-            <div className="camp-grid">{quantityField('repair', repairCandidates.length ? '장부 밖에서 수리할 장비 수' : '수리할 장비 수')}</div>
-            <p>장비마다 Crafting Supplies 2개. 고치는 개수와 관계없이 Exhaustion +2, 야영 판정 −2.</p>
+            <div className="camp-rows">{repairCandidates.length ? sheetOnlyRow(activity('repair'), '장부 밖에서 수리할 장비 수')
+              : <CampRow name="수리할 장비" cost="장부에 낡은 방어구 없음">{countInput('repair', '수리할 장비 수')}</CampRow>}</div>
           </fieldset>
         </>}
       </TogglePanel>
       {inventory && plan && roll === null && Object.keys(plan.spent).length > 0 && <CampStock spent={plan.spent} inventory={inventory} />}
-      <div className="camp-grid">
-        <CampNumberField label="기타 판정 보정" value={other} onChange={(value) => setField('other', value)} canBeNegative
-          disabled={lockedTreatment} invalid={extraCheck === null} error="정수 보정을 입력하세요." />
-        {onReport ? (
-          <form className="camp-roll-form" data-play-roll noValidate onSubmit={(event) => {
-            event.preventDefault();
-            const number = readOracleValue((manual ?? die).trim(), 20);
-            if (number === null) setInvalidRoll(true);
-            else {
-              recordCampCheck(number, 'manual');
+      <div className="camp-rows">
+        <CampRow name="기타 보정" cost="다른 효과가 주는 판정 보정">
+          <input className="camp-count" inputMode="text" aria-label="기타 판정 보정" placeholder="0" value={other} disabled={lockedTreatment}
+            aria-invalid={extraCheck === null || undefined} onChange={(event) => setField('other', event.target.value)} />
+          {extraCheck === null && <span className="field-err camp-row-error">정수 보정</span>}
+        </CampRow>
+      </div>
+      {onReport ? (
+        <form className="camp-roll-form" data-play-roll noValidate onSubmit={(event) => {
+          event.preventDefault();
+          const number = readOracleValue((manual ?? die).trim(), 20);
+          if (number === null) setInvalidRoll(true);
+          else {
+            recordCampCheck(number, 'manual');
+            setManual(null);
+            setInvalidRoll(false);
+          }
+        }}>
+          <CampNumberField label="직접 굴린 D20" value={manual ?? die} onChange={(value) => { setManual(value); setInvalidRoll(false); }}
+            disabled={lockedTreatment} placeholder="1–20" physicalDie={campRollField} invalid={invalidRoll} error="1–20 사이의 정수를 입력하세요." />
+          <div className="camp-roll-actions">
+            <button className="btn ghost" type="submit" disabled={lockedTreatment}>야영 판정 확인</button>
+            <RollButton disabled={lockedTreatment} onClick={() => {
+              recordCampCheck(rollDie(20), 'app');
               setManual(null);
               setInvalidRoll(false);
-            }
-          }}>
-            <CampNumberField label="직접 굴린 D20" value={manual ?? die} onChange={(value) => { setManual(value); setInvalidRoll(false); }}
-              disabled={lockedTreatment} placeholder="1–20" physicalDie={campRollField} invalid={invalidRoll} error="1–20 사이의 정수를 입력하세요." />
-            <div className="camp-roll-actions">
-              <button className="btn ghost" type="submit" disabled={lockedTreatment}>야영 판정 확인</button>
-              <RollButton disabled={lockedTreatment} onClick={() => {
-                recordCampCheck(rollDie(20), 'app');
-                setManual(null);
-                setInvalidRoll(false);
-              }}>D20 굴리기</RollButton>
-            </div>
-          </form>
-        ) : (
+            }}>D20 굴리기</RollButton>
+          </div>
+        </form>
+      ) : (
+        <div className="camp-roll-form">
           <CampNumberField label="직접 굴린 D20" value={die} onChange={(value) => setField('die', value)} placeholder="1–20"
             invalid={die.trim() !== '' && roll === null} error="1–20 사이의 정수를 입력하세요." />
-        )}
-      </div>
+        </div>
+      )}
       {rangeError && <p className="field-err" role="alert">합계를 계산할 수 있도록 수량이나 보정을 줄여 주세요.</p>}
       {plan && (
         <dl className="camp-ledger" aria-label="야영 활동 합계">
@@ -422,6 +450,25 @@ export function CampCalculator({ onEncounter, encounterResolved, domainDarkness,
       </div>
     </section>
   );
+}
+
+function CampRow({ name, cost, children }: { name: string; cost?: string; children?: ReactNode }) {
+  return (
+    <div className="camp-row">
+      <span className="camp-row-name">{name}</span>
+      {cost ? <span className="camp-row-cost">{cost}</span> : <span className="camp-row-cost" aria-hidden="true" />}
+      {children && <span className="camp-row-input">{children}</span>}
+    </div>
+  );
+}
+
+/** One line of cost and effect for an activity: materials per unit, Exhaustion and Camp Check per unit or once. */
+function activityCost(activity: CampActivity) {
+  const [resource, units] = activity.spend ?? [];
+  const material = resource ? `${resource} ${units}${activity.produce ? ` → ${activity.produce} 1` : ''}` : '';
+  const effects = [`Exhaustion +${activity.exhaustion}`, activity.check ? `판정 ${signed(activity.check)}` : ''].filter(Boolean).join(' · ');
+  return activity.perUnit ? `개당 ${[material, effects].filter(Boolean).join(' · ')}`
+    : `개당 ${material} · 한 번만 ${effects}`;
 }
 
 export function campSuccessRange(threshold: number) {

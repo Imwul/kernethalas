@@ -1,3 +1,7 @@
+/*
+ * Camp calculator: one UI font at two sizes (14px text, 13px notes), every count on the same right-hand column,
+ * so an activity reads as "name · cost · count" in a single line.
+ */
 .camp-calc {
   display: grid;
   gap: var(--s3);
@@ -6,70 +10,144 @@
   padding: var(--s3);
   border-block: 1px solid var(--rule);
   background: var(--paper);
+  font: 14px/1.5 var(--f-ui);
+  container-type: inline-size;
 }
 
-.camp-calc h2,
-.camp-calc h3 {
+.camp-calc h2 {
   margin: 0;
   font: 400 1.15rem var(--f-ko-display);
 }
 
-.camp-grid {
+.camp-calc :is(h3, h4, legend) {
+  margin: 0;
+  padding: 0;
+  color: var(--ink);
+  font: 700 15px/1.4 var(--f-ui);
+}
+
+/* Everything inside reads in the UI face; names and headings use its (synthesised) bold, the only other weight. */
+.camp-calc :is(span, label, dt, dd, p, small):not(.verdict *) { font-family: var(--f-ui); }
+
+.camp-calc p { margin: 0; }
+
+.camp-note {
+  color: var(--ink-2);
+  font: 13px/1.6 var(--f-ui);
+}
+
+/* Rows: name | cost | count. Narrow screens put the cost under the name. */
+.camp-rows {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-  gap: var(--s2) var(--s3);
   min-width: 0;
-}
-
-.camp-grid .field {
-  min-width: 0;
-  align-content: start;
-}
-
-.camp-grid :is(input, select):not([type='checkbox']) { min-height: 44px; }
-
-.camp-treatments {
-  margin: 12px 0 0;
-  padding: 8px 0 0;
+  margin: 0;
+  padding: 0;
   border: 0;
 }
 
-.camp-treatments p { flex-basis: 100%; }
+.camp-row {
+  display: grid;
+  grid-template-columns: minmax(6.5rem, 9rem) minmax(0, 1fr) auto;
+  grid-template-areas: 'name cost input';
+  align-items: center;
+  gap: 2px var(--s3);
+  min-height: 44px;
+  padding-block: 6px;
+  border-bottom: 1px solid var(--rule-soft);
+}
 
-.camp-options,
-.camp-links {
+.camp-rows > .camp-row:last-child { border-bottom: 0; }
+.camp-row-name { grid-area: name; color: var(--ink); font-weight: 700; }
+.camp-row-cost { grid-area: cost; min-width: 0; color: var(--ink-2); font-size: 13px; overflow-wrap: anywhere; }
+.camp-row-input { grid-area: input; display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: var(--s1); }
+.camp-row-error { flex-basis: 100%; text-align: end; font-size: 12px; }
+
+.camp-row-options { grid-template-areas: 'name cost cost'; }
+.camp-row-options .camp-options { grid-area: cost; }
+
+/* The row already names the choice. */
+.camp-row-input .choice-field > span:first-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.camp-count {
+  width: 4.5rem;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--bone);
+  font: 15px var(--f-mono);
+  text-align: end;
+}
+
+.camp-count[aria-invalid='true'] { border-color: var(--oxblood-ink); }
+
+.camp-options {
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--s3);
 }
 
 .camp-options label,
-.camp-amulets,
-.camp-links .xref,
-.camp-calc > .xref {
+.camp-check {
   display: inline-flex;
   align-items: center;
   gap: var(--s1);
   min-height: 44px;
-}
-
-.camp-options label,
-.camp-amulets {
-  color: var(--ink-2);
+  color: var(--ink);
   font: 14px/1.35 var(--f-ui);
 }
 
-
-
-.camp-activities fieldset {
-  border: 0;
-  margin: 0;
-  padding: 0;
-}
+.camp-check.camp-row-name { font-weight: 700; }
 
 .camp-activities fieldset:disabled { opacity: 0.55; }
-.camp-calc p { margin: 0; }
-.camp-calc > .xref { justify-self: start; }
+
+/* Heal / Attune / Repair: a titled block with its picks, then the count for anything the ledger does not hold. */
+.camp-group {
+  display: grid;
+  gap: var(--s1);
+  min-width: 0;
+  margin: var(--s3) 0 0;
+  padding: var(--s3) 0 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.camp-group > legend { float: left; width: 100%; }
+.camp-group > legend + * { clear: both; }
+
+.camp-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s3);
+}
+
+.camp-repair {
+  display: grid;
+  gap: var(--s1);
+  padding-bottom: var(--s1);
+}
+
+.camp-repair .choice-field > span:first-child { color: var(--ink-2); font: 13px var(--f-ui); }
+
+/* Roll: the D20 box and its two buttons on one line when there is room. */
+.camp-roll-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.camp-roll-form .field { width: 6.5rem; }
+.camp-roll-form .field label { color: var(--ink-2); font: 13px var(--f-ui); }
+.camp-roll-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
 
 .camp-ledger {
   display: grid;
@@ -77,18 +155,18 @@
   margin: 0;
   padding: var(--s2) 0;
   border-block: 1px solid var(--rule-soft);
-  font: 14px/1.45 var(--f-ui);
 }
 
 .camp-ledger > div {
   display: grid;
-  grid-template-columns: minmax(6.875rem, 29%) minmax(0, 1fr);
-  gap: var(--s2);
+  grid-template-columns: minmax(6.5rem, 9rem) minmax(0, 1fr);
+  gap: var(--s3);
 }
 
 .camp-ledger dt { color: var(--ink-2); }
 .camp-ledger dd { margin: 0; overflow-wrap: anywhere; }
 .camp-verdict p + p { margin-top: var(--s1); }
+
 .camp-stock {
   display: grid;
   gap: var(--s2);
@@ -96,24 +174,50 @@
   padding-block: var(--s2);
   border-block: 1px solid var(--rule-soft);
 }
-.camp-stock dl { display: grid; gap: var(--s1); margin: 0; font: 14px/1.45 var(--f-ui); }
+
+.camp-stock dl { display: grid; gap: var(--s1); margin: 0; }
 .camp-stock dl > div {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
-  gap: 2px var(--s2);
+  grid-template-columns: minmax(6.5rem, 9rem) minmax(0, 1fr);
+  gap: var(--s3);
 }
 .camp-stock dt, .camp-stock dd { min-width: 0; overflow-wrap: anywhere; }
-.camp-stock dt { font-weight: 650; }
+.camp-stock dt { font-weight: 700; }
 .camp-stock dd { display: flex; flex-wrap: wrap; gap: 2px var(--s2); margin: 0; color: var(--ink-2); }
 .camp-stock dd strong { color: var(--oxblood-ink); }
-.camp-benefits { display: grid; gap: var(--s2); }
-.camp-roll-form { display: grid; gap: var(--s2); min-width: 0; }
-.camp-roll-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
-.camp-encounter { justify-self: start; }
-.camp-benefits .loot-roll { margin-top: var(--s2); }
 
-.camp-repair { display: grid; gap: var(--s2); }
+.camp-benefits { display: grid; gap: var(--s2); }
+.camp-benefits .loot-roll { margin-top: var(--s2); }
+.camp-benefits .camp-grid,
+.camp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 12rem));
+  gap: var(--s2) var(--s3);
+  min-width: 0;
+}
+
+.camp-encounter { justify-self: start; }
+
 .camp-attunement { display: grid; gap: var(--s3); }
-.camp-attunement h3, .camp-attune-item h4 { margin: 0; }
 .camp-attune-item { display: grid; gap: var(--s2); }
-.camp-attune-name { margin: 0; line-height: 1.6; }
+.camp-attune-name { line-height: 1.6; }
+
+.camp-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s3);
+}
+
+.camp-links .xref {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+@container (max-width: 30rem) {
+  .camp-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'name input' 'cost cost';
+  }
+  .camp-row-options { grid-template-areas: 'name name' 'cost cost'; }
+}
