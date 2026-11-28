@@ -24,8 +24,9 @@ test('a potion only reveals its kind after identification and records aging in o
   await enterRoll(journal, '물약 노화 D20', '2');
   const line = journal.getByRole('region', { name: '저널용 한 줄' });
   await expect(line).toContainText('Heal 물약 (마심)');
-  await expect(line).toContainText('Poisoned (1)');
-  await expect(line).not.toContainText('Wounds 즉시 회복');
+  await expect(line).toContainText('변질 · 독으로 변했다');
+  await expect(line).toContainText('중독 (1)');
+  await expect(line).not.toContainText('Health를 즉시');
   await journal.getByRole('button', { name: '새 물약' }).click();
   await expect(line).toHaveCount(0);
   await expect(method.getByRole('option', { name: 'Medicine 판정' })).toBeEnabled();

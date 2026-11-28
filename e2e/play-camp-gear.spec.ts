@@ -197,7 +197,7 @@ test('using ledger items applies their effects to the tracked character and the 
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto('/play');
   const gear = await openDrawer(page, '장비');
-  await register(gear, 'Heal 물약 · 기본 효과 D6+2 Wounds 즉시 회복');
+  await register(gear, 'Heal 물약');
   await register(gear, 'Draught of Vitality');
   await register(gear, '자수정 반지');
   await closeDrawer(page);
@@ -212,7 +212,7 @@ test('using ledger items applies their effects to the tracked character and the 
   const use = drawer.getByRole('region', { name: '아이템 사용' });
 
   await use.getByRole('listitem').filter({ hasText: 'Heal 물약 마시기' }).getByRole('button', { name: '사용' }).click();
-  const heal = use.getByRole('group', { name: /Heal 물약 마시기 · 굴림 D6\+2/ });
+  const heal = use.getByRole('group', { name: /Heal 물약 마시기 · 회복량 D6\+2/ });
   await textbox(heal, '직접 굴린 값').fill('4');
   await heal.getByRole('button', { name: '확인', exact: true }).click();
   await expect(use.getByRole('list', { name: '사용 결과' })).toContainText('Health +6 (Heal 물약)');

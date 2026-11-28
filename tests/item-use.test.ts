@@ -11,28 +11,33 @@ const only = (name: string, extra?: Partial<GearItem>) => {
 
 describe('potions', () => {
   it('reads the aging and scales the effect', () => {
+    expect(potionAging('Heal 물약 · 숙성')).toBe('aged');
+    expect(potionAging('Heal 물약 · 효력 약화')).toBe('weak');
+    expect(potionAging('Heal 물약 · 효력 상실')).toBe('inert');
+    // Names saved by earlier versions still read.
+    expect(potionAging('Heal 물약 (노화 19)')).toBe('aged');
     expect(potionAging('Heal 물약 · 기본 효과 D6+2 Wounds 즉시 회복 · 노화 숙성 — 지속 시간이 50% 늘고 효과가 2배가 된다')).toBe('aged');
-    expect(potionAging('Heal 물약 · 노화 효력 일부 상실 — 지속 시간이 절반으로 줄고 효과 절반만 난다')).toBe('weak');
-    expect(potionAging('Heal 물약 · 노화 효력 상실 — 마셔도 효과가 없다')).toBe('inert');
-    const aged = only('Heal 물약 · 노화 숙성 — 효과 2배');
+    expect(itemUses(item('Heal 물약 (노화 8)'))[0].outcome({ main: 5 }, {}).lines).toEqual(['Health +2 (Heal 물약 · 효력 약화)']);
+    const aged = only('Heal 물약 · 숙성');
     expect(aged.dice?.[0].dice).toBe('D6+2');
-    expect(aged.outcome({ main: 5 }, {}).lines).toEqual(['Health +10 (Heal 물약)']);
-    expect(only('Heal 물약 · 노화 효력 일부 상실 — 절반').outcome({ main: 5 }, {}).lines).toEqual(['Health +2 (Heal 물약)']);
+    expect(aged.summary).toBe('마시면 Health를 즉시 D6+2 회복한다 · 숙성 · 효과 2배, 지속 시간 1.5배');
+    expect(aged.outcome({ main: 5 }, {}).lines).toEqual(['Health +10 (Heal 물약 · 숙성)']);
     expect(only('Aether 물약').outcome({}, {}).lines).toEqual(['Aether +5 (Aether 물약)']);
   });
 
   it('spoiled potions poison or explode instead', () => {
-    const poison = only('Rest 물약 · 노화 독으로 변함 — Endurance 실패 시 Poisoned (1)');
+    const poison = only('Rest 물약 · 변질');
     expect(poison.check?.skill).toBe('Endurance');
     expect(poison.outcome({}, { passed: false }).addCondition).toEqual({ id: 'poisoned', level: 1 });
-    const boom = only('Heal 물약 · 노화 불안정 — 여는 순간 폭발');
+    const boom = only('Heal 물약 · 불안정');
     expect(boom.outcome({ main: 6 }, {}).damage).toEqual({ amount: 6, type: 'Force' });
   });
 
   it('timed potions last places and perfect aging keeps them for good', () => {
     const strength = only('Strength 물약').outcome({ main: 4 }, {});
     expect(strength.timed).toMatchObject({ places: 4, bonuses: [{ skill: 'Endurance', value: 10 }, { skill: 'Athletics', value: 10 }] });
-    expect(only('Strength 물약 · 노화 완전 강화 — 효과가 영구히 유지된다').outcome({ main: 4 }, {}).timed?.places).toBeUndefined();
+    expect(only('Strength 물약 · 완전 강화').outcome({ main: 4 }, {}).timed?.places).toBeUndefined();
+    expect(only('Strength 물약 · 숙성').outcome({ main: 4 }, {}).timed).toMatchObject({ places: 6, bonuses: [{ skill: 'Endurance', value: 20 }, { skill: 'Athletics', value: 20 }] });
     expect(only('Antidote 물약').outcome({}, {}).removeConditions).toEqual(['poisoned']);
   });
 });

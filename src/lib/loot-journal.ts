@@ -13,10 +13,16 @@ function sentence(text: string) {
   return text.trim().replace(/\.$/, '');
 }
 
+/** The ledger name: the potion and, when it has aged, how ("Heal 물약 · 숙성"). Its effects are read from these two. */
+export function potionGearName(potion: TableRow, aging: TableRow) {
+  return [`${journalRowName(potion)} 물약`, aging.min === 11 ? '' : aging.label].filter(Boolean).join(' · ');
+}
+
+/** The journal line: what the potion does and what its age did to it, in full sentences. */
 export function potionJournalLine(potion: TableRow, aging: TableRow, tasted: boolean) {
   const title = `${journalRowName(potion)} 물약${tasted ? ' (마심)' : ''}`;
-  const effect = aging.max <= 6 ? [] : [`기본 효과 ${sentence(potion.ko)}`];
-  const agingText = aging.min === 11 ? [] : [`노화 ${sentence(aging.ko)}`];
+  const effect = aging.max <= 6 ? [] : [sentence(potion.ko)];
+  const agingText = aging.min === 11 ? [] : [`${aging.label} · ${sentence(aging.ko)}`];
   return [title, ...effect, ...agingText].join(' · ');
 }
 

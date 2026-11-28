@@ -4,6 +4,7 @@
  * Each use returns paper lines the play desk already reads (Health, Aether, Sanity, XP, Exhaustion) plus the
  * changes it applies by itself (maximums, skills, conditions, lasting effects).
  */
+import { tableById } from '../content';
 import type { GearItem } from './play-inventory';
 
 export type ItemDie = { id: string; dice: string; label: string };
@@ -66,71 +67,96 @@ const key = (name: string) => name.normalize('NFC').trim().replace(/\s+/g, ' ').
 
 type Aging = 'poison' | 'unstable' | 'inert' | 'weak' | 'normal' | 'aged' | 'perfect';
 
+/** Aging labels as the potion's ledger name carries them ("Heal 물약 · 숙성"), and older saves' wording. */
+const AGING_BY_LABEL: [Aging, RegExp][] = [
+  ['poison', /^(?:노화 )?(?:변질|독으로 변함)/], ['unstable', /^(?:노화 )?불안정/], ['weak', /^(?:노화 )?(?:효력 약화|효력 일부 상실)/],
+  ['inert', /^(?:노화 )?효력 상실/], ['aged', /^(?:노화 )?숙성/], ['perfect', /^(?:노화 )?완전 강화/],
+];
+const AGING_BY_ROLL = (roll: number): Aging => roll <= 2 ? 'poison' : roll <= 4 ? 'unstable' : roll <= 6 ? 'inert'
+  : roll <= 10 ? 'weak' : roll <= 17 ? 'normal' : roll <= 19 ? 'aged' : 'perfect';
+
 export function potionAging(name: string): Aging {
-  const text = name.split(' · ').find((part) => part.startsWith('노화 ')) ?? '';
-  if (text.includes('독으로 변함')) return 'poison';
-  if (text.includes('불안정')) return 'unstable';
-  if (text.includes('효력 일부 상실')) return 'weak';
-  if (text.includes('효력 상실')) return 'inert';
-  if (text.includes('숙성')) return 'aged';
-  if (text.includes('완전 강화')) return 'perfect';
+  const [first, ...parts] = name.split(' · ').map((part) => part.trim());
+  // Earlier saves wrote the aging roll into the name: "Heal 물약 (노화 19)".
+  const rolled = /\(노화 (\d+)\)/.exec(first)?.[1];
+  if (rolled) return AGING_BY_ROLL(Number(rolled));
+  for (const part of parts) {
+    const found = AGING_BY_LABEL.find(([, pattern]) => pattern.test(part));
+    if (found) return found[0];
+  }
   return 'normal';
 }
 
 const AGING_TEXT: Record<Aging, string> = {
-  poison: '독으로 변함 · Endurance 실패 시 Poisoned (1)', unstable: '불안정 · 여는 순간 2D4 Force 피해', inert: '효력 상실 · 효과 없음',
-  weak: '효력 일부 상실 · 효과와 지속 절반', normal: '', aged: '숙성 · 효과 2배, 지속 1.5배', perfect: '완전 강화 · 효과가 영구히 유지',
+  poison: '변질 · 마실 때 Endurance 실패 시 중독 (1)', unstable: '불안정 · 여는 순간 터져 Force 피해 2D4', inert: '효력 상실 · 아무 효과 없음',
+  weak: '효력 약화 · 효과와 지속 시간 절반(내림)', normal: '', aged: '숙성 · 효과 2배, 지속 시간 1.5배', perfect: '완전 강화 · 효과가 영구히 유지',
 };
 
-type PotionDef = { dice?: string; effect: (n: number, scale: (value: number) => number, places: (value: number) => number | undefined) => ItemOutcome };
+/** How aging changes a number: halved (rounded down) or doubled; durations grow by half instead. */
+type Scale = { amount: (value: number) => number; rounds: (value: number) => number; places: (value: number) => number | undefined; label: string };
+
+function scaleFor(aging: Aging): Scale {
+  if (aging === 'weak') return { amount: (v) => Math.floor(v / 2), rounds: (v) => Math.max(1, Math.floor(v / 2)), places: (v) => Math.max(1, Math.floor(v / 2)), label: ' · 효력 약화' };
+  if (aging === 'aged') return { amount: (v) => v * 2, rounds: (v) => Math.ceil(v * 1.5), places: (v) => Math.ceil(v * 1.5), label: ' · 숙성' };
+  if (aging === 'perfect') return { amount: (v) => v, rounds: (v) => v, places: () => undefined, label: ' · 완전 강화' };
+  return { amount: (v) => v, rounds: (v) => v, places: (v) => v, label: '' };
+}
+
+type PotionDef = { dice?: string; diceLabel?: string; effect: (n: number, s: Scale) => ItemOutcome };
 
 const POTIONS: Record<string, PotionDef> = {
-  aether: { effect: (_, s) => outcome({ lines: [`Aether +${s(5)} (Aether 물약)`] }) },
+  aether: { effect: (_, s) => outcome({ lines: [`Aether +${s.amount(5)} (Aether 물약)`] }) },
   antidote: { effect: () => outcome({ removeConditions: ['poisoned'], lines: ['중독 해제 (Antidote 물약)'] }) },
   coagulate: { effect: () => outcome({ removeConditions: ['bleeding'], lines: ['출혈 해제 (Coagulate 물약)'] }) },
-  courage: { effect: () => outcome({ notes: ['Frightened 상태를 지금 지웁니다.'] }) },
-  flaming: { effect: (_, s) => outcome({ timed: { note: `무기 피해 풀에 +D4 Fire${s(1) > 1 ? ' ×2' : ''} · 5라운드`, places: 1 } }) },
-  frenzy: { dice: 'D6', effect: (n, s) => outcome({ timed: { note: `피해 +2D6${s(1) > 1 ? ' ×2' : ''}, 대신 방어 불가 · ${n}라운드`, places: 1 } }) },
-  heal: { dice: 'D6+2', effect: (n, s) => outcome({ lines: [`Health +${s(n)} (Heal 물약)`] }) },
-  regeneration: { dice: 'D10+5', effect: (n, s) => outcome({ timed: { note: '라운드마다 Health 1 회복', regen: s(n), places: 1 } }) },
-  poison: { effect: () => outcome({ timed: { note: '무기에 발라 둠 · 다음에 성공한 공격의 대상이 Poisoned (1)', places: 1 } }) },
-  purge: { effect: () => outcome({ notes: ['Cursed와 Sickened를 지금 지웁니다.'] }) },
-  rest: { dice: 'D4', effect: (n, s) => outcome({ lines: [`Exhaustion −${s(n)} (Rest 물약)`] }) },
-  satiation: { effect: () => outcome({ notes: ['Ration 1개를 먹은 것으로 칩니다 (야영에서는 Ration "1개 사용").'] }) },
-  mindfulness: { effect: (_, s) => outcome({ lines: [`Sanity +${s(1)} (Mindfulness 물약)`] }) },
+  courage: { effect: () => outcome({ notes: ['Frightened 상태를 시트에서 지우세요.'] }) },
+  flaming: { effect: (_, s) => outcome({ timed: { places: 1,
+    note: `${s.rounds(5)}라운드 동안 이 무기 공격의 피해 풀에 Fire D4${s.amount(2) === 4 ? ' (굴린 값 2배)' : s.amount(2) === 1 ? ' (굴린 값 절반)' : ''}` } }) },
+  frenzy: { dice: 'D6', diceLabel: '지속 라운드', effect: (n, s) => outcome({ timed: { places: 1,
+    note: `${s.rounds(n)}라운드 동안 주는 피해 +2D6${s.amount(2) === 4 ? ' (굴린 값 2배)' : s.amount(2) === 1 ? ' (굴린 값 절반)' : ''} · 그동안 방어할 수 없음` } }) },
+  heal: { dice: 'D6+2', diceLabel: '회복량', effect: (n, s) => outcome({ lines: [`Health +${s.amount(n)} (Heal 물약${s.label})`] }) },
+  regeneration: { dice: 'D10+5', diceLabel: '총 회복량', effect: (n, s) => outcome({ timed: { note: '라운드마다 Health 1 회복', regen: s.amount(n), places: 1 } }) },
+  poison: { effect: () => outcome({ timed: { note: '무기에 발라 둠 · 다음에 성공한 공격의 대상이 중독 (1)', places: 1 } }) },
+  purge: { effect: () => outcome({ notes: ['Cursed와 Sickened 상태를 시트에서 지우세요.'] }) },
+  rest: { dice: 'D4', diceLabel: 'Exhaustion 감소', effect: (n, s) => outcome({ lines: [`Exhaustion −${s.amount(n)} (Rest 물약${s.label})`] }) },
+  satiation: { effect: () => outcome({ notes: ['Ration 1개를 먹은 것으로 칩니다. 야영 중이면 Ration "1개 사용"을 고르세요.'] }) },
+  mindfulness: { effect: (_, s) => outcome({ lines: [`Sanity +${s.amount(1)} (Mindfulness 물약${s.label})`] }) },
   speed: { effect: () => outcome({ notes: ['이번 라운드에 표준 행동을 한 번 더 합니다.'] }) },
-  stoneskin: { dice: 'D10', effect: (n, s, p) => outcome({
-    notes: [`Armor +${s(1)}`],
-    timed: { note: `Armor +${s(1)} · Dodge·Acrobatics −${s(10)}`, places: p(n), bonuses: [{ skill: 'Dodge', value: -s(10) }, { skill: 'Acrobatics', value: -s(10) }] },
+  stoneskin: { dice: 'D10', diceLabel: '지속 방 수', effect: (n, s) => outcome({
+    notes: [`Armor +${s.amount(1)}을 시트에 적으세요.`],
+    timed: { note: `Armor +${s.amount(1)} · Dodge·Acrobatics −${s.amount(10)}`, places: s.places(n),
+      bonuses: [{ skill: 'Dodge', value: -s.amount(10) }, { skill: 'Acrobatics', value: -s.amount(10) }] },
   }) },
-  strength: { dice: 'D10', effect: (n, s, p) => outcome({
-    timed: { note: `Endurance·Athletics +${s(10)}`, places: p(n), bonuses: [{ skill: 'Endurance', value: s(10) }, { skill: 'Athletics', value: s(10) }] },
+  strength: { dice: 'D10', diceLabel: '지속 방 수', effect: (n, s) => outcome({
+    timed: { note: `Endurance·Athletics +${s.amount(10)}`, places: s.places(n),
+      bonuses: [{ skill: 'Endurance', value: s.amount(10) }, { skill: 'Athletics', value: s.amount(10) }] },
   }) },
-  vitality: { dice: 'D10', effect: (n, s) => outcome({ temp: { toughness: s(n) }, lines: [`임시 Toughness +${s(n)} (Vitality 물약)`],
-    notes: ['효과가 남은 동안 또 마시면 D10 Acid 피해를 받습니다.'] }) },
+  vitality: { dice: 'D10', diceLabel: '임시 Toughness', effect: (n, s) => outcome({ temp: { toughness: s.amount(n) },
+    lines: [`임시 Toughness +${s.amount(n)} (Vitality 물약${s.label})`],
+    notes: ['효과가 남아 있는 동안 또 마시면 Acid 피해를 D10 받습니다.'] }) },
 };
 
+const POTION_TABLE = tableById.get('t-potions');
+
 function potionUse(item: GearItem): ItemUse | null {
-  const kind = /^(.+?) 물약(?: \(마심\))?$/.exec(item.name.split(' · ')[0].trim())?.[1];
+  const kind = /^(.+?) 물약(?: \((?:마심|노화 \d+)\))?$/.exec(item.name.split(' · ')[0].trim())?.[1];
   const def = kind ? POTIONS[key(kind)] : undefined;
   if (!kind || !def) return null;
   const aging = potionAging(item.name);
-  const scale = (value: number) => aging === 'weak' ? Math.floor(value / 2) : aging === 'aged' ? value * 2 : value;
-  const places = (value: number) => aging === 'perfect' ? undefined
-    : aging === 'weak' ? Math.max(1, Math.floor(value / 2)) : aging === 'aged' ? Math.ceil(value * 1.5) : value;
-  const dice = aging === 'unstable' ? die('2D4', '폭발 Force 피해') : aging === 'poison' || aging === 'inert' || !def.dice ? undefined : die(def.dice, '굴림');
+  const scale = scaleFor(aging);
+  const effectText = POTION_TABLE?.rows.find(({ label }) => label === kind)?.ko.replace(/\.$/, '') ?? '';
+  const dice = aging === 'unstable' ? die('2D4', '폭발 Force 피해') : aging === 'poison' || aging === 'inert' || !def.dice ? undefined : die(def.dice, def.diceLabel);
   return {
     key: `potion:${item.id}`, title: `${kind} 물약 마시기`, consumes: true,
-    summary: [AGING_TEXT[aging]].filter(Boolean).join(' · '),
+    summary: [aging === 'inert' || aging === 'unstable' || aging === 'poison' ? '' : effectText, AGING_TEXT[aging]].filter(Boolean).join(' · '),
     dice,
     check: aging === 'poison' ? { skill: 'Endurance', label: '변질된 물약 Endurance 판정' } : undefined,
     outcome: (rolls, { passed }) => {
       if (aging === 'inert') return outcome({ notes: ['효력을 잃은 물약이라 아무 일도 없습니다.'] });
-      if (aging === 'unstable') return outcome({ damage: { amount: rolls.main ?? 0, type: 'Force' }, notes: ['여는 순간 폭발했습니다.'] });
+      if (aging === 'unstable') return outcome({ damage: { amount: rolls.main ?? 0, type: 'Force' }, notes: ['여는 순간 물약이 터졌습니다.'] });
       if (aging === 'poison') return passed ? outcome({ notes: ['Endurance 성공 · 독을 버텨 냈습니다.'] })
-        : outcome({ addCondition: { id: 'poisoned', level: 1 }, lines: ['Poisoned (1) (변질된 물약)'] });
-      const result = def.effect(rolls.main ?? 0, scale, places);
-      // Fully empowered: the effect stays for good.
+        : outcome({ addCondition: { id: 'poisoned', level: 1 }, lines: ['중독 (1) (변질된 물약)'] });
+      const result = def.effect(rolls.main ?? 0, scale);
+      // Fully enhanced: whatever the potion does stays for good.
       if (aging === 'perfect' && result.timed) result.timed = { ...result.timed, places: undefined };
       return result;
     },

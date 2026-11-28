@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { tableById } from '../content';
 import { rollDie, tableSides } from '../lib/dice';
-import { journalPropertyText, journalRarity, journalRow, journalRowName, potionJournalLine, propertyCount } from '../lib/loot-journal';
+import { journalPropertyText, journalRarity, journalRow, journalRowName, potionGearName, potionJournalLine, propertyCount } from '../lib/loot-journal';
 import { automaticRollSides, readOracleValue, rollTable } from '../lib/oracle';
 import { PlayDraftScope, useClearPlayDraftScope, usePlayDraftState, usePlayRoll, usePlayRollField, usePlayRollInput } from '../lib/play-draft';
 import type { PlayRollDetails } from '../lib/play-roll-history';
@@ -121,7 +121,7 @@ function PotionJournal({ onJournalChange }: { onJournalChange?: JournalResult })
   const text = identified && potion && aging ? potionJournalLine(potion, aging, method === 'drank') : '';
   useEffect(() => {
     onJournalChange?.(text, potion && aging && text && method !== 'drank'
-      ? { kind: 'count', name: `${journalRowName(potion)} 물약${aging.min === 11 ? '' : ` (노화 ${ageRoll})`}`, amount: 1, weight: 'light' }
+      ? { kind: 'count', name: potionGearName(potion, aging), amount: 1, weight: 'light' }
       : undefined);
   }, [onJournalChange, text, potion, aging, method, ageRoll]);
 
