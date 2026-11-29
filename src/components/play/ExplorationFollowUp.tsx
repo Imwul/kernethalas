@@ -5,6 +5,8 @@ import { followUpSteps, type FollowAnswers, type FollowStep, type RequiredExplor
 import { journalRow } from '../../lib/loot-journal';
 import { PlayDraftScope, useClearPlayDraftScope, usePlayDraftScope, usePlayDraftState } from '../../lib/play-draft';
 import type { GearEffect } from '../../lib/play-inventory';
+import { usePlayCharacter } from '../../lib/play-character';
+import { pcDamageSplit, pcDamageText, type PcDamageSplit } from '../../lib/pc-damage';
 import { XRef } from '../bits';
 import { PhysicalSkillRoll, skillCheckSucceeded } from '../PhysicalSkillRoll';
 import { PhysicalDiceRoll } from '../PhysicalDiceRoll';
@@ -22,6 +24,7 @@ export interface FollowUpReport {
 export const EMPTY_FOLLOW_UP: FollowUpReport = { items: [], darkness: null, required: [] };
 const EMPTY_STEPS: FollowStep[] = [];
 type LootResult = { text: string; gear?: GearEffect };
+type FollowRoll = RollResult & { split?: PcDamageSplit };
 
 function defaults(steps: FollowStep[]) {
   return Object.fromEntries(steps.flatMap((step) => step.kind === 'count' && step.initial != null ? [[step.id, step.initial]] : []));
@@ -43,7 +46,8 @@ export function ExplorationFollowUp({ kind, row, darknessEffectCount, onReport, 
   const clear = useClearPlayDraftScope();
   const scope = usePlayDraftScope();
   const [answers, setAnswers] = usePlayDraftState<FollowAnswers>('answers', {});
-  const [rolls, setRolls] = usePlayDraftState<Record<string, RollResult>>('rolls', {});
+  const [rolls, setRolls] = usePlayDraftState<Record<string, FollowRoll>>('rolls', {});
+  const pc = usePlayCharacter();
   const [loot, setLoot] = useState<Record<string, LootResult>>({});
   const [nested, setNested] = useState(EMPTY_FOLLOW_UP);
   const steps = useMemo(() => row === undefined ? EMPTY_STEPS : followUpSteps(kind, row, darknessEffectCount) ?? EMPTY_STEPS, [kind, row, darknessEffectCount]);
@@ -60,7 +64,7 @@ export function ExplorationFollowUp({ kind, row, darknessEffectCount, onReport, 
         gear = step.gear;
       }
       if (step.kind === 'roll' && rolls[step.id]?.expr === diceFor(step, values)) {
-        text = step.text(rolls[step.id]);
+        text = step.pcDamage ? pcDamageText(step.text(rolls[step.id]), rolls[step.id].split) : step.text(rolls[step.id]);
         gear = step.gear?.(rolls[step.id]);
       }
       if (step.kind === 'spoils') ({ text = '', gear } = loot[step.id] ?? {});
@@ -141,7 +145,9 @@ export function ExplorationFollowUp({ kind, row, darknessEffectCount, onReport, 
           const expr = diceFor(step, values);
           return <PhysicalDiceRoll key={`${step.id}-${expr}`} label={step.label} dice={expr} value={rolls[step.id]}
             resultText={step.text} onValue={(next) => {
-              setRolls((current) => ({ ...current, [step.id]: next }));
+              // The split is fixed now, from the Toughness this place has left (minus what an earlier entry of this line took).
+              const split = step.pcDamage ? pcDamageSplit(next.total, pc?.vitals, rolls[step.id]?.split?.toughness ?? 0) : undefined;
+              setRolls((current) => ({ ...current, [step.id]: split ? { ...next, split } : next }));
               applyAnswer(step.id, next.total);
             }} />;
         }

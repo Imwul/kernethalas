@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { tableById } from '../content';
-import { rollDie } from '../lib/dice';
-import { forceOpeningBonus, lockpickDifficulty, LOCK_THRESHOLDS, trapInvestigation,
+import { rollDie, type RollResult } from '../lib/dice';
+import { forceOpeningBonus, lockpickDifficulty, LOCK_THRESHOLDS, NET_TRAP, TRAP_DAMAGE, trapInvestigation,
   type Detection, type DoorInvestigation, type LockOutcome as Outcome, type LockTarget, type TrapInvestigationProgress, type TrapMethod } from '../lib/lock-trap';
 import { readOracleValue } from '../lib/oracle';
 import { usePlayCharacter } from '../lib/play-character';
@@ -18,6 +18,8 @@ import { TensionTool, type TensionDie, type TensionResult } from './TensionTool'
 import { PlayDieHint } from './play/PlayDieHints';
 import '../styles/lock-trap.css';
 import { RollButton } from './RollButton';
+import { PhysicalDiceRoll } from './PhysicalDiceRoll';
+import { pcDamageSplit, pcDamageText, type PcDamageSplit } from '../lib/pc-damage';
 import { ChoiceButtons } from './ChoiceButtons';
 
 /** Core p.212: Thieves’ Toolkit, required to disarm traps, gives +5 to Thievery. */
@@ -32,13 +34,15 @@ export interface PlayLockReport {
   xp: number;
   pendingTension: PendingForce | null;
   investigation: DoorInvestigation;
+  /** A triggered trap's damage and costs, as a line for the paper sheet (empty when there are none). */
+  trapSheet: string;
 }
 
 type PendingForce = { attempt: string; scope: string };
 interface OpeningResult { opened: boolean; pickFailures: number; forceFailures: number; pendingTension: PendingForce | null }
 const EMPTY_OPENING_RESULT: OpeningResult = { opened: false, pickFailures: 0, forceFailures: 0, pendingTension: null };
-type TrapReport = { text: string; xp: number; progress: TrapInvestigationProgress | null };
-const EMPTY_TRAP_REPORT: TrapReport = { text: '', xp: 0, progress: null };
+type TrapReport = { text: string; xp: number; progress: TrapInvestigationProgress | null; sheet: string };
+const EMPTY_TRAP_REPORT: TrapReport = { text: '', xp: 0, progress: null, sheet: '' };
 
 interface EmbeddedLock {
   target: LockTarget;
@@ -83,7 +87,7 @@ function LockTrapCase({ target, embedded }: { target: LockTarget; embedded?: Emb
   const [investigation, setInvestigation] = usePlayDraftState('lock-investigation', 0);
   const [locks, setLocks] = usePlayDraftState('lock-check-revision', 0);
   const [trapReport, setTrapReport] = useState<TrapReport>(resume
-    ? { text: resume.trapResolved ? '함정 처리 완료' : '', xp: 0, progress: resume.trap } : EMPTY_TRAP_REPORT);
+    ? { text: resume.trapResolved ? '함정 처리 완료' : '', xp: 0, progress: resume.trap, sheet: '' } : EMPTY_TRAP_REPORT);
   const [openingReport, setOpeningReport] = useState<OpeningResult | null>(null);
   const trapInput = useRef<HTMLInputElement>(null);
   const trapDie = readOracleValue(trapRaw.trim(), 10);
@@ -100,17 +104,18 @@ function LockTrapCase({ target, embedded }: { target: LockTarget; embedded?: Emb
   const { pickFailures, forceFailures, pendingTension } = opening;
   const lockpicks = Math.max(0, pickFailures - (resume?.pickFailures ?? 0));
   const xp = ((trap === 'spotted' || trap === 'triggered') ? trapReport.xp : 0) + (opened && locked ? 10 : 0);
+  const trapSheet = trap === 'spotted' || trap === 'triggered' ? trapReport.sheet : '';
   const text = [
     trap === 'spotted' || trap === 'triggered' ? trapReport.text || (trap === 'spotted' ? '함정 발견' : '함정 발동') : trap === 'clear' ? '함정 없음' : '',
     opened ? `${TARGETS[target]} 개방` : locked === true ? `${TARGETS[target]} 잠김` : locked === false ? `${TARGETS[target]} 잠기지 않음` : '',
   ].filter(Boolean).join(' · ');
   useEffect(() => {
     if (openingPending) return;
-    reportCallback?.({ text, opened, lockpicks, xp, pendingTension, investigation: {
+    reportCallback?.({ text, opened, lockpicks, xp, pendingTension, trapSheet, investigation: {
       detection, touched, trapRoll: trapDie, lockRoll: lockDie, trapResolved: disarmed,
       trap: trapReport.progress, pickFailures, forceFailures,
     } });
-  }, [reportCallback, text, opened, lockpicks, xp, pendingTension, openingPending, detection, touched, trapDie, lockDie, disarmed, trapReport.progress, pickFailures, forceFailures]);
+  }, [reportCallback, text, opened, lockpicks, xp, pendingTension, trapSheet, openingPending, detection, touched, trapDie, lockDie, disarmed, trapReport.progress, pickFailures, forceFailures]);
 
   const resetResponses = () => {
     setInvestigation((previous) => previous + 1);
@@ -251,12 +256,17 @@ function TrapResponse({ environment, known, onDisarmed, onReport, confirm, resum
   const roll = readOracleValue(kind.trim(), 10);
   const row = tableById.get('t-traps')?.rows.find((item) => item.min === roll);
   const triggered = !known || method === 'trigger' || result === 'failure';
+  const [consequence, setConsequence] = useState('');
   const xp = result === 'success' && method === 'disarm' ? 10 : 0;
+  // The trap's name only: its description mentions numbers ("Exhaustion +1") the desk would otherwise read as changes.
+  const name = row?.ko.split(' — ')[0] ?? '';
   const text = xp > 0 ? '함정 해제'
     : result === 'success' && method === 'bypass' ? '함정 우회'
-      : avoided && row ? `함정 ${avoided === 'success' ? '회피 성공' : `회피 실패 · ${row.ko}`}` : '';
-  useEffect(() => { onReport?.({ text, xp, progress: { kind: roll, method, result, avoided } }); }, [onReport, text, xp, roll, method, result, avoided]);
+      : avoided && row ? `함정 ${avoided === 'success' ? '회피 성공' : ['회피 실패', name, consequence].filter(Boolean).join(' · ')}` : '';
+  const sheet = avoided === 'failure' && consequence ? `함정 · ${name} · ${consequence}` : '';
+  useEffect(() => { onReport?.({ text, xp, sheet, progress: { kind: roll, method, result, avoided } }); }, [onReport, text, xp, sheet, roll, method, result, avoided]);
   const clearChoice = () => {
+    setConsequence('');
     setAttempt((previous) => previous + 1);
     setResult(null);
     setAvoided(null);
@@ -318,11 +328,44 @@ function TrapResponse({ environment, known, onDisarmed, onReport, confirm, resum
                   {avoided === 'failure' && row.next?.map(({ id: ref }) => <XRef key={ref} id={ref} />)}
                 </div>
               )}
+              {avoided === 'failure' && roll !== null && <PlayDraftScope name={`trap-consequence-${attempt}`}>
+                <TrapConsequence kind={roll} onChange={setConsequence} />
+              </PlayDraftScope>}
             </>
           )}
         </>
       )}
     </section>
+  );
+}
+
+type TrapRoll = RollResult & { split?: PcDamageSplit };
+
+/** A failed avoidance: the trap's damage (dice added together, no Armor) and, for the net, the Exhaustion of getting free. */
+function TrapConsequence({ kind, onChange }: { kind: number; onChange: (text: string) => void }) {
+  const pc = usePlayCharacter();
+  const damage = TRAP_DAMAGE[kind];
+  const [hit, setHit] = usePlayDraftState<TrapRoll | null>('damage', null);
+  const [net, setNet] = usePlayDraftState<RollResult | null>('net-attempts', null);
+  const damageText = hit && damage ? pcDamageText(`${damage.type} 피해 ${hit.total}`, hit.split) : '';
+  const netText = net ? `그물 탈출 ${net.total}회 시도 · Exhaustion +${net.total}` : '';
+  const text = [netText, damageText].filter(Boolean).join(' · ');
+  useEffect(() => { onChange(text); }, [onChange, text]);
+  if (!damage) return null;
+  return (
+    <div className="lock-trap-consequence">
+      {kind === NET_TRAP && <>
+        <PhysicalDiceRoll label="그물이 끊어질 때까지 시도 횟수" dice="D6" value={net ?? undefined} onValue={setNet}
+          resultText={({ total }) => `Exhaustion +${total}`} />
+        <p className="lock-trap-note">다른 캐릭터가 도와 빠져나오면 Exhaustion이 오르지 않습니다. 그때는 이 굴림을 비워 두세요.</p>
+      </>}
+      <PhysicalDiceRoll label={damage.when ? `${damage.when} 받는 피해` : '받는 피해'} dice={damage.dice} value={hit ?? undefined}
+        resultText={({ total }) => `${damage.type} 피해 ${total} · Armor 무시`}
+        onValue={(next) => {
+          const split = pcDamageSplit(next.total, pc?.vitals, hit?.split?.toughness ?? 0);
+          setHit(split ? { ...next, split } : next);
+        }} />
+    </div>
   );
 }
 

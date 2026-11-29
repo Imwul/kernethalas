@@ -1,3 +1,5 @@
+import type { DamageType } from './damage';
+
 export type LockTarget = 'door' | 'container' | 'environment';
 export type Detection = '' | 'success' | 'failure';
 export type LockOutcome = Exclude<Detection, ''>;
@@ -46,3 +48,21 @@ export function forceOpeningBonus(previousFailures: number, crowbar: boolean) {
 export function lockpickDifficulty(previousFailures: number) {
   return Math.min(10 * previousFailures, 30);
 }
+
+/**
+ * Core p.119: damage each trap deals when its avoidance check fails. Out of combat the dice are added together
+ * (p.10) and Armor does not apply (p.80). `when` names a further condition the player settles first.
+ */
+export const TRAP_DAMAGE: Partial<Record<number, { dice: string; type: DamageType; when?: string }>> = {
+  1: { dice: '2D6', type: 'Piercing' },
+  2: { dice: '2D6', type: 'Piercing' },
+  3: { dice: '2D8', type: 'Bludgeoning', when: '그물이 끊어질 때' },
+  4: { dice: '2D4', type: 'Piercing' },
+  5: { dice: '3D4', type: 'Piercing' },
+  6: { dice: 'D12', type: 'Slashing' },
+  7: { dice: '2D4+4', type: 'Poison', when: 'Endurance 판정에 실패했을 때' },
+  8: { dice: '2D6', type: 'Fire' },
+  10: { dice: '3D4', type: 'Bludgeoning' },
+};
+/** Trap 3 (net): it breaks after D6 attempts to get free, each one +1 Exhaustion unless someone helps. */
+export const NET_TRAP = 3;

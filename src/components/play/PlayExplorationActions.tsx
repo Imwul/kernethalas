@@ -122,6 +122,7 @@ function lockSheet(prefix: string, report: PlayLockReport | null): ActionSheetIt
   return [
     ...(report?.lockpicks ? [{ id: `${prefix}-lockpicks`, text: `Lockpick −${report.lockpicks}`, gear: gearCount('Lockpick', -report.lockpicks) }] : []),
     ...(report?.xp ? [{ id: `${prefix}-xp`, text: `XP +${report.xp}` }] : []),
+    ...(report?.trapSheet ? [{ id: `${prefix}-trap`, text: report.trapSheet }] : []),
   ];
 }
 
