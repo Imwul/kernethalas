@@ -2,15 +2,25 @@ import { useId, useState } from 'react';
 import { rollDie } from '../lib/dice';
 import { readOracleValue } from '../lib/oracle';
 import { usePlayDraftState, usePlayRoll, usePlayRollField, usePlayRollInput } from '../lib/play-draft';
+import { usePlayCharacter } from '../lib/play-character';
 import type { PlayRollDetails } from '../lib/play-roll-history';
 import { XRef } from './bits';
 import { PlayDieHint } from './play/PlayDieHints';
 import '../styles/tension-tool.css';
 
-const TENSION_DICE = [8, 6, 4] as const;
-const NEXT_DIE = { 8: 6, 6: 4, 4: 8 } as const;
+const TENSION_DICE = [10, 8, 6, 4] as const;
 
 export type TensionDie = (typeof TENSION_DICE)[number];
+
+/** The die the Tension Die starts and resets at: D8, or D10 with Tracker “Avoid Danger” (Core pp.50, 120). */
+export function useTensionStart(): TensionDie {
+  return usePlayCharacter()?.mastery.has('Avoid Danger') ? 10 : 8;
+}
+
+/** One step down the chain (D10 → D8 → D6 → D4); after D4 it resets to the starting die. */
+export function nextTensionDie(die: TensionDie, start: TensionDie): TensionDie {
+  return die === 10 ? 8 : die === 8 ? 6 : die === 6 ? 4 : start;
+}
 
 export interface TensionResult {
   sides: TensionDie;
@@ -19,7 +29,7 @@ export interface TensionResult {
   darkness: boolean;
 }
 
-export function TensionTool({ onResult, showDarknessLink = true, initialSides = 8, value, rollContext }: {
+export function TensionTool({ onResult, showDarknessLink = true, initialSides, value, rollContext }: {
   onResult?: (result: TensionResult) => void;
   showDarknessLink?: boolean;
   initialSides?: TensionDie;
@@ -27,6 +37,8 @@ export function TensionTool({ onResult, showDarknessLink = true, initialSides = 
   rollContext?: string;
 } = {}) {
   const id = useId();
+  const start = useTensionStart();
+  const dice = TENSION_DICE.filter((die) => die !== 10 || start === 10);
   const suffix = rollContext ? `:${rollContext}` : '';
   const [selected, setSelected] = usePlayDraftState<TensionDie | null>(`tension-selected${suffix}`, null);
   const [manual, setManual] = usePlayRollInput(`tension${suffix}`);
@@ -34,10 +46,10 @@ export function TensionTool({ onResult, showDarknessLink = true, initialSides = 
   const [localResult, setLocalResult] = useState<TensionResult | null>(null);
   const commitRoll = usePlayRoll();
   const result = value === undefined ? localResult : value;
-  const sides = selected ?? result?.sides ?? initialSides;
+  const sides = selected ?? result?.sides ?? initialSides ?? start;
   const field = usePlayRollField('tension', '긴장 주사위', `D${sides}`, !!result && !manual);
   const apply = (die: TensionDie, rolled: number, source: PlayRollDetails['source']) => {
-    const next = { sides: die, value: rolled, nextDie: rolled <= 2 ? NEXT_DIE[die] : die, darkness: die === 4 && rolled <= 2 };
+    const next = { sides: die, value: rolled, nextDie: rolled <= 2 ? nextTensionDie(die, start) : die, darkness: die === 4 && rolled <= 2 };
     commitRoll(() => {
       if (value === undefined) setLocalResult(next);
       onResult?.(next);
@@ -50,7 +62,7 @@ export function TensionTool({ onResult, showDarknessLink = true, initialSides = 
   return (
     <div className="tension-tool">
       <div className="tension-rolls" role="group" aria-label="긴장 주사위 굴리기">
-        {TENSION_DICE.map((die) => (
+        {dice.map((die) => (
           <button key={die} type="button" className="btn ghost" aria-label={`D${die} 굴리기`} onClick={() => apply(die, rollDie(die), 'app')}>
             D{die}
           </button>
@@ -66,7 +78,7 @@ export function TensionTool({ onResult, showDarknessLink = true, initialSides = 
           <select aria-label="긴장 주사위 크기" value={sides} onChange={(event) => {
             setSelected(Number(event.target.value) as TensionDie);
             setInvalid(false);
-          }}>{TENSION_DICE.map((die) => <option key={die} value={die}>D{die}</option>)}</select>
+          }}>{(dice.includes(sides) ? dice : [sides, ...dice]).map((die) => <option key={die} value={die}>D{die}</option>)}</select>
         </label>
         <label className="field"><span>굴린 값</span><PlayDieHint dice={`D${sides}`} sides={sides} />
           <input aria-label="긴장 주사위 굴린 값" value={manual} inputMode="numeric" {...field} autoComplete="off" placeholder={`1–${sides}`}
@@ -88,7 +100,7 @@ export function TensionTool({ onResult, showDarknessLink = true, initialSides = 
             </div>
             <div className="tension-next">
               {result.darkness && showDarknessLink && <XRef id="t-growing-darkness">짙어지는 어둠 표 열기</XRef>}
-              <span>{result.darkness && '표를 굴린 뒤 '}다음 긴장 주사위 <strong>D{result.nextDie}</strong></span>
+              <span>{result.darkness && '표를 굴린 뒤 '}다음 긴장 주사위 <strong>D{result.nextDie}</strong>{result.darkness && start === 10 && ' (Avoid Danger)'}</span>
             </div>
           </>
         )}

@@ -7,6 +7,8 @@ import { formatAttackDamage, poolDieCount, type CreatureAttackPool } from '../li
 import { pooledDie, type RollResult } from '../lib/dice';
 import { usePlayDraft, usePlayDraftState, usePlayRoll } from '../lib/play-draft';
 import { CHARACTER_LOG_SLOT, usePlayCharacter } from '../lib/play-character';
+import { NO_MASTERY_RULES, PHOENIX_GLOVES_REACTION, pcDamageReactions } from '../lib/mastery-rules';
+import { usePlayOngoingEffects } from '../lib/play-effects';
 import type { PaperChange } from '../lib/play-inventory';
 import { XRef } from './bits';
 import { PerkNote } from './PerkNote';
@@ -77,10 +79,20 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
   const armor = readInteger(armorText, 0);
   const extraArmorIgnore = readInteger(ignoreText || '0', 0);
   const reduction = readInteger(reductionText || '0', 0);
-  const reactions = { ...listedDamageReactions(damageType ?? '', magical, defenses), ...reactionOverrides };
+  // The PC's own reactions: Bastion, Fireheart, Necrolord, Vicious Warrior (Masteries) and worn Phoenix gloves.
+  const player = usePlayCharacter();
+  const own = pc ? pcDamageReactions(player?.mastery ?? NO_MASTERY_RULES, damageType, player?.gear.phoenixGloves ? [PHOENIX_GLOVES_REACTION] : []) : null;
+  const ownReactions = own ? Object.fromEntries(Object.entries(own.reactions).filter(([, on]) => on)) as Partial<DamageReactions> : {};
+  const reactions = { ...listedDamageReactions(damageType ?? '', magical, defenses), ...ownReactions, ...reactionOverrides };
+  // The PC's own hit in play: Hexmancer “Unescapable Curse” +1 against a Cursed target (p.40),
+  // Wrathspawn “Vicious Warrior” heals 1 Wound whenever the PC deals damage (p.58).
+  const pcAttacking = !pc && !!attack && !!player;
+  const curseFeature = pcAttacking && player.mastery.has('Unescapable Curse');
+  const [cursedTarget, setCursedTarget] = usePlayDraftState('damage-cursed-target', false);
+  const curseBonus = curseFeature && cursedTarget ? 1 : 0;
   const weak = activeImpact?.weak ?? (pc && !impact && manualWeak);
   const result = typed && roll !== null && modifier !== null && (armor !== null || bypass) && extraArmorIgnore !== null && reduction !== null
-    ? calculateDirectDamage({ roll, modifier, armor: armor ?? 0, extraArmorIgnore, reduction, critical: critImmune ? 1 : critical, weak, reactions, type: damageType })
+    ? calculateDirectDamage({ roll, modifier: modifier + curseBonus, armor: armor ?? 0, extraArmorIgnore, reduction, critical: critImmune ? 1 : critical, weak, reactions, type: damageType })
     : null;
   const overflow = !!result && (!Number.isSafeInteger(result.beforeArmor) || !Number.isSafeInteger(result.reacted));
   const invalid = (rollText !== '' && roll === null) || modifier === null || (!bypass && armorText !== '' && armor === null)
@@ -158,6 +170,8 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
               <input value={armorText} onChange={(event) => setArmorOverride(event.target.value)} disabled={bypass}
                 inputMode="numeric" aria-invalid={!bypass && armorText !== '' && armor === null || undefined} placeholder="직접 입력" />
             </label>
+            {curseFeature && <label className="damage-check"><input type="checkbox" checked={cursedTarget}
+              onChange={(event) => setCursedTarget(event.target.checked)} />대상 Cursed · Unescapable Curse +1</label>}
             {pc && !impact && (
               <label className="damage-check"><input type="checkbox" checked={manualWeak}
                 onChange={(event) => setManualWeak(event.target.checked)} />약점 명중</label>
@@ -169,7 +183,8 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
               }} />마법 피해</label>
             )}
           </div>
-          {damageType && <DamageTypeGuide type={damageType} reactions={defenses || Object.keys(reactionOverrides).length ? reactions : undefined}
+          {own && own.sources.length > 0 && <p className="damage-note" role="status">{own.sources.join(' · ')}</p>}
+          {damageType && <DamageTypeGuide type={damageType} reactions={defenses || own?.sources.length || Object.keys(reactionOverrides).length ? reactions : undefined}
             immuneConditions={defenses?.immuneConditions} />}
           {type === UNTYPED_DAMAGE && <p className="damage-note">유형 없는 피해 · Armor를 그대로 빼고 유형 규칙은 적용하지 않습니다.</p>}
           <TogglePanel className="damage-extra" label="추가 피해 보정" badge={extraCount || undefined}>
@@ -203,6 +218,8 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
           )}
         </>
       )}
+      {pcAttacking && player.mastery.has('Vicious Warrior') && !confirmed && !invalid && result && !result.restored && result.amount > 0
+        && <ViciousWarrior />}
       {pc && <PcDamageApplication amount={incomingAmount} type={confirmed ? null : damageType}
         restored={!confirmed && !invalid && result?.restored ? result.amount : null} />}
       {pc && corrupting && incomingAmount !== null && incomingAmount >= 5 && <CorruptingCheck amount={incomingAmount} />}
@@ -238,7 +255,23 @@ function CorruptingCheck({ amount }: { amount: number }) {
   );
 }
 
+/** Wrathspawn “Vicious Warrior” (p.58): dealing damage heals 1 Wound; recorded once per hit. */
+function ViciousWarrior() {
+  const play = usePlayDraft();
+  const commit = usePlayRoll();
+  const [done, setDone] = usePlayDraftState('damage-vicious-warrior', false);
+  if (!play) return null;
+  return <div className="damage-note" role="group" aria-label="Vicious Warrior">
+    <button type="button" className="btn ghost" disabled={done} onClick={() => commit(() => {
+      play.write(play.generation, CHARACTER_LOG_SLOT, (previous: PaperChange[]) =>
+        [...previous, { id: `vicious-${crypto.randomUUID()}`, text: 'Health +1 (Vicious Warrior)' }], []);
+      setDone(true);
+    })}>{done ? 'Vicious Warrior · Health +1 기록함' : 'Vicious Warrior · Health +1 기록'}</button>
+  </div>;
+}
+
 const lossText = (value: number) => value > 0 ? `−${value}` : '0';
+const WILL_TO_SURVIVE = 'mastery-passive:will-to-survive';
 
 function PcDamageApplication({ amount, type, restored }: { amount: number | null; type: string | null; restored: number | null }) {
   const pc = usePlayCharacter();
@@ -252,21 +285,36 @@ function PcDamageApplication({ amount, type, restored }: { amount: number | null
   const tracked = pc?.vitals.toughness === undefined ? undefined : pc.vitals.toughness + (pc.vitals.tempToughness ?? 0);
   const shownToughness = toughnessText === '' && tracked !== undefined ? String(tracked) : toughnessText;
   const toughness = readInteger(shownToughness, 0);
-  const loss = amount !== null && (directHealth || toughness !== null)
+  const split = amount !== null && (directHealth || toughness !== null)
     ? splitPcDamage(amount, toughness ?? 0, directHealth)
     : null;
+  // Tracker “Will to Survive” (p.50): once per Camp Rest an attack that would drop Health to 0 or less leaves 1.
+  const ongoing = usePlayOngoingEffects();
+  const health = pc?.vitals.health;
+  const baseKey = split ? `${amount}:${split.toughnessLoss}:${split.healthLoss}` : null;
+  const spent = ongoing.current.abilities.some(({ id, used }) => id === WILL_TO_SURVIVE && !!used);
+  // Once recorded, the saved loss keeps the result: Health and the spent flag have both changed by then.
+  const [survivedLoss, setSurvivedLoss] = usePlayDraftState<number | null>('damage-will-to-survive', null);
+  const recordedSurvive = survivedLoss !== null && recorded === `${baseKey}:survive`;
+  const survive = !!split && (recordedSurvive
+    || !spent && !!pc?.mastery.has('Will to Survive') && health !== undefined && health >= 1 && split.healthLoss >= health);
+  const loss = split && survive ? { ...split, healthLoss: recordedSurvive ? survivedLoss : health! - 1 } : split;
   const label = [amount ?? restored, type].filter((part) => part !== null && part !== '').join(' ');
-  const key = restored !== null ? `restored:${restored}` : loss ? `${amount}:${loss.toughnessLoss}:${loss.healthLoss}` : null;
+  const key = restored !== null ? `restored:${restored}` : baseKey ? `${baseKey}${survive ? ':survive' : ''}` : null;
   const done = key !== null && recorded === key;
   const record = () => {
     if (!play || !key) return;
     const text = restored !== null ? `Health +${restored} (Wounds 회복 · ${label})`
-      : loss ? `Toughness −${loss.toughnessLoss} · Health −${loss.healthLoss} (받은 피해 ${label})` : '';
+      : loss ? `Toughness −${loss.toughnessLoss} · Health −${loss.healthLoss} (받은 피해 ${label}${survive ? ' · Will to Survive로 Health 1' : ''})` : '';
     if (!text) return;
     commit(() => {
       play.write(play.generation, CHARACTER_LOG_SLOT, (previous: PaperChange[]) =>
         [...previous, { id: `pc-damage-${crypto.randomUUID()}`, text }], []);
       if (loss && !directHealth) setToughnessText(shownToughness);
+      if (survive && loss) {
+        ongoing.trackAbility({ id: WILL_TO_SURVIVE, name: 'Will to Survive', used: 'camp' });
+        setSurvivedLoss(loss.healthLoss);
+      }
       setRecorded(key);
     });
   };
@@ -293,6 +341,7 @@ function PcDamageApplication({ amount, type, restored }: { amount: number | null
       ) : amount !== null && (
         <p className="damage-note">현재 Toughness를 0 이상의 정수로 입력하세요.</p>
       )}
+      {survive && !done && <p className="damage-note" role="status">Will to Survive · Health가 0 대신 1로 남습니다. 캠프 휴식 전까지 다시 일어나지 않습니다.</p>}
       {play && pc && key && (pc.vitals.toughness !== undefined || pc.vitals.health !== undefined) && <button type="button" className="btn primary" disabled={done} onClick={record}>
         {done ? '캐릭터에 반영됨' : restored !== null ? 'Health 회복 반영' : '캐릭터에 피해 반영'}
       </button>}

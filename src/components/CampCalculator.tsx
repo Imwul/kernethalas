@@ -144,6 +144,10 @@ export function CampCalculator({ onEncounter, encounterResolved, domainDarkness,
   const campWearer = usePlayCharacter();
   const campHealthDice = campWearer?.gearRules.situational.campHealth ?? 0;
   const campSanityDice = campWearer?.gearRules.situational.campSanity ?? 0;
+  // Tracker “Conceal Camp” (p.50): +2 to the camp check. Mastery camp activities show only for their Feature (outside play, always).
+  const conceal = campWearer?.mastery.has('Conceal Camp') ? 2 : 0;
+  const offered = (activity: CampActivity) => !activity.feature || !campWearer || campWearer.mastery.has(activity.feature);
+  const [praySanity, setPraySanity] = usePlayDraftState<number | null>('camp-pray-sanity', null);
   const [recoveryOpen, setRecoveryOpen] = usePlayDraftState('camp-recovery-open', false);
   const setField = <K extends keyof CampDraft>(key: K, value: CampDraft[K]) => {
     setDraft((previous) => ({ ...previous, [key]: value }));
@@ -183,7 +187,7 @@ export function CampCalculator({ onEncounter, encounterResolved, domainDarkness,
       else counts[key] = value;
     }
     const totals = validCounts && extraCheck !== null ? campTotals({
-      quantities: counts, hasRation, sleep, bedroll, darkness: effectiveDarkness, extraCheck,
+      quantities: counts, hasRation, sleep, bedroll, darkness: effectiveDarkness, extraCheck: extraCheck + conceal,
     }) : null;
     const rangeError = totals && ![
       totals.check, totals.check + (roll ?? 0), totals.exhaustion, ...Object.values(totals.spent), ...Object.values(totals.produced),
@@ -192,7 +196,7 @@ export function CampCalculator({ onEncounter, encounterResolved, domainDarkness,
     const result = plan && roll !== null ? resolveCampCheck(roll, plan.check, plan.ration !== 'missing') : null;
     const planKey = result ? JSON.stringify([counts, hasRation, sleep, swapAmulets && !sleep, bedroll, effectiveDarkness, extraCheck, roll]) : '';
     return { plan, result, rangeError, planKey, counts };
-  }, [quantities, hasRation, sleep, bedroll, swapAmulets, effectiveDarkness, attunementBlocked, extraCheck, roll, treatment, linked,
+  }, [quantities, hasRation, sleep, bedroll, swapAmulets, effectiveDarkness, attunementBlocked, extraCheck, conceal, roll, treatment, linked,
     attuneSelection, repairSelection]);
   const recordCampCheck = (value: number, source: 'manual' | 'app') => {
     if (!plan || lockedTreatment) return;
@@ -228,6 +232,7 @@ export function CampCalculator({ onEncounter, encounterResolved, domainDarkness,
     }
     if (plan.exhaustion) sheet.push({ id: 'camp:activity-exhaustion', text: `Exhaustion ${signed(plan.exhaustion)} (야영 활동)` });
     if (plan.sleepHealth) sheet.push({ id: 'camp:sleep-health', text: `Health +${plan.sleepHealth} (취침)` });
+    if ((counts.pray ?? 0) > 0 && praySanity !== null) sheet.push({ id: 'camp:pray', text: `Sanity +${praySanity} (Pray)` });
     if (!needsEncounter && result.benefits !== 'unclear') {
       const amounts = recoveryAmounts(result.benefits, lostToughness, sanityDie);
       sheet.push({ id: 'camp:toughness', text: `Toughness ${amounts.toughness} (야영)` });
@@ -239,7 +244,7 @@ export function CampCalculator({ onEncounter, encounterResolved, domainDarkness,
     }
     const outcome = result.passed ? '성공' : needsEncounter ? '실패 · 조우 대기' : '실패 · 조우 종료';
     return { summary: `야영 D20 ${roll} ${signed(plan.check)} = ${result.total} (${outcome})`, sheet, canCompleteRest: !needsEncounter, preview };
-  }, [plan, result, roll, needsEncounter, lostToughness, sanityDie, treated, attuneSelection, attuneNames, repairSelection, gearCamp]);
+  }, [plan, result, roll, needsEncounter, lostToughness, sanityDie, treated, attuneSelection, attuneNames, repairSelection, gearCamp, counts, praySanity]);
   useEffect(() => { onReport?.(report); }, [onReport, report]);
   // With Toughness tracked, the amount lost is read once the benefits apply (before this camp's own recovery line counts).
   const pc = usePlayCharacter();
@@ -305,7 +310,7 @@ export function CampCalculator({ onEncounter, encounterResolved, domainDarkness,
         {attunementBlocked && <p className="camp-note">짙어지는 어둠 19–20 · 야영 중 아이템 조율 불가</p>}
         <fieldset className="camp-rows" disabled={sleep || lockedTreatment}>
           <legend className="sr-only">추가 야영 활동</legend>
-          {CAMP_ACTIVITIES.filter(({ id: key }) => !linked || !LINKED_ACTIVITIES.has(key)).map((item) => activityRow(item))}
+          {CAMP_ACTIVITIES.filter((item) => (!linked || !LINKED_ACTIVITIES.has(item.id)) && offered(item)).map((item) => activityRow(item))}
           <div className="camp-row">
             <label className="camp-row-name camp-check">
               <input type="checkbox" checked={swapAmulets} onChange={(event) => setField('swapAmulets', event.target.checked)} /> Amulet 교체
@@ -376,7 +381,7 @@ export function CampCalculator({ onEncounter, encounterResolved, domainDarkness,
       </TogglePanel>
       {inventory && plan && roll === null && Object.keys(plan.spent).length > 0 && <CampStock spent={plan.spent} inventory={inventory} />}
       <div className="camp-rows">
-        <CampRow name="기타 보정" cost="다른 효과가 주는 판정 보정">
+        <CampRow name="기타 보정" cost={conceal ? 'Conceal Camp +2는 이미 포함 · 다른 효과가 주는 판정 보정' : '다른 효과가 주는 판정 보정'}>
           <input className="camp-count" inputMode="text" aria-label="기타 판정 보정" placeholder="0" value={other} disabled={lockedTreatment}
             aria-invalid={extraCheck === null || undefined} onChange={(event) => setField('other', event.target.value)} />
           {extraCheck === null && <span className="field-err camp-row-error">정수 보정</span>}
@@ -431,6 +436,8 @@ export function CampCalculator({ onEncounter, encounterResolved, domainDarkness,
             {!result.passed && <p>{onEncounter && !needsEncounter ? '전투를 마쳤습니다. 아래에서 야영 혜택을 확인하세요.' : '전투 조우를 해결한 뒤 야영 혜택을 적용하세요.'}</p>}
             {result.benefits === 'unclear' && <p>Ration 부족과 판정 실패가 겹쳤습니다. 두 절반 처리를 어떻게 합치는지는 룰북에 명시되어 있지 않습니다.</p>}
           </div>
+          {onReport && (counts.pray ?? 0) > 0 && <PhysicalDiceRoll label="Pray Sanity 회복" dice="D4"
+            onValue={(value) => setPraySanity(value.total)} resultText={(value) => `Sanity +${value.total} (Pray)`} />}
           {attuneSelection.length > 0 && <section className="camp-attunement" aria-label="야영 조율 굴림">
             <h3>조율한 아이템의 희귀도와 속성</h3>
             {attuneSelection.map((choice) => <CampAttunement key={choice.id} choice={choice} onName={reportAttunement} />)}

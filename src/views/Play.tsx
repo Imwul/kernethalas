@@ -1,3 +1,4 @@
+import { masteryRules } from '../lib/mastery-rules';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { tableById } from '../content';
 import { creatureById, type CreatureRecord } from '../content/entries/creatures';
@@ -249,7 +250,10 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
   const [note, setNote] = usePlayDraftState('note', '');
   const [introStart, setIntroStart] = usePlayDraftState<IntroStart | null>('introStart', null);
   const [nextTension, setNextTension] = usePlayDraftState('nextTension', '');
-  const [initialTension] = usePlayDraftState<TensionSides>('initialTension', 8);
+  // Tracker “Avoid Danger” (p.50): the Tension Die starts (and resets) at D10 instead of D8.
+  const startCharacter = draft.slots[PLAY_CHARACTER_SLOT];
+  const tensionStart: TensionSides = isPlayCharacter(startCharacter) && masteryRules(startCharacter).has('Avoid Danger') ? 10 : 8;
+  const [initialTension] = usePlayDraftState<TensionSides>('initialTension', tensionStart);
   const [breatherTension, setBreatherTension] = useState<TensionSides | null>(null);
   const [domains, setDomains] = usePlayDraftState<PlayDomainRecord[]>('domains', FIRST_DOMAIN);
   const [domainId] = usePlayDraftState('domainId', 1);
@@ -677,7 +681,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
     const saved = storeDomain(true);
     if (id === 'new') {
       const addition = newPlayDomain(Math.max(...domains.map((record) => record.id)) + 1);
-      resetRoom([...saved, { ...addition, progress: newDomainProgress(String(roomNumber + 1)) }], addition.id, 8);
+      resetRoom([...saved, { ...addition, progress: newDomainProgress(String(roomNumber + 1)) }], addition.id, tensionStart);
     } else if (saved.some((target) => target.id === id && target.progress?.mode !== 'intro')) {
       resetRoom(saved, id, carryTension);
     }
@@ -885,7 +889,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
   const characterLevel = (draft.slots[PLAY_CHARACTER_SLOT] as PlayCharacterRecord | undefined)?.level;
   const domainPanel = (setup = false) => <PlayDomain key={domain.id} setup={setup} domain={domain} domains={domains} activeEffects={effects} defeated={defeated} domainPlaceId={String(roomNumber)}
     overseerKnown={overseerKnown} onRevealOverseer={revealOverseer}
-    onUpdate={updateDomain} onSwitch={switchDomain} onDismiss={(id) => setDismissed((old) => [...old, id])}
+    onUpdate={updateDomain} onSwitch={switchDomain} tensionStart={tensionStart} onDismiss={(id) => setDismissed((old) => [...old, id])}
     timeline={timeline} onTimelineChange={setTimeline} />;
   const drawerTabs: DrawerTab<DrawerId>[] = [
     { id: 'character', label: '캐릭터', title: '캐릭터 기본값', badge: characterLevel ? `Lv${characterLevel}` : undefined,
@@ -1135,7 +1139,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
                 <label className="field"><span>다음 긴장 주사위</span>
                   <select value={nextTension} onChange={(event) => setNextTension(event.target.value)}>
                     <option value="">현재 판정에서 가져오기</option>
-                    <option>D8</option><option>D6</option><option>D4</option>
+                    {tensionStart === 10 && <option>D10</option>}<option>D8</option><option>D6</option><option>D4</option>
                   </select>
                 </label>
               </div>

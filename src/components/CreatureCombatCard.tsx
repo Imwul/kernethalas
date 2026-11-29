@@ -103,11 +103,18 @@ export function CreatureCombatCard({ creature, entry, targetName, summons, showE
   };
   // The PC's attack: the weapon carried for the main weapon Skill, or bare hands for Unarmed Combat (Core p.81).
   const weapon = attackWeapon(weapons, weaponName, player?.character.weapon);
+  // Brawler “Stonefists” (p.26): bare hands deal D6, and fist weapons add D4 Bludgeoning to the Damage Pool.
+  // Weapon Master “One With Your Weapon” (p.54): weapon damage becomes Psychic, which ignores Armor.
+  const stonefists = !!player?.mastery.has('Stonefists');
+  const fist = weapon?.skill === 'Unarmed Combat & Fist Weapons' && stonefists;
+  const psychic = !!weapon && !!player?.mastery.has('One With Your Weapon');
+  const weaponDice = ['D6', ...(fist ? ['D4'] : [])].join('+');
   const outgoing: IncomingAttack | undefined = weapon ? {
-    name: weapon.name, when: weapon.damageNotes.join(' · ') || undefined, armorIgnore: 0, bonuses: [],
-    dice: weapon.damageBonus ? `D6+${weapon.damageBonus}` : 'D6', mod: weapon.damageBonus, type: weapon.type,
+    name: weapon.name, armorIgnore: 0, bonuses: [],
+    when: [...weapon.damageNotes, fist && 'Stonefists +D4', psychic && `One With Your Weapon · ${weapon.type} 대신 Psychic`].filter(Boolean).join(' · ') || undefined,
+    dice: weapon.damageBonus ? `${weaponDice}+${weapon.damageBonus}` : weaponDice, mod: weapon.damageBonus, type: psychic ? 'Psychic' : weapon.type,
   } : player?.character.weapon === 'Unarmed Combat & Fist Weapons'
-    ? { name: '맨손', armorIgnore: 0, bonuses: [], dice: 'D4', mod: 0, type: 'Bludgeoning' } : undefined;
+    ? { name: '맨손', armorIgnore: 0, bonuses: [], dice: stonefists ? 'D6' : 'D4', mod: 0, type: 'Bludgeoning', ...(stonefists ? { when: 'Stonefists · D6' } : {}) } : undefined;
   const hitTable = creatureHitTable(creature, entry, adjustment.armorBonuses);
   const unlocatedArmor = creatureHitImpact(creature, null, adjustment.armorBonuses).armor;
   const combatName = targetName ?? creature.name;

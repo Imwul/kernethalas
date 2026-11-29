@@ -1,3 +1,4 @@
+import { masteryRules } from './mastery-rules';
 import { createContext, useContext } from 'react';
 import { usePlayDraft } from './play-draft';
 import { SKILL_PRESETS_SLOT, skillPresetName } from './play-skill';
@@ -145,7 +146,7 @@ export type RoomProgress = {
   exhaustion: number;
   sanity: number;
   /** Health, Toughness and Aether changes this place's records show */
-  vitals?: { health: number; toughness: number; aether: number };
+  vitals?: { health: number; toughness: number; aether: number; tempToughness?: number };
   xpItems: string[];
   exhaustionItems: string[];
   sanityItems: string[];
@@ -170,7 +171,7 @@ export function currentVitals(character: PlayCharacter, room: RoomProgress, bonu
   const change = room.vitals ?? { health: 0, toughness: 0, aether: 0 };
   const max = (base: number | undefined, extra: number) => base === undefined ? undefined : Math.max(0, base + extra);
   // Temporary Toughness takes the place's losses first.
-  const tempToughness = stored.tempToughness ?? 0;
+  const tempToughness = (stored.tempToughness ?? 0) + (change.tempToughness ?? 0);
   const absorbed = change.toughness < 0 ? Math.min(tempToughness, -change.toughness) : 0;
   const healthMax = max(stored.healthMax, bonus.health);
   const toughnessMax = max(stored.toughnessMax, bonus.toughness);
@@ -209,7 +210,7 @@ export function foldRoomProgress(character: PlayCharacter, room: RoomProgress, b
   const { tempToughness, tempSanity } = now.vitals;
   const vitals = character.vitals && { ...character.vitals,
     ...(health !== undefined ? { health } : {}), ...(toughness !== undefined ? { toughness } : {}), ...(refilled !== undefined ? { aether: refilled } : {}),
-    ...(character.vitals.tempToughness !== undefined ? { tempToughness } : {}), ...(character.vitals.tempSanity !== undefined ? { tempSanity } : {}) };
+    ...(character.vitals.tempToughness !== undefined || tempToughness ? { tempToughness } : {}), ...(character.vitals.tempSanity !== undefined ? { tempSanity } : {}) };
   return {
     ...character,
     ...(now.xp !== undefined ? { xp: Math.min(now.xp, 1_000_000) } : {}),
@@ -264,6 +265,8 @@ export function usePlayCharacter() {
     hasPerk: (perk: (typeof PERKS)[number]) => !!character.perks?.includes(perk),
     /** Rules switched on by gear in the ledger (Third Eye, Blank Diary, ...). */
     gear,
+    /** Passive Mastery Features and abilities the character has (Survivor, Bastion, ...). */
+    mastery: masteryRules(character),
     gearRules,
     goalLimit: gear.diary ? DIARY_GOAL_LIMIT : ACTIVE_GOAL_LIMIT,
     points: abilityPoints(character),

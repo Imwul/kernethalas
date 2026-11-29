@@ -15,6 +15,8 @@ import { ChoiceButtons } from '../ChoiceButtons';
 interface Props {
   /** First-domain setup: hides switching to another domain and the chronicle. */
   setup?: boolean;
+  /** The die a new domain's Tension starts at (D10 with Avoid Danger). */
+  tensionStart?: number;
   domain: PlayDomainRecord;
   domains: PlayDomainRecord[];
   activeEffects: DarknessEvent[];
@@ -47,7 +49,7 @@ function InfluenceInputs({ label, value, onChange, context }: { label: string; v
 }
 
 export function PlayDomain({ domain, domains, activeEffects, defeated, overseerKnown, onRevealOverseer, onUpdate, onSwitch, onDismiss, domainPlaceId,
-  timeline, onTimelineChange, setup = false }: Props) {
+  timeline, onTimelineChange, setup = false, tensionStart = 8 }: Props) {
   const [destination, setDestination] = useState<number | 'new' | null>(null);
   const summary = useRef<HTMLParagraphElement>(null);
   const discovery = useContext(PlayDiscoveryMode);
@@ -81,11 +83,11 @@ export function PlayDomain({ domain, domains, activeEffects, defeated, overseerK
         </div>
         {destination !== null && (
           <div className="play-reset" role="group" aria-label="도메인 전환 확인">
-            <p>{destination === 'new' ? '새 도메인의 첫 진입을 기록합니다. 긴장 D8 · XP +50.' : '이번 장소 기록을 정리하고 도메인을 전환합니다.'}</p>
+            <p>{destination === 'new' ? `새 도메인의 첫 진입을 기록합니다. 긴장 D${tensionStart} · XP +50.` : '이번 장소 기록을 정리하고 도메인을 전환합니다.'}</p>
             <button className="btn primary" type="button" onClick={() => {
               setDestination(null);
               onSwitch(destination);
-            }}>{destination === 'new' ? 'D8로 새 도메인 시작' : '선택한 도메인으로 이동'}</button>
+            }}>{destination === 'new' ? `D${tensionStart}${tensionStart === 10 ? '으로' : '로'} 새 도메인 시작` : '선택한 도메인으로 이동'}</button>
             <button className="btn ghost" type="button" onClick={() => setDestination(null)}>취소</button>
           </div>
         )}

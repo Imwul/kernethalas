@@ -11,7 +11,7 @@ type FollowAction =
   | { kind: 'count'; id: string; label: string; initial?: number }
   | { kind: 'roll'; id: string; label: string; dice: string | ((answers: FollowAnswers) => string); text: (roll: RollResult) => string; gear?: (roll: RollResult) => GearEffect;
     /** The total is damage the PC takes: the desk splits it into Toughness and Health when it is entered. */
-    pcDamage?: boolean }
+    pcDamage?: boolean; damageType?: string }
   | { kind: 'paper'; id: string; text: string | ((answers: FollowAnswers) => string); gear?: GearEffect }
   | { kind: 'table'; id: string; table: string }
   | { kind: 'spoils'; id: string }
@@ -33,7 +33,7 @@ const delta = (id: string, label: string, dice: string, name: string, sign: '+' 
   gear: EQUIPMENT_DELTAS.has(name) ? ({ total }) => gearCount(name, sign === '+' ? total : -total) : undefined,
 });
 // Out-of-combat damage dice are added together (Core p.10); only an attack's Damage Pool keeps one die (p.81).
-const damage = (dice: string, type: string): FollowStep => ({ ...rolled('damage', '받는 피해', dice, (total) => `${type} 피해 ${total}`), pcDamage: true } as FollowStep);
+const damage = (dice: string, type: string): FollowStep => ({ ...rolled('damage', '받는 피해', dice, (total) => `${type} 피해 ${total}`), pcDamage: true, damageType: type } as FollowStep);
 const sanity = (dice = 'D4', sign: '+' | '−' = '−'): FollowStep => delta('sanity', 'Sanity 변화', dice, 'Sanity', sign);
 const xp = (value: number): FollowStep => paper('xp', `XP +${value}`);
 const table = (id: string): FollowStep => ({ kind: 'table', id, table: id });
@@ -146,7 +146,7 @@ const EVENT_STEPS: Record<number, FollowStep[]> = {
 
 function counted(id: string, label: string, sides: number, text: (roll: RollResult) => string, pcDamage = false): FollowStep {
   return { kind: 'roll', id, label, dice: (answers) => `${answers.count}D${sides}`,
-    when: (answers) => Number(answers.count) > 0, text, ...(pcDamage ? { pcDamage } : {}) };
+    when: (answers) => Number(answers.count) > 0, text, ...(pcDamage ? { pcDamage, damageType: 'Psychic' } : {}) };
 }
 
 export function followUpSteps(kind: 'event' | 'darkness', row: number, darknessEffectCount?: number): FollowStep[] | undefined {

@@ -16,7 +16,7 @@ import { useClearSkillGrowth, usePendingSkillGrowth } from '../../lib/skill-grow
 import { XRef } from '../bits';
 import { CampCalculator, campSuccessRange, type CampReport } from '../CampCalculator';
 import { JournalRoll, LootJournal } from '../LootJournal';
-import { TensionTool, type TensionDie, type TensionResult } from '../TensionTool';
+import { TensionTool, useTensionStart, type TensionDie, type TensionResult } from '../TensionTool';
 import { EMPTY_FOLLOW_UP, ExplorationFollowUp } from './ExplorationFollowUp';
 import { armorRollChanges, PlayFightArmor, type ArmorRolls } from './PlayFightArmor';
 import { PlayLight } from './PlayLight';
@@ -126,10 +126,12 @@ export function PlayWrapUp({
   // A worn ring property keeps the Tension Die from dropping on a breather (p.228).
   const [keepTension, setKeepTension] = usePlayDraftState('breather-keep-tension', pc?.gearRules.situational.keepTension ?? false);
   const [lowTension, setLowTension] = usePlayDraftState<TensionDie | null>('breather-low-tension', null);
+  const tensionStart = useTensionStart();
   const [breatherCheck, setBreatherCheck] = usePlayDraftState<TensionResult | null>('breather-tension-check', null);
   const [darknessRoll, setDarknessRoll] = usePlayDraftState<number | null>('breather-darkness-roll', null);
   const [darknessFollow, setDarknessFollow] = useState(EMPTY_FOLLOW_UP);
   const [recovery, setRecovery] = usePlayDraftState<number | null>(`${battleId}:recovery`, null);
+  const conqueror = !!pc?.mastery.has("Conqueror's Vitality");
   const blade = carried?.some((item) => item.count > 0 && item.integrity !== 'broken' && /^ethereal requiem blade$/i.test(item.name.split(' · ')[0].trim())) ?? false;
   const recoveryProperties = pc?.gearRules.situational.afterFightToughness ?? 0;
   const [gearRecovery, setGearRecovery] = usePlayDraftState<{ d6: number | null; d4: number | null }>(`${battleId}:gear-recovery`, { d6: null, d4: null });
@@ -191,7 +193,7 @@ export function PlayWrapUp({
 
   const remainingLight = lightRemaining(draft ? readPlayLight(draft.slots) : null, supplies.lightEntries);
   const breather = breatherRoll !== null ? `Toughness +${breatherRoll + 2}, Health +1, Exhaustion −2` : '';
-  const lowered = keepTension ? breatherTension : breatherTension === 8 ? 6 : breatherTension === 6 ? 4 : lowTension;
+  const lowered = keepTension ? breatherTension : breatherTension === 10 ? 8 : breatherTension === 8 ? 6 : breatherTension === 6 ? 4 : lowTension;
   const extraCheck = !!breather && (afterBreatherCheck || breatherCheck !== null);
   const darknessRow = extraCheck && breatherCheck?.darkness ? journalRow('t-growing-darkness', darknessRoll) : undefined;
   const darknessForDomain = darknessRow ? darknessRoll : null;
@@ -247,6 +249,8 @@ export function PlayWrapUp({
       if (victoryIds && victoryXp) result.push({ id: `${battleId}:xp`, text: `XP +${victoryXp} (승리)` });
       // Core p.236: the Ethereal Requiem Blade restores 1 Sanity after a won Combat Encounter.
       if (victoryIds && victoryXp && blade) result.push({ id: `${battleId}:requiem`, text: 'Sanity +1 (Ethereal Requiem Blade)' });
+      // Abyssal Reaver “Conqueror's Vitality” (p.22): each won Combat Encounter gives +1 temporary Toughness.
+      if (victoryIds && victoryXp && conqueror) result.push({ id: `${battleId}:conqueror`, text: "임시 Toughness +1 (Conqueror's Vitality)" });
       // A worn property (p.225–226): after a won fight, D6 1–3 restores D4 Toughness.
       if (victoryIds && victoryXp && gearRecovery.d6 !== null && gearRecovery.d6 <= 3 && gearRecovery.d4 !== null) {
         result.push({ id: `${battleId}:gear-toughness`, text: `Toughness +${gearRecovery.d4} (장비 속성 · 승리 후)` });
@@ -258,7 +262,7 @@ export function PlayWrapUp({
     }
     return result;
   }, [camp.sheet, survival.sheet, darknessItems, breatherRoll, combatEnded, recovery, battleId, armorReport,
-    armorChanges, bosses, sanity, victoryIds, victoryXp, battleSlots, lootReports, blade, gearRecovery]);
+    armorChanges, bosses, sanity, victoryIds, victoryXp, battleSlots, lootReports, blade, gearRecovery, conqueror]);
 
   useEffect(() => { onBreatherDarknessChange?.(darknessForDomain); }, [onBreatherDarknessChange, darknessForDomain]);
   useEffect(() => { onBreatherTensionChange?.(nextTension); }, [onBreatherTensionChange, nextTension]);
@@ -398,13 +402,13 @@ export function PlayWrapUp({
             {!keepTension && breatherTension === 4 && (
               <label className="field play-breather-size"><span>하락 처리 후 긴장 주사위</span>
                 <select value={lowTension ?? ''} onChange={(event) => {
-                  const chosen = [8, 6, 4].find((size) => String(size) === event.target.value) as TensionDie | undefined;
+                  const chosen = [10, 8, 6, 4].find((size) => String(size) === event.target.value) as TensionDie | undefined;
                   setLowTension(chosen ?? null);
                   setBreatherCheck(null);
                   applyDarkness(null);
                 }}>
                   <option value="">현재 D4 · 적용할 주사위 선택</option>
-                  {[8, 6, 4].map((size) => <option value={size} key={size}>D{size}</option>)}
+                  {(tensionStart === 10 ? [10, 8, 6, 4] : [8, 6, 4]).map((size) => <option value={size} key={size}>D{size}</option>)}
                 </select>
               </label>
             )}

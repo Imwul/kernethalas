@@ -46,7 +46,8 @@ describe('character creation', () => {
       expect(isPlayCharacter(character)).toBe(true);
       expect(character.weapon).toBe(weapon.skill);
       expect(skills.Resolve).toBe(40);
-      expect(skills.Endurance).toBe(20);
+      // Bulwark “Hard Training” adds Endurance +10 when the random second Mastery is Bulwark.
+      expect(skills.Endurance).toBe(20 + (draft.masteries.includes('m-bulwark') ? 10 : 0));
       expect(Object.keys(skills)).toEqual(expect.arrayContaining([...CREATION_SKILLS]));
     }
   });

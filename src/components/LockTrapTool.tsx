@@ -20,6 +20,7 @@ import '../styles/lock-trap.css';
 import { RollButton } from './RollButton';
 import { PhysicalDiceRoll } from './PhysicalDiceRoll';
 import { pcDamageSplit, pcDamageText, type PcDamageSplit } from '../lib/pc-damage';
+import { NO_MASTERY_RULES, trapAvoidance } from '../lib/mastery-rules';
 import { ChoiceButtons } from './ChoiceButtons';
 
 /** Core p.212: Thieves’ Toolkit, required to disarm traps, gives +5 to Thievery. */
@@ -257,6 +258,13 @@ function TrapResponse({ environment, known, onDisarmed, onReport, confirm, resum
   const row = tableById.get('t-traps')?.rows.find((item) => item.min === roll);
   const triggered = !known || method === 'trigger' || result === 'failure';
   const [consequence, setConsequence] = useState('');
+  // Wraith “Hard to Hit” may swap Dodge for Acrobatics, and “Spatial Awareness” adds +20 to Acrobatics against traps (p.56).
+  const pc = usePlayCharacter();
+  const avoidance = trapAvoidance(pc?.mastery ?? NO_MASTERY_RULES, row?.cols?.avoid ?? 'Skill');
+  const [avoidChoice, setAvoidChoice] = usePlayDraftState('avoid-skill', '');
+  const avoidSkill = avoidance.options.includes(avoidChoice) ? avoidChoice : avoidance.options[0];
+  const avoidBonus = avoidance.bonus(avoidSkill);
+  const avoidNote = [avoidSkill !== row?.cols?.avoid && 'Hard to Hit', avoidBonus && `Spatial Awareness +${avoidBonus}`].filter(Boolean).join(' · ');
   const xp = result === 'success' && method === 'disarm' ? 10 : 0;
   // The trap's name only: its description mentions numbers ("Exhaustion +1") the desk would otherwise read as changes.
   const name = row?.ko.split(' — ')[0] ?? '';
@@ -303,14 +311,17 @@ function TrapResponse({ environment, known, onDisarmed, onReport, confirm, resum
                 { value: 'trigger', label: '고의 발동' },
               ]} />
           )}
+          {avoidance.options.length > 1 && (method === 'bypass' || triggered) && <ChoiceButtons className="lock-trap-select" label="회피 Skill" value={avoidSkill}
+            disabled={avoided !== null || method === 'bypass' && result !== null} onChange={setAvoidChoice}
+            options={avoidance.options.map((value) => ({ value, label: value === 'Acrobatics' ? 'Acrobatics (Hard to Hit)' : value }))} />}
           {(method === 'disarm' || method === 'bypass') && (
             <>
               {method === 'disarm'
                 ? <p className="lock-trap-links">Thieves’ Toolkit을 사용해 Thievery +5로 판정 <XRef id="t-difficulty">해제 난이도 D8</XRef></p>
-                : <p>{row.cols?.avoid} +20으로 우회 판정</p>}
+                : <p>{avoidSkill} +{20 + avoidBonus}으로 우회 판정{avoidNote && ` · ${avoidNote}`}</p>}
               <RollCheck key={attempt} slot={String(attempt)} label={method === 'disarm' ? '해제' : '우회'}
-                skill={method === 'disarm' ? 'Thievery' : row.cols?.avoid ?? 'Skill'} randomDifficulty={method === 'disarm'}
-                modifier={method === 'bypass' ? 20 : TOOLKIT_BONUS} readOnly={result !== null} onResult={applyResponse} />
+                skill={method === 'disarm' ? 'Thievery' : avoidSkill} randomDifficulty={method === 'disarm'}
+                modifier={method === 'bypass' ? 20 + avoidBonus : TOOLKIT_BONUS} readOnly={result !== null} onResult={applyResponse} />
             </>
           )}
           {result === 'success' && method === 'disarm' && <p className="lock-trap-note" role="status">함정 해제 · XP +10</p>}
@@ -319,8 +330,8 @@ function TrapResponse({ environment, known, onDisarmed, onReport, confirm, resum
           )}
           {triggered && (
             <>
-              <p>함정 발동 · {row.cols?.avoid} {known ? '+20으로' : '탐지 보정 없이'} 회피 판정</p>
-              <RollCheck key={attempt} slot={String(attempt)} label="회피" skill={row.cols?.avoid ?? 'Skill'} modifier={known ? 20 : 0}
+              <p>함정 발동 · {avoidSkill} {known ? '+20으로' : '탐지 보정 없이'} 회피 판정{avoidNote && ` · ${avoidNote}`}</p>
+              <RollCheck key={`${attempt}-${avoidSkill}`} slot={String(attempt)} label="회피" skill={avoidSkill} modifier={(known ? 20 : 0) + avoidBonus}
                 readOnly={avoided !== null} onResult={applyAvoidance} />
               {avoided && (
                 <div className="lock-trap-note" role="status">
@@ -362,7 +373,7 @@ function TrapConsequence({ kind, onChange }: { kind: number; onChange: (text: st
       <PhysicalDiceRoll label={damage.when ? `${damage.when} 받는 피해` : '받는 피해'} dice={damage.dice} value={hit ?? undefined}
         resultText={({ total }) => `${damage.type} 피해 ${total} · Armor 무시`}
         onValue={(next) => {
-          const split = pcDamageSplit(next.total, pc?.vitals, hit?.split?.toughness ?? 0);
+          const split = pcDamageSplit(next.total, pc, hit?.split?.toughness ?? 0, damage.type);
           setHit(split ? { ...next, split } : next);
         }} />
     </div>
@@ -465,7 +476,7 @@ function LockResponse({ container, embedded, onReport, attemptKey }: {
             <p>강제 개방 실패. 긴장 주사위 처리 후 Athletics +{forceOpeningBonus(forceFailures + 1, crowbar)}로 재시도할 수 있습니다.</p>
           )}
           {embedded ? embedded.renderTension(attempt) : <TensionTool key={attempt}
-            initialSides={standaloneTension[forceFailures - 1]?.nextDie ?? 8} value={tension}
+            initialSides={standaloneTension[forceFailures - 1]?.nextDie} value={tension}
             onResult={(result) => setStandaloneTension((previous) => ({ ...previous, [forceFailures]: result }))} />}
           {forceResult === 'failure' && tensionReady && (
             <div className="lock-trap-links">

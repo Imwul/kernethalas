@@ -69,7 +69,7 @@ const shape = (fields: Record<string, Validator>): Validator => (value) =>
   isRecord(value) && Object.entries(fields).every(([key, validate]) => validate(value[key]));
 const integrity = oneOf([...ARMOR_DICE, 'broken']);
 const creature = (value: unknown) => isText(value) && creatureById.has(value);
-const tensionDie = oneOf([4, 6, 8]);
+const tensionDie = oneOf([4, 6, 8, 10]);
 const outcome = oneOf(OUTCOMES);
 const checkInputs = shape({ skill: isText, roll: isText, edge: oneOf(EDGE), difficulty: optional(isText), weapon: optional(isText),
   modifiers: optional(isSkillModifierList) });
@@ -109,7 +109,7 @@ const battle = shape({
   defeatedTargets: optional(list(shape({ creatureId: creature, label: isText }))),
   victoryXp: optional(isCount),
 });
-const tension = shape({ sides: tensionDie, value: between(1, 8), nextDie: tensionDie, darkness: isBoolean });
+const tension = shape({ sides: tensionDie, value: between(1, 10), nextDie: tensionDie, darkness: isBoolean });
 const lootReport = shape({ journal: isText, sheet: isText, gear: optional(storyEffect) });
 const checkDraft = shape({ target: isText, edge: optional(oneOf(EDGE)), rolledEdge: optional(oneOf(EDGE)),
   roll: nullable(isD100), modifiers: optional(isSkillModifierList) });
@@ -141,7 +141,7 @@ const pendingSkill = shape({ skill: optional(textWithLimit(64)), roll: optional(
 const ROOT_FIELDS: Record<string, Validator> = {
   active: oneOf(['explore', 'combat', 'wrapup', 'journal']),
   combat: isText, wrap: isText, placeName: isText, note: isText, roomLedgerId: isText,
-  nextTension: oneOf(['', 'D4', 'D6', 'D8']), initialTension: tensionDie, domainId: isPositive, roomNumber: isPositive,
+  nextTension: oneOf(['', 'D4', 'D6', 'D8', 'D10']), initialTension: tensionDie, domainId: isPositive, roomNumber: isPositive,
   [RETREAT_RETURN_SLOT]: nullable(isText),
   domains: (value) => Array.isArray(value) && value.length > 0 && value.every(domain)
     && new Set(value.map(({ id }) => id)).size === value.length,

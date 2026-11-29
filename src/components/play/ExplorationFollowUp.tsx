@@ -146,7 +146,7 @@ export function ExplorationFollowUp({ kind, row, darknessEffectCount, onReport, 
           return <PhysicalDiceRoll key={`${step.id}-${expr}`} label={step.label} dice={expr} value={rolls[step.id]}
             resultText={step.text} onValue={(next) => {
               // The split is fixed now, from the Toughness this place has left (minus what an earlier entry of this line took).
-              const split = step.pcDamage ? pcDamageSplit(next.total, pc?.vitals, rolls[step.id]?.split?.toughness ?? 0) : undefined;
+              const split = step.pcDamage ? pcDamageSplit(next.total, pc, rolls[step.id]?.split?.toughness ?? 0, step.damageType) : undefined;
               setRolls((current) => ({ ...current, [step.id]: split ? { ...next, split } : next }));
               applyAnswer(step.id, next.total);
             }} />;

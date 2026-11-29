@@ -166,7 +166,9 @@ export function CheckCalculator({ attackOnly = false, creature }: { attackOnly?:
   const simple = pcAttack && creature?.weapon?.attackBonus ? [{ label: `${creature.weapon.name} Simple`, value: creature.weapon.attackBonus }] : [];
   // Worn gear adds to the PC's attack or defense score (a Parry defense also takes Parry gear).
   const parryGear = enemyAttacks && pcSheet && bSkillName && bSkillName !== 'Dodge' ? pcCheckModifiers(pcSheet, 'Parry').fixed : [];
-  const aFixed = [...(pcAttack && scoreKind === 'base' ? [{ label: '공격 기본', value: 10 }] : []), ...simple, ...aRules.fixed];
+  // Mindbinder “Mind Blur” (p.44): enemies attacking the PC always take −10 Combat Skill.
+  const mindBlur = enemyAttacks && pcSheet?.mastery.has('Mind Blur') ? [{ label: 'Mind Blur', value: -10 }] : [];
+  const aFixed = [...(pcAttack && scoreKind === 'base' ? [{ label: '공격 기본', value: 10 }] : []), ...simple, ...aRules.fixed, ...mindBlur];
   const aAdjustments = trackExchange ? skillBreakdown(a.skill, enemyAttacks ? [] : a.modifiers, aFixed) : null;
   // A worn weapon property: after dealing damage, Dodge +N until the PC's next turn.
   const dodgeAfterDamage = enemyAttacks && pcSheet && (bSkillName || 'Dodge') === 'Dodge' ? pcSheet.gearRules.situational.dodgeAfterDamage : 0;

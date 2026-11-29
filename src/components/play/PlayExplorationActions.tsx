@@ -30,7 +30,9 @@ import { RollButton } from '../RollButton';
 import { ChoiceButtons } from '../ChoiceButtons';
 
 export type ActionSheetItem = PaperChange;
-type SearchReport = { used: boolean; needsEncounter: boolean; text: string; item: string; gear?: GearEffect };
+type SearchReport = { used: boolean; needsEncounter: boolean; text: string; item: string; gear?: GearEffect;
+  /** Tracker “Cave Foraging” (p.50): a successful Scavenge also finds 1 Cooking Ingredient. */
+  foraged?: boolean };
 export interface ExplorationActionReport {
   text: string;
   sheet: ActionSheetItem[];
@@ -318,11 +320,13 @@ export function PlayExplorationActions({ room, actionsRef, initialSides, darknes
       ...lockSheet('container', activeContainer),
       ...(room ? searchNumbers.flatMap((number) => {
         const result = scavenge[number];
-        return result?.item ? [{
+        return [...(result?.item ? [{
           id: number === 1 ? 'scavenge-item' : `scavenge-item-${number}`,
           text: result.item,
           gear: result.gear,
-        }] : [];
+        }] : []), ...(result?.foraged ? [{
+          id: `scavenge-foraging-${number}`, text: 'Cooking Ingredients +1 (Cave Foraging)', gear: gearCount('Cooking Ingredients', 1),
+        }] : [])];
       }) : []),
       ...(room && deepStarted ? [{ id: 'deep-exhaustion', text: '깊은 수색 · Exhaustion +2' }] : []),
       ...(hasLoot && lootItem ? [{ id: 'container-loot', text: lootItem, gear: lootGear }] : []),
@@ -600,7 +604,9 @@ function Scavenge({ attempt, multiple, encounterFinished, onReport, onCombat }: 
   const needsEncounter = checkOutcome?.outcome === 'fumble' && !encounterFinished;
   const rollLabel = multiple ? `방 뒤지기 ${attempt}회차` : '방 뒤지기';
   const diceField = usePlayRollField('scavenge', rollLabel, 'D100', used && !draftRoll, true);
-  useEffect(() => { onReport(attempt, { used, needsEncounter, text, item, gear }); }, [attempt, onReport, used, needsEncounter, text, item, gear]);
+  const foraged = allowsTable && !!pc?.mastery.has('Cave Foraging');
+  useEffect(() => { onReport(attempt, { used, needsEncounter, text, item, gear, ...(foraged ? { foraged } : {}) }); },
+    [attempt, onReport, used, needsEncounter, text, item, gear, foraged]);
 
   const resetRewards = () => {
     setQuantity([]);
@@ -654,6 +660,7 @@ function Scavenge({ attempt, multiple, encounterFinished, onReport, onCombat }: 
         {invalid && <p className="field-err" id={`${id}-scavenge-error`} role="alert">Skill 정수와 1–100 사이의 주사위(또는 00)를 입력하세요.</p>}
       </form>
       {allowsTable && pc?.hasPerk('Scavenger') && <p className="play-explore-note">Scavenger Perk · 표 결과를 D4만큼 올리거나 내릴 수 있음</p>}
+      {foraged && <p className="play-explore-note">Cave Foraging · Cooking Ingredients +1을 함께 기록합니다.</p>}
       {checkOutcome && <div className="play-explore-note" role="status">
         뒤지기 {CHECK_LABELS[checkOutcome.outcome]}
         <SkillCriticalDetails skill="Scavenge" outcome={checkOutcome.outcome} />

@@ -19,6 +19,14 @@ const VITAL = {
 } as const;
 export type VitalKey = keyof typeof VITAL;
 export const VITAL_KEYS = Object.keys(VITAL) as VitalKey[];
+// Temporary Toughness a won fight gives (Conqueror's Vitality); it is spent before Toughness. Item use writes its own
+// "임시 Toughness +N" lines but adds the amount to the record directly, so only this source is read here.
+const TEMP_TOUGHNESS = /임시 Toughness\s*\+\s*(\d+) \(Conqueror's Vitality\)/g;
+export function tempToughnessGain(text: string) {
+  let total = 0;
+  for (const match of text.matchAll(TEMP_TOUGHNESS)) total += Number(match[1]);
+  return total;
+}
 
 export function vitalChange(text: string, key: VitalKey) {
   let total = 0;
@@ -66,6 +74,7 @@ export function roomProgress(sheet: readonly SheetLine[], xpSpent = 0,
   let exhaustion = 0;
   let sanity = 0;
   const vitals = { health: 0, toughness: 0, aether: 0 };
+  let tempToughness = 0;
   const exemptions = { 4: new Map<string, number>(), 7: new Map<string, number>() };
   for (const { result, previousLines } of madnessTiming) {
     const counts = exemptions[result];
@@ -81,8 +90,9 @@ export function roomProgress(sheet: readonly SheetLine[], xpSpent = 0,
     const mind = sanityImmune ? Math.max(0, rawMind) : rawMind;
     if (mind) { sanity += mind; sanityItems.push(text); }
     for (const key of VITAL_KEYS) vitals[key] += vitalChange(text, key);
+    tempToughness += tempToughnessGain(text);
   }
-  return { xp: xp - xpSpent, exhaustion, sanity, vitals, xpItems, exhaustionItems, sanityItems, goals, lineIds: [...new Set(sheet.map(({ id }) => id))] };
+  return { xp: xp - xpSpent, exhaustion, sanity, vitals: tempToughness ? { ...vitals, tempToughness } : vitals, xpItems, exhaustionItems, sanityItems, goals, lineIds: [...new Set(sheet.map(({ id }) => id))] };
 }
 
 /** Personal Goals the place's records can count (p.64–67); the rest are kept by hand. */

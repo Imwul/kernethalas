@@ -10,7 +10,8 @@ type CampResource =
   | 'Bandage'
   | 'Lamp Oil'
   | 'Lockpick'
-  | 'Torch';
+  | 'Torch'
+  | 'Ritual Components';
 
 type Materials = Partial<Record<CampResource, number>>;
 
@@ -24,6 +25,8 @@ export interface CampActivity {
   exhaustion: number;
   check: number;
   perUnit?: true;
+  /** Only with this Mastery Feature (Emissary “Spiritual Healing”, Ritualist “Ritual Components”). */
+  feature?: string;
 }
 
 export const CAMP_BARRICADE = {
@@ -39,6 +42,10 @@ export const CAMP_ACTIVITIES = [
   { id: 'treat', label: '치료할 상태 수', short: '상태 치료', spend: ['Bandage', 1], exhaustion: 1, check: 0, perUnit: true },
   { id: 'repair', label: '수리할 장비 수', short: '장비 수리', spend: ['Crafting Supplies', 2], exhaustion: 2, check: -2 },
   { id: 'attune', label: '조율할 마법 아이템 수', short: '아이템 조율', spend: ['Attunement Crystal', 1], exhaustion: 1, check: 0, perUnit: true },
+  // Core p.32: Pray heals D4 Sanity (rolled when the camp check is recorded), +2 Exhaustion, camp check −1.
+  { id: 'pray', label: 'Pray 횟수 (0 또는 1)', short: 'Pray', exhaustion: 2, check: -1, feature: 'Spiritual Healing' },
+  // Core p.46: one activity turns any number of Crafting Supplies into Ritual Components, camp check −4.
+  { id: 'components', label: '만들 Ritual Component 수', short: 'Prepare Components', spend: ['Crafting Supplies', 1], produce: 'Ritual Components', exhaustion: 0, check: -4, feature: 'Ritual Components' },
 ] as const satisfies readonly CampActivity[];
 
 export type CampActivityId = typeof CAMP_BARRICADE.id | (typeof CAMP_ACTIVITIES)[number]['id'];

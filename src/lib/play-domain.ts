@@ -3,7 +3,7 @@ import { creatureById } from '../content/entries/creatures';
 import type { OracleTable } from '../content/schema';
 import type { DomainProgress } from './domain-progress';
 
-export type TensionSides = 8 | 6 | 4;
+export type TensionSides = 10 | 8 | 6 | 4;
 export type DarknessEvent = { id: string; roll: number };
 export type InfluenceRoll = { roll: number | null; damageRoll: number | null };
 export type RetreatedEncounter = {
@@ -74,5 +74,5 @@ export function darknessDetails(event: DarknessEvent) {
 }
 
 export function tensionSides(label: string | null | undefined): TensionSides | null {
-  return label === 'D8' ? 8 : label === 'D6' ? 6 : label === 'D4' ? 4 : null;
+  return label === 'D10' ? 10 : label === 'D8' ? 8 : label === 'D6' ? 6 : label === 'D4' ? 4 : null;
 }

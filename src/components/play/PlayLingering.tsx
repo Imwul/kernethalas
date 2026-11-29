@@ -1,3 +1,5 @@
+import { usePlayCharacter } from '../../lib/play-character';
+import { conditionImmunity } from '../../lib/mastery-rules';
 import { useState } from 'react';
 import { activeConditionOrigin, useCombatPosition } from '../../lib/play-combat-timing';
 import type { CheckResult } from '../../lib/dice';
@@ -173,11 +175,15 @@ export function ApplyConditions({ text }: { text: string }) {
   const commit = usePlayRoll();
   const [applied, setApplied] = usePlayDraftState<string[]>('applied-conditions', []);
   const found = conditionsInText(text);
+  const pc = usePlayCharacter();
   if (!play || !found.length) return null;
   return (
     <div className="play-lingering-add" role="group" aria-label="PC 상태 적용">
       {found.map(({ id, level }) => {
         const key = `${id}:${level}`;
+        // Abyssal Reaver “Demonic Pact” (p.22): immune to Poisoned (and Frightened).
+        const immune = pc ? conditionImmunity(pc.mastery, id) : null;
+        if (immune) return <span key={key} className="play-lingering-chip" role="status"><StatusIcon kind={id} />{immune} · {LABEL[id]} 면역</span>;
         return <button key={key} type="button" className="btn ghost play-lingering-chip" disabled={applied.includes(key)} onClick={() => commit(() => {
           addCondition(id, level);
           setApplied((previous) => [...previous, key]);

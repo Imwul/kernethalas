@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { masteryCatalog } from '../../content/entries/masteries';
 import { damagingMasteryAbilities, readMasteryInteger } from '../../lib/mastery-play';
+import { featureSheetBonuses } from '../../lib/character-creation';
 import { BASE_MASTERY_LIMIT, usePlayCharacter } from '../../lib/play-character';
 import { usePlayDraftState, usePlayRoll } from '../../lib/play-draft';
 import { XRef } from '../bits';
@@ -129,17 +130,27 @@ export function PlayAdvancement({ onSheetChange, onJournalChange, onXpSpent }: {
         patchCharacter.amulet = { id: mastery.id, tier: nextAbility.tier };
       } else if (roomForBase) patchCharacter.masteries = [...base, { id: mastery.id, tier: nextAbility.tier }];
     }
-    if (draft.benefit === 'Sanity' && draft.die !== null && pc.character.sanityMax !== undefined) {
-      patchCharacter.sanityMax = pc.character.sanityMax + draft.die;
-      if (pc.character.sanity !== undefined) patchCharacter.sanity = pc.character.sanity + draft.die;
+    // Sanity: the rolled benefit, One With Darkness +5, Demonic Pact −5 to the maximum (current Sanity kept within it).
+    const sanityGain = (draft.benefit === 'Sanity' && draft.die !== null ? draft.die : 0) + (featureGain?.sanity ?? 0);
+    const maxChange = sanityGain - (unlocksPact ? 5 : 0);
+    if (maxChange && pc.character.sanityMax !== undefined) {
+      patchCharacter.sanityMax = Math.max(0, pc.character.sanityMax + maxChange);
+      if (pc.character.sanity !== undefined) patchCharacter.sanity = Math.max(0, Math.min(patchCharacter.sanityMax, pc.character.sanity + sanityGain));
     }
     pc.update(patchCharacter);
+    const raised: Record<string, number> = {};
     const raise = (name: string, raw: string) => {
       const score = readMasteryInteger(raw, 0, 80);
-      if (score !== null) pc.setSkill(name, Math.min(80, score + 5));
+      if (score !== null) raised[name] = Math.min(80, score + 5);
     };
     if (draft.benefit === 'Skill' && draft.skill) raise(draft.skill, draft.skillScore);
     if (draft.benefit === 'Resistance') for (const id of RESISTANCES) raise(id, draft.resistances[id]);
+    // A Feature unlocked now (Hard Training, One With Darkness) adds to the score on top of this level's own raise.
+    for (const [name, bonus] of Object.entries(featureGain?.skills ?? {})) {
+      const base = raised[name] ?? readMasteryInteger(pc.skill(name), 0, 999);
+      if (base !== null && base !== undefined) raised[name] = base + bonus;
+    }
+    for (const [name, score] of Object.entries(raised)) pc.setSkill(name, score);
   };
 
   const level = readMasteryInteger(draft.level, 1, Number.MAX_SAFE_INTEGER - 1);
@@ -150,6 +161,8 @@ export function PlayAdvancement({ onSheetChange, onJournalChange, onXpSpent }: {
   const canSpend = activeTier !== undefined || roomForBase && tier !== null && tier > 0;
   const nextAbility = mastery && canSpend && tier !== null ? mastery.abilities[tier] : undefined;
   const unlocksBattleForm = nextAbility?.name === 'Battle Form';
+  const featureGain = mastery && nextAbility?.tier === 1 ? featureSheetBonuses([mastery.id]) : null;
+  const unlocksPact = nextAbility?.name === 'Demonic Pact';
   const ownsBattleForm = (learnedTier('m-bulwark') ?? 0) >= 4
     || mastery?.id === 'm-bulwark' && canSpend && (tier ?? 0) >= 4;
   const dice = draft.benefit && draft.benefit in ROLLED_BENEFITS
@@ -163,7 +176,8 @@ export function PlayAdvancement({ onSheetChange, onJournalChange, onXpSpent }: {
     `XP ${xp.toLocaleString('ko-KR')} → 0`,
     nextAbility ? `Ability Point +1 · ${nextAbility.name} 해금에 사용` : 'Ability Point +1 보관',
     ...(nextAbility ? [`${mastery!.name} Tier ${nextAbility.tier} · ${nextAbility.name} 해금`] : []),
-    ...(nextAbility?.tier === 1 ? [`${mastery!.feature.name} 특성 확인`] : []),
+    ...(nextAbility?.tier === 1 ? featureGain?.notes.length ? featureGain.notes : [`${mastery!.feature.name} 특성 확인`] : []),
+    ...(unlocksPact ? ['최대 Sanity −5 (Demonic Pact) · Frightened·Poisoned 면역'] : []),
     benefit,
     ...(unlocksBattleForm ? [`Toughness 최대치 +${level + 1} (Battle Form 획득)`]
       : draft.battleForm || ownsBattleForm ? ['Toughness 최대치 +2 (Battle Form)'] : []),

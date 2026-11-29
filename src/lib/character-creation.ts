@@ -287,10 +287,28 @@ export function startingGear(draft: CreationDraft): GearLine[] {
   return lines;
 }
 
+/**
+ * Features that change the sheet for good once the Mastery is chosen: Bulwark “Hard Training” Endurance +10 (p.28),
+ * Umbra Phantom “One With Darkness” Spellward +10 and Sanity +5 (p.52).
+ */
+export function featureSheetBonuses(masteries: readonly string[]) {
+  const names = new Set(masteries.flatMap((id) => masteryCatalog.find((item) => item.id === id)?.feature.name ?? []));
+  const skills: Partial<Record<Resistance, number>> = {};
+  const notes: string[] = [];
+  if (names.has('Hard Training')) { skills.Endurance = 10; notes.push('Hard Training · Endurance +10'); }
+  if (names.has('One With Darkness')) { skills.Spellward = 10; notes.push('One With Darkness · Spellward +10 · Sanity +5'); }
+  return { skills, sanity: names.has('One With Darkness') ? 5 : 0, notes };
+}
+
+const withBonuses = (scores: Record<Resistance, number>, bonus: Partial<Record<Resistance, number>>) =>
+  Object.fromEntries(RESISTANCES.map((id) => [id, scores[id] + (bonus[id] ?? 0)])) as Record<Resistance, number>;
+
 /** The character record and the skill values the play desk reuses. */
 export function creationRecord(draft: CreationDraft): { character: PlayCharacter; skills: Record<string, number> } {
   const scores = skillScores(draft.allot);
-  const resistance = draft.resistance ? resistanceScores(draft.resistance) : undefined;
+  const features = featureSheetBonuses(draft.masteries);
+  const resistance = draft.resistance ? withBonuses(resistanceScores(draft.resistance), features.skills) : undefined;
+  const sanity = draft.attributes.Sanity ? draft.attributes.Sanity.total + features.sanity : undefined;
   const weapon = mainWeaponSkill(draft);
   const startingWeapon = draft.start === 'gear' ? STARTING_WEAPONS.find(({ name }) => name === draft.weapon) : undefined;
   const defense = weapon && startingWeapon?.traits.includes('Parrying') && scores[weapon] > scores.Dodge ? weapon : 'Dodge';
@@ -304,7 +322,7 @@ export function creationRecord(draft: CreationDraft): { character: PlayCharacter
       masteries: draft.masteries.map((id) => ({ id, tier: 1 })),
       goals: draft.goals.map((name) => ({ name, progress: 0 })),
       exhaustion: 0,
-      ...(draft.attributes.Sanity ? { sanity: draft.attributes.Sanity.total, sanityMax: draft.attributes.Sanity.total } : {}),
+      ...(sanity !== undefined ? { sanity, sanityMax: sanity } : {}),
       ...(draft.attributes.Health || draft.attributes.Toughness || draft.attributes.Aether ? { vitals: {
         ...(draft.attributes.Health ? { health: draft.attributes.Health.total, healthMax: draft.attributes.Health.total } : {}),
         ...(draft.attributes.Toughness ? { toughness: draft.attributes.Toughness.total, toughnessMax: draft.attributes.Toughness.total } : {}),
@@ -321,10 +339,14 @@ export function creationLines(draft: CreationDraft) {
   const lines: { label: string; text: string }[] = [];
   const name = draft.name.trim();
   lines.push({ label: '생존자', text: [name || '이름 없음', '레벨 1', 'XP 0', crimeName(draft.crime) && `죄목 ${crimeName(draft.crime)}`].filter(Boolean).join(' · ') });
-  lines.push({ label: '속성', text: [...CREATION_ATTRIBUTES.map(({ id }) => `${id} ${draft.attributes[id]?.total ?? '?'}`), 'Exhaustion 0'].join(' · ') });
+  const features = featureSheetBonuses(draft.masteries);
+  lines.push({ label: '속성', text: [...CREATION_ATTRIBUTES.map(({ id }) => {
+    const total = draft.attributes[id]?.total;
+    return `${id} ${total === undefined ? '?' : id === 'Sanity' ? total + features.sanity : total}`;
+  }), 'Exhaustion 0'].join(' · ') });
   lines.push({ label: 'Skill', text: CREATION_SKILLS.map((skill) => `${skill} ${scores[skill]}`).join(' · ') });
   if (draft.resistance) {
-    const res = resistanceScores(draft.resistance);
+    const res = withBonuses(resistanceScores(draft.resistance), features.skills);
     lines.push({ label: 'Resistance', text: RESISTANCES.map((id) => `${id} ${res[id]}`).join(' · ') });
   }
   const masteries = draft.masteries.flatMap((id) => {
@@ -332,6 +354,7 @@ export function creationLines(draft: CreationDraft) {
     return mastery ? [`${mastery.name} (Tier 1 ${mastery.abilities[0].name} · Feature ${mastery.feature.name})`] : [];
   });
   if (masteries.length) lines.push({ label: 'Mastery', text: `${masteries.join(' · ')} · Ability Point 2점 사용` });
+  if (features.notes.length) lines.push({ label: 'Feature', text: `${features.notes.join(' · ')} (위 값에 포함)` });
   if (draft.goals.length) lines.push({ label: 'Personal Goal', text: draft.goals.join(' · ') });
   const gear = startingGear(draft);
   lines.push({ label: '장비', text: draft.start === 'empty' ? '시작 장비 없음' : gear.map(({ name, count, integrity }) =>
