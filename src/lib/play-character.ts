@@ -61,6 +61,8 @@ export type PlayCharacter = {
   perks?: string[];
   /** Ability Points beyond level + 1 (Gloomheart Seed). */
   bonusPoints?: number;
+  /** Weapon Master “Dedication” (p.54): the weapon table entry chosen once, e.g. 'Longsword'. */
+  dedication?: string;
 };
 
 export const PERKS = ['Living Shadow', 'Lucky Find', 'Precision Striker', 'Scavenger', 'Scholar', 'Trap Buster'] as const;
@@ -87,7 +89,7 @@ const isName = (value: unknown) => typeof value === 'string' && value.trim().len
 
 export function isPlayCharacter(value: unknown): value is PlayCharacter {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const { name, level, xp, weapon, defense, masteries, amulet, goals, completedGoals, exhaustion, rotStage, sanity, sanityMax, madness, perks, vitals, bonusPoints, ...rest } = value as Record<string, unknown>;
+  const { name, level, xp, weapon, defense, masteries, amulet, goals, completedGoals, exhaustion, rotStage, sanity, sanityMax, madness, perks, vitals, bonusPoints, dedication, ...rest } = value as Record<string, unknown>;
   if (Object.keys(rest).length) return false;
   if (name !== undefined && !(typeof name === 'string' && name.length <= 40)) return false;
   if (level !== undefined && !isLevel(level)) return false;
@@ -98,6 +100,7 @@ export function isPlayCharacter(value: unknown): value is PlayCharacter {
   if (sanity !== undefined && !(Number.isSafeInteger(sanity) && Math.abs(sanity as number) <= 999)) return false;
   if (sanityMax !== undefined && !isCount(sanityMax, 999)) return false;
   if (bonusPoints !== undefined && !isCount(bonusPoints, 99)) return false;
+  if (dedication !== undefined && !isName(dedication)) return false;
   if (vitals !== undefined && !(!!vitals && typeof vitals === 'object' && !Array.isArray(vitals)
     && Object.entries(vitals).every(([key, score]) => VITAL_FIELDS.some((field) => field === key)
       && Number.isSafeInteger(score) && Math.abs(score as number) <= 999))) return false;

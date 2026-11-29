@@ -26,7 +26,9 @@ interface Impact {
 }
 
 /** The creature action that hit the PC: its Damage Pool, type and Armor it ignores (Penetrating). */
-export type IncomingAttack = CreatureAttackPool & { name: string; when?: string; armorIgnore: number };
+export type IncomingAttack = CreatureAttackPool & { name: string; when?: string; armorIgnore: number;
+  /** Damage type of each die when the pool mixes them (the PC's own attack lists them always). */
+  types?: readonly DamageType[] };
 
 const REACTION_LABELS = [
   ['vulnerable', '취약'], ['resistant', '저항'], ['immune', '면역'], ['restored', '회복'],
@@ -87,12 +89,26 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
   // The PC's own hit in play: Hexmancer “Unescapable Curse” +1 against a Cursed target (p.40),
   // Wrathspawn “Vicious Warrior” heals 1 Wound whenever the PC deals damage (p.58).
   const pcAttacking = !pc && !!attack && !!player;
+  // Core p.81: the PC picks the die from their own pool (highest first); a creature picks only when the types differ.
+  const pickOwn = !!attack?.dice && poolDieCount(attack.dice) > 1 && (pcAttacking || new Set(attack.types ?? []).size > 1);
   const curseFeature = pcAttacking && player.mastery.has('Unescapable Curse');
   const [cursedTarget, setCursedTarget] = usePlayDraftState('damage-cursed-target', false);
   const curseBonus = curseFeature && cursedTarget ? 1 : 0;
+  // Wrathspawn “Savage Will” (p.58): once per Rest, 1 Aether per +1 damage, declared after the hit, not doubled by a Critical Strike.
+  const ongoingEffects = usePlayOngoingEffects();
+  const play = usePlayDraft();
+  const commit = usePlayRoll();
+  const savageFeature = pcAttacking && player.mastery.has('Savage Will');
+  const [savageText, setSavageText] = usePlayDraftState('damage-savage-will', '');
+  const [savageRecorded, setSavageRecorded] = usePlayDraftState('damage-savage-will-recorded', false);
+  const savageSpent = ongoingEffects.current.abilities.some(({ id, used }) => id === SAVAGE_WILL && !!used);
+  const savageAether = readInteger(savageText || '0', 0);
+  const savageMax = player?.vitals.aether;
+  const savageInvalid = savageAether === null || savageMax !== undefined && savageAether > savageMax;
+  const savage = savageFeature && (!savageSpent || savageRecorded) && !savageInvalid ? savageAether ?? 0 : 0;
   const weak = activeImpact?.weak ?? (pc && !impact && manualWeak);
   const result = typed && roll !== null && modifier !== null && (armor !== null || bypass) && extraArmorIgnore !== null && reduction !== null
-    ? calculateDirectDamage({ roll, modifier: modifier + curseBonus, armor: armor ?? 0, extraArmorIgnore, reduction, critical: critImmune ? 1 : critical, weak, reactions, type: damageType })
+    ? calculateDirectDamage({ roll, modifier: modifier + curseBonus, unmultiplied: savage, armor: armor ?? 0, extraArmorIgnore, reduction, critical: critImmune ? 1 : critical, weak, reactions, type: damageType })
     : null;
   const overflow = !!result && (!Number.isSafeInteger(result.beforeArmor) || !Number.isSafeInteger(result.reacted));
   const invalid = (rollText !== '' && roll === null) || modifier === null || (!bypass && armorText !== '' && armor === null)
@@ -137,12 +153,18 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
             </label>
           ) : <p className="damage-note">명중 부위 표에서 결과를 고르거나 Armor를 직접 입력하세요.</p>}
           {attack && <div className="damage-attack-source">
-            <p><span>공격</span> <b lang="en">{attack.name}</b>{attack.when && ` · ${attack.when}`} · {formatAttackDamage(attack, attack.armorIgnore)}</p>
+            <p><span>공격</span> <b lang="en">{attack.name}</b>{attack.when && ` · ${attack.when}`} · {pickOwn
+              ? `피해 풀 ${attack.dice} · 주사위 하나를 고름` : formatAttackDamage(attack, attack.armorIgnore)}</p>
             {attack.dice && <PhysicalDiceRoll label={`${attack.name} 피해`} dice={attack.dice} value={poolRoll}
-              resultText={() => poolDieCount(attack.dice) > 1 ? `${attack.type} · 가장 높은 눈` : attack.type}
-              pool={{ choose: false }} onValue={(value) => {
+              resultText={(value) => pickOwn ? `${attack.types?.[pooledDie(value).index] ?? attack.type} · 고른 주사위`
+                : poolDieCount(attack.dice) > 1 ? `${attack.type} · 가장 높은 눈` : attack.type}
+              pool={{ choose: pickOwn, labels: attack.types }} onValue={(value) => {
+                const picked = pooledDie(value);
                 setPoolRoll(value);
-                setRollText(String(pooledDie(value).face));
+                setRollText(String(picked.face));
+                // A die of another type (Hellish Weapon's Infernal, …) deals that type.
+                const dieType = attack.types?.[picked.index];
+                if (dieType && dieType !== type) changeType(dieType);
               }} />}
           </div>}
           <div className="damage-fields">
@@ -170,6 +192,20 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
               <input value={armorText} onChange={(event) => setArmorOverride(event.target.value)} disabled={bypass}
                 inputMode="numeric" aria-invalid={!bypass && armorText !== '' && armor === null || undefined} placeholder="직접 입력" />
             </label>
+            {savageFeature && (!savageSpent || savageRecorded) && <div className="damage-savage">
+              <label className="field"><span>Savage Will Aether</span>
+                <input inputMode="numeric" value={savageText} disabled={savageRecorded} placeholder="0"
+                  aria-invalid={savageInvalid || undefined} onChange={(event) => setSavageText(event.target.value)} />
+              </label>
+              {savageInvalid && <span className="field-err">{savageMax !== undefined ? `0–${savageMax} 사이` : '0 이상의 정수'}</span>}
+              {play && savage > 0 && <button type="button" className="btn ghost" disabled={savageRecorded} onClick={() => commit(() => {
+                play.write(play.generation, CHARACTER_LOG_SLOT, (previous: PaperChange[]) =>
+                  [...previous, { id: `savage-${crypto.randomUUID()}`, text: `Aether −${savage} (Savage Will · 피해 +${savage})` }], []);
+                ongoingEffects.trackAbility({ id: SAVAGE_WILL, name: 'Savage Will', used: 'rest' });
+                setSavageRecorded(true);
+              })}>{savageRecorded ? `Savage Will · Aether −${savage} 기록함` : `Savage Will 사용 · Aether −${savage}`}</button>}
+            </div>}
+            {savageFeature && savageSpent && !savageRecorded && <p className="damage-note">Savage Will · 이번 휴식에 이미 사용</p>}
             {curseFeature && <label className="damage-check"><input type="checkbox" checked={cursedTarget}
               onChange={(event) => setCursedTarget(event.target.checked)} />대상 Cursed · Unescapable Curse +1</label>}
             {pc && !impact && (
@@ -272,6 +308,7 @@ function ViciousWarrior() {
 
 const lossText = (value: number) => value > 0 ? `−${value}` : '0';
 const WILL_TO_SURVIVE = 'mastery-passive:will-to-survive';
+const SAVAGE_WILL = 'mastery-passive:savage-will';
 
 function PcDamageApplication({ amount, type, restored }: { amount: number | null; type: string | null; restored: number | null }) {
   const pc = usePlayCharacter();
@@ -359,7 +396,7 @@ function DamageBreakdown({ result, armor, critical, weak, type, reactions, reduc
   reduction: number;
   pc: boolean;
 }) {
-  const { base, multiplier, piercing, beforeArmor, armorIgnore, absorbed, afterArmor, slashing, reacted, reduced, amount, restored } = result;
+  const { base, multiplier, piercing, unmultiplied, beforeArmor, armorIgnore, absorbed, afterArmor, slashing, reacted, reduced, amount, restored } = result;
   const modifierLabel = critical > 1 && weak ? '치명타·약점' : weak ? '약점' : '치명타';
   const bypass = type !== null && ignoresArmor(type);
   const reactionLabel = reactions.immune ? '면역' : reactions.vulnerable && reactions.resistant ? '취약·저항 상쇄'
@@ -369,7 +406,8 @@ function DamageBreakdown({ result, armor, critical, weak, type, reactions, reduc
       <dl>
         <div><dt>주사위 + 고정 보정</dt><dd>{base}</dd></div>
         {multiplier > 1 && <div><dt>{modifierLabel} ×{multiplier}</dt><dd>{base * multiplier}</dd></div>}
-        {piercing > 0 && <div><dt>Piercing 치명타 +{piercing}</dt><dd>{beforeArmor}</dd></div>}
+        {piercing > 0 && <div><dt>Piercing 치명타 +{piercing}</dt><dd>{beforeArmor - unmultiplied}</dd></div>}
+        {unmultiplied > 0 && <div><dt>Savage Will +{unmultiplied} (배수 없음)</dt><dd>{beforeArmor}</dd></div>}
         {(armor > 0 || bypass) && (
           <div><dt>{bypass ? 'Armor 무시' : `Armor −${absorbed}`}{!bypass && armorIgnore > 0 && ` (${armorIgnore} 무시)`}</dt><dd>{afterArmor}</dd></div>
         )}

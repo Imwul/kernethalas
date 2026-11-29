@@ -76,3 +76,40 @@ describe('sheet changes from Masteries', () => {
     expect(now).toMatchObject({ toughness: 4, tempToughness: 0 });
   });
 });
+
+import { calculateDirectDamage } from '../src/lib/damage';
+import { pcAttackPool } from '../src/lib/pc-attack';
+import type { PcWeapon } from '../src/lib/play-weapons';
+
+const sword: PcWeapon = { name: 'Longsword', base: 'Longsword', skill: 'Bladed Weapons', type: 'Slashing', speed: 0,
+  damageBonus: 0, damageNotes: [], attackBonus: 0, quick: false, twoHanded: false };
+
+describe('the PC attack Damage Pool', () => {
+  it('lists each die with its type: Dedication, sustained weapon effects and Strength Icon', () => {
+    const rules = masteryRules({ masteries: [{ id: 'm-weapon-master', tier: 1 }, { id: 'm-abyssal-reaver', tier: 2 }], amulet: { id: 'm-icon-caller', tier: 5 } });
+    const pool = pcAttackPool({ weapon: sword, unarmed: false, rules, sustained: ['m-abyssal-reaver:2'], dedication: 'Longsword', dualWield: false, strengthIcon: true })!;
+    expect(pool.dice).toBe('D6+D4+D6+D4+D4');
+    expect(pool.types).toEqual(['Slashing', 'Slashing', 'Infernal', 'Bludgeoning', 'Bludgeoning']);
+    expect(pool.attackBonuses).toEqual([{ label: 'Dedication', value: 10 }]);
+  });
+
+  it('dual wields at −40 with +1 damage unless Dual Wielder, and One With Your Weapon turns it Psychic', () => {
+    const plain = pcAttackPool({ weapon: sword, unarmed: false, rules: masteryRules({}), sustained: [], dualWield: true, strengthIcon: false })!;
+    expect(plain.dice).toBe('D6+1');
+    expect(plain.attackBonuses).toEqual([{ label: '쌍수', value: -40 }]);
+    const storm = pcAttackPool({ weapon: sword, unarmed: false, rules: masteryRules({ masteries: [{ id: 'm-stormbrand', tier: 1 }] }),
+      sustained: ['m-stormbrand:1'], dualWield: true, strengthIcon: false })!;
+    expect(storm.attackBonuses).toEqual([]);
+    expect(storm.types).toEqual(['Slashing', 'Lightning']);
+    const one = pcAttackPool({ weapon: sword, unarmed: false, rules: masteryRules({ masteries: [{ id: 'm-weapon-master', tier: 5 }] }),
+      sustained: [], dualWield: false, strengthIcon: false })!;
+    expect(one.type).toBe('Psychic');
+    expect(pcAttackPool({ unarmed: true, rules: masteryRules({ masteries: [{ id: 'm-brawler', tier: 1 }] }), sustained: [], dualWield: false, strengthIcon: false })!.dice).toBe('D6');
+  });
+
+  it('adds Savage Will after the Critical Strike multiplier', () => {
+    const result = calculateDirectDamage({ roll: 4, modifier: 0, type: 'Slashing', critical: 2, weak: false, armor: 0, extraArmorIgnore: 0,
+      reduction: 0, reactions: { vulnerable: false, resistant: false, immune: false, restored: false }, unmultiplied: 3 });
+    expect(result.amount).toBe(11);
+  });
+});

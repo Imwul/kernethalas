@@ -8,7 +8,8 @@ import { DEFAULT_DOMAIN_PROGRESS, domainPlaceLabel, introEncounterCreature, mark
 import type { RequiredExplorationRoll } from '../../lib/exploration-follow-up';
 import { RETREAT_AMBUSH_ID } from '../../lib/play-domain';
 import { PlayDraftScope, useClearPlayDraftScope, usePlayDraft, usePlayDraftScope, usePlayDraftState, usePlayRoll } from '../../lib/play-draft';
-import { LINGERING_RECORDED_SLOT } from '../../lib/play-effects';
+import { LINGERING_RECORDED_SLOT, usePlayOngoingEffects } from '../../lib/play-effects';
+import { usePlayCharacter } from '../../lib/play-character';
 import { capturePaperMapTile, paperMapKey, type PaperMapDoorReport, type PaperMapLocation } from '../../lib/paper-map';
 import { clueRollProvenance, MAP_CLUE_ROLL_SLOTS } from '../../lib/paper-map-clues';
 import { gearCount, type GearLedger } from '../../lib/play-inventory';
@@ -115,6 +116,7 @@ const PLAY_ENCOUNTERS = {
   corridor: encounterTable('corridor'),
 };
 
+const DIVINE_GUIDANCE = 'mastery-passive:divine-guidance';
 const EMPTY_ACTIONS: ExplorationActionReport = { text: '', sheet: [], nextTension: null, darknessRolls: [], required: [] };
 
 export function PlayExploration({ actionsRef, onReport, onCombat, onWrapUp, onJournal, finishedSources, initialTension = 8, lightCost = 1, supplies = EMPTY_SUPPLIES, onOpenGear,
@@ -218,8 +220,14 @@ export function PlayExploration({ actionsRef, onReport, onCombat, onWrapUp, onJo
   const shapeReport = shapeRow ? [mapRecord?.paperId, shapeRow.ko].filter(Boolean).join(' · ') : null;
   const darknessReport = darknessRow && darknessRoll !== null ? `D100 ${darknessRoll} · ${darknessRow.ko}` : null;
   // Journal and the room summary carry the event's short title; the card keeps the whole rule text.
+  // Zealot “Divine Guidance” (p.60): once per Rest, an Event may be re-rolled.
+  const guidePc = usePlayCharacter();
+  const guideEffects = usePlayOngoingEffects();
+  const [rerolledEvent, setRerolledEvent] = usePlayDraftState<number | null>('event-rerolled-from', null);
+  const guidanceSpent = guideEffects.current.abilities.some(({ id, used }) => id === DIVINE_GUIDANCE && !!used);
+  const canReroll = !!guidePc?.mastery.has('Divine Guidance') && !guidanceSpent && rerolledEvent === null;
   const eventReport = eventRow && eventRoll !== null
-    ? `D100 ${eventRoll} · ${rowTitle(eventRow)}` : null;
+    ? `D100 ${eventRoll} · ${rowTitle(eventRow)}${rerolledEvent !== null ? ` (Divine Guidance 재굴림 · 처음 ${rerolledEvent})` : ''}` : null;
   const resolvedDarkness = darknessRow ? darknessFollow : EMPTY_FOLLOW_UP;
   const resolvedEvent = eventRow ? eventFollow : EMPTY_FOLLOW_UP;
   const entryDarknessPending = !!tension?.darkness && darknessRoll === null;
@@ -470,9 +478,20 @@ export function PlayExploration({ actionsRef, onReport, onCombat, onWrapUp, onJo
             <PlayRoll label="조우 판정" table={PLAY_ENCOUNTERS[place]} value={encounterRoll} onValue={setEncounterRoll} condense />
           )}
           {mayRollEvent && (
-            <PlayRoll label="이벤트" table={EVENT_TABLE} value={eventRoll} onValue={applyEvent} condense
-              afterResult={onPaperMapChange && eventReport && <button className="btn ghost" type="button" onClick={() =>
-                paperMapRef.current?.pinClue({ source: 'event', text: eventReport, provenance: clueRollProvenance(slots, 'event') })}>이벤트를 단서로 남기기</button>} />
+            <PlayRoll label="이벤트" table={EVENT_TABLE} value={eventRoll} onValue={(value) => {
+              if (value === null) setRerolledEvent(null);
+              applyEvent(value);
+            }} condense
+              afterResult={<>
+                {canReroll && eventRoll !== null && <button className="btn ghost" type="button" onClick={() => commit(() => {
+                  guideEffects.trackAbility({ id: DIVINE_GUIDANCE, name: 'Divine Guidance', used: 'rest' });
+                  setRerolledEvent(eventRoll);
+                  applyEvent(null);
+                })}>Divine Guidance · 이벤트 다시 굴리기</button>}
+                {rerolledEvent !== null && <p className="play-explore-note">Divine Guidance로 다시 굴렸습니다 · 처음 결과 D100 {rerolledEvent}</p>}
+                {onPaperMapChange && eventReport && <button className="btn ghost" type="button" onClick={() =>
+                  paperMapRef.current?.pinClue({ source: 'event', text: eventReport, provenance: clueRollProvenance(slots, 'event') })}>이벤트를 단서로 남기기</button>}
+              </>} />
           )}
           <PlayDraftScope name="event-follow">
             <ExplorationFollowUp key={eventRoll} kind="event" row={eventRow?.min}

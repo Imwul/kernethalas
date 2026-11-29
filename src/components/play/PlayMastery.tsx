@@ -44,7 +44,9 @@ type CastDraft = {
   resuming: boolean;
   rolls: Record<string, TargetDraft>;
 };
-type CastRecord = { ability: string; summary: string; changes: SheetEffect[]; affected: string[]; sustained: boolean };
+type CastRecord = { ability: string; summary: string; changes: SheetEffect[]; affected: string[]; sustained: boolean;
+  /** Targets this cast dealt Arcane damage to (Arcanist “Arcane Feedback” counts them, p.24). */
+  arcaneHits?: string[] };
 
 const EMPTY_CAST: CastDraft = { level: '', targets: null, manual: '', spent: '', aether: '', blocked: false, resuming: false, rolls: {} };
 const NO_TARGETS: MasteryTarget[] = [];
@@ -90,7 +92,7 @@ function targetGate(ability: MasteryAbility, target: MasteryTarget, draft: Targe
 
 /** Damage one chosen die deals to this target after Armor and its damage reactions. */
 function abilityDamage(ability: MasteryAbility, target: MasteryTarget, draft: TargetDraft,
-  effect: NonNullable<MasteryAbility['roll']>, hit: Hit, amount: number) {
+  effect: NonNullable<MasteryAbility['roll']>, hit: Hit, amount: number, bonus = 0) {
   if (!effect.type) return null;
   const reactions = targetReactions(target, ability, effect, draft)!;
   const armor = ignoresArmor(effect.type) ? 0 : readMasteryInteger(draft.armor ?? '');
@@ -98,13 +100,13 @@ function abilityDamage(ability: MasteryAbility, target: MasteryTarget, draft: Ta
   const modifier = encounterInteger(draft.modifier || '0');
   if (armor === null || reduction === null || modifier === null) return null;
   const result = calculateDirectDamage({
-    roll: amount, modifier, type: effect.type, critical: hit.critical ? 2 : 1, weak: false,
+    roll: amount, modifier: modifier + bonus, type: effect.type, critical: hit.critical ? 2 : 1, weak: false,
     armor, extraArmorIgnore: 0, reduction, reactions,
   });
   return Number.isSafeInteger(result.beforeArmor) && Number.isSafeInteger(result.reacted) ? result : null;
 }
 
-function targetEffect(ability: MasteryAbility, target: MasteryTarget, draft: TargetDraft, spent: number | null) {
+function targetEffect(ability: MasteryAbility, target: MasteryTarget, draft: TargetDraft, spent: number | null, arcaneFeedback = 0) {
   const hit = targetGate(ability, target, draft);
   if (!hit) return null;
   if (!hit.applies) return { text: hit.text, damage: 0, applies: !!ability.resisted && hit.text.includes(ability.resisted) };
@@ -121,10 +123,11 @@ function targetEffect(ability: MasteryAbility, target: MasteryTarget, draft: Tar
   let rolled = '';
   if (amount !== undefined && effect) {
     if (effect.mode === 'damage' && effect.type) {
-      const result = abilityDamage(ability, target, draft, effect, hit, amount);
+      const feedback = effect.type === 'Arcane' ? arcaneFeedback : 0;
+      const result = abilityDamage(ability, target, draft, effect, hit, amount, feedback);
       if (!result) return null;
       damage = result.restored ? 0 : result.amount;
-      rolled = `${effect.type} ${result.restored ? '회복' : '피해'} ${result.amount}`;
+      rolled = `${effect.type} ${result.restored ? '회복' : '피해'} ${result.amount}${feedback ? ` (Arcane Feedback +${feedback})` : ''}`;
       if (ability.id.startsWith('m-frostweaver:') && damage > 0) annotation = 'Freezing (Relentless Winter)';
     } else if (effect.mode === 'pool') {
       rolled = `피해 풀 ${effect.type} ${draft.roll!.dice.join(' / ')}`;
@@ -278,7 +281,12 @@ function AbilityForm({ ability, targets, records, onRecord }: {
   const passive = ability.passive && !ACTIVE_PAPER_PASSIVES[ability.name];
   const complete = !passive && !draft.blocked && !invalidAether && (!variableCost || spent !== null) && validCount
     && !usedOnce && !stillSustained && !tracked?.used;
-  const results = complete ? chosen.map((target) => ({ ...target, result: targetEffect(ability, target, draft.rolls[target.id] ?? {}, spent) })) : [];
+  // Arcanist “Arcane Feedback” (p.24): +1 Arcane damage for each earlier Arcane hit from the PC's Abilities on that creature.
+  const feedbackOn = !!pc?.mastery.has('Arcane Feedback');
+  const arcaneHitsOn = (id: string) => feedbackOn ? records.filter(({ arcaneHits }) => arcaneHits?.includes(id)).length : 0;
+  const arcaneEffect = abilityRoll(ability, spent)?.type === 'Arcane';
+  const results = complete ? chosen.map((target) => ({ ...target,
+    result: targetEffect(ability, target, draft.rolls[target.id] ?? {}, spent, arcaneHitsOn(target.id)) })) : [];
   const allResolved = !!results.length && results.every(({ result }) => result !== null);
   const detail = allResolved ? results.flatMap(({ label, result }) => result ? [`${label ? `${label} · ` : ''}${result.text}`] : []) : [];
   const healedSanity = ability.name === 'Soul Harvest' ? 2 * results.filter(({ result }) => (result?.damage ?? 0) > 0).length : 0;
@@ -364,7 +372,8 @@ function AbilityForm({ ability, targets, records, onRecord }: {
           <ul aria-label="시트에 옮길 능력 결과">{changes.map(({ text }, index) => <li key={index}>{text}</li>)}</ul>
           <button type="button" className="btn primary" onClick={() => commit(() => {
             onRecord({ ability: ability.id, summary: `${ability.name} · ${changes.map(({ text }) => text).join(' · ')}`, changes,
-              affected: results.filter(({ result }) => result?.applies).map(({ id }) => id), sustained: ability.sustained });
+              affected: results.filter(({ result }) => result?.applies).map(({ id }) => id), sustained: ability.sustained,
+              ...(arcaneEffect ? { arcaneHits: results.filter(({ result }) => (result?.damage ?? 0) > 0).map(({ id }) => id) } : {}) });
             ongoing.trackAbility({ id: ability.id, name: ability.name, ...(restLimit ? { used: restLimit } : {}),
               ...(ability.sustained && cost.aether > 0 ? { reserved: cost.aether } : {}) });
             reset();

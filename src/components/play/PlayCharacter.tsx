@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { masteryCatalog } from '../../content/entries/masteries';
-import { goalByName, type GearLine } from '../../lib/character-creation';
+import { goalByName, STARTING_WEAPONS, type GearLine } from '../../lib/character-creation';
 import { COUNTED_GOALS } from '../../lib/character-progress';
 import {
   ACTIVE_GOAL_LIMIT, BASE_MASTERY_LIMIT, CHARACTER_DEFENSES, CHARACTER_WEAPONS, PERKS, XP_TO_LEVEL, usePlayCharacter, type CharacterMastery, type SurvivorSnapshot,
@@ -323,6 +323,13 @@ function MasteryTrees({ canUseAbility }: { canUseAbility: boolean }) {
           );
         })}
       </div> : <p className="play-character-note">배운 Mastery가 없습니다. 아래에서 고르거나 새 생존자를 만드세요.</p>}
+      {pc.mastery.has('Dedication') && <label className="field play-character-dedication"><span>Dedication 무기</span>
+        <select value={character.dedication ?? ''} onChange={(event) => pc.update({ dedication: event.target.value || undefined })}>
+          <option value="">고르지 않음</option>
+          {STARTING_WEAPONS.map(({ name }) => <option key={name} value={name}>{name}</option>)}
+        </select>
+        <span className="play-character-note">한 번만 고르는 무기입니다. 이 무기로 공격하면 Skill +10, 피해 풀 +D4.</span>
+      </label>}
       {active && activeInfo && selected && <MasteryNodeDetail mastery={activeInfo} node={selected.node}>
         <div className="play-character-node-actions">
           {selected.node === 'feature' ? <span className="play-character-note">{active.amulet

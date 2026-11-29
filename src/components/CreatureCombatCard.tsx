@@ -10,13 +10,16 @@ import { calculateCreatureAdaptation, readCreatureLevel } from '../lib/creature-
 import { DAMAGE_TYPES, isPhysicalDamage, listedDamageReactions, type DamageType } from '../lib/damage';
 import {
   creatureActionTable, creatureAttackDamage, creatureAttackPool, creatureHitImpact, creatureHitTable, creaturePenetration,
-  creatureSpoilsTables, formatAttackDamage,
+  creatureSpoilsTables, formatAttackDamage, poolDieCount,
 } from '../lib/creature-combat';
 import { creatureActionSource } from '../lib/overlay';
 import { usePlayCharacter } from '../lib/play-character';
 import { PlayDraftScope, useClearPlayDraftScope, usePlayDraftState } from '../lib/play-draft';
 import type { PhysicalAttackResult } from '../lib/attack-defense';
 import { attackWeapon, type PcWeapon } from '../lib/play-weapons';
+import { pcAttackPool } from '../lib/pc-attack';
+import { usePlayOngoingEffects } from '../lib/play-effects';
+import { NO_MASTERY_RULES } from '../lib/mastery-rules';
 import { OracleBody } from '../views/Oracle';
 import { TogglePanel } from './TogglePanel';
 import { AttackFollowUpRoll } from './AttackFollowUps';
@@ -103,18 +106,22 @@ export function CreatureCombatCard({ creature, entry, targetName, summons, showE
   };
   // The PC's attack: the weapon carried for the main weapon Skill, or bare hands for Unarmed Combat (Core p.81).
   const weapon = attackWeapon(weapons, weaponName, player?.character.weapon);
-  // Brawler “Stonefists” (p.26): bare hands deal D6, and fist weapons add D4 Bludgeoning to the Damage Pool.
-  // Weapon Master “One With Your Weapon” (p.54): weapon damage becomes Psychic, which ignores Armor.
-  const stonefists = !!player?.mastery.has('Stonefists');
-  const fist = weapon?.skill === 'Unarmed Combat & Fist Weapons' && stonefists;
-  const psychic = !!weapon && !!player?.mastery.has('One With Your Weapon');
-  const weaponDice = ['D6', ...(fist ? ['D4'] : [])].join('+');
-  const outgoing: IncomingAttack | undefined = weapon ? {
-    name: weapon.name, armorIgnore: 0, bonuses: [],
-    when: [...weapon.damageNotes, fist && 'Stonefists +D4', psychic && `One With Your Weapon · ${weapon.type} 대신 Psychic`].filter(Boolean).join(' · ') || undefined,
-    dice: weapon.damageBonus ? `${weaponDice}+${weapon.damageBonus}` : weaponDice, mod: weapon.damageBonus, type: psychic ? 'Psychic' : weapon.type,
-  } : player?.character.weapon === 'Unarmed Combat & Fist Weapons'
-    ? { name: '맨손', armorIgnore: 0, bonuses: [], dice: stonefists ? 'D6' : 'D4', mod: 0, type: 'Bludgeoning', ...(stonefists ? { when: 'Stonefists · D6' } : {}) } : undefined;
+  // The PC's Damage Pool with each die's type: weapon, Masteries (Stonefists, Dedication, One With Your Weapon,
+  // sustained Hellish/Infuse/Holy Weapon, Strength Icon) and dual wielding.
+  const ongoing = usePlayOngoingEffects();
+  const [dualWield, setDualWield] = usePlayDraftState('pc-dual-wield', false);
+  const [strengthIcon, setStrengthIcon] = usePlayDraftState('pc-strength-icon', false);
+  const oneHanded = weapons.filter(({ twoHanded }) => !twoHanded).length;
+  const rules = player?.mastery ?? NO_MASTERY_RULES;
+  const pool = pcAttackPool({
+    weapon, unarmed: player?.character.weapon === 'Unarmed Combat & Fist Weapons', rules,
+    sustained: ongoing.current.abilities.filter(({ reserved }) => !!reserved).map(({ id }) => id),
+    dedication: player?.character.dedication, dualWield: dualWield && oneHanded >= 2 && !weapon?.twoHanded, strengthIcon,
+  });
+  const outgoing: IncomingAttack | undefined = pool;
+  // Dedication raises the weapon Skill itself, so parrying with the dedicated weapon gets the +10 too.
+  const dedicatedWeapon = rules.has('Dedication') ? weapons.find(({ base }) => base === player?.character.dedication) : undefined;
+  const dedicatedParry = dedicatedWeapon ? { skill: dedicatedWeapon.skill as string, bonuses: [{ label: 'Dedication', value: 10 }] } : undefined;
   const hitTable = creatureHitTable(creature, entry, adjustment.armorBonuses);
   const unlocatedArmor = creatureHitImpact(creature, null, adjustment.armorBonuses).armor;
   const combatName = targetName ?? creature.name;
@@ -122,12 +129,20 @@ export function CreatureCombatCard({ creature, entry, targetName, summons, showE
   const kind = creature.group === 'overseer' ? 'Overseer' : creature.group === 'overseer-summon' ? 'Overseer 소환수' : creature.group === 'minion' ? 'Mastery 소환수' : '일반 생물';
   const ruthlessness = creature.traits.map((trait) => /^Ruthlessness \((\d+)\)$/i.exec(trait)).find(Boolean);
   const defenses = creatureDefenses(creature);
+  // Aiming at a Hit Location (Core p.80): the attack takes Disadvantage, and a hit lands there without a roll.
+  // Duskblade “Sudden Strike” (p.30) drops the Disadvantage against a target unaware of the PC.
+  const [aimLabel, setAimLabel] = usePlayDraftState('pc-aim', '');
+  const [unaware, setUnaware] = usePlayDraftState('pc-target-unaware', false);
+  const aimRows = hitTable?.rows.filter(({ label }) => !!label) ?? [];
+  const aimed = aimRows.some(({ label }) => label === aimLabel) ? aimLabel : '';
+  const suddenStrike = !!aimed && unaware && rules.has('Sudden Strike');
   const outcome = (enemyAttacks: boolean) => ({ result, exchangeId }: { result: PhysicalAttackResult; exchangeId: string }) => (
     <PlayDraftScope name={`exchange-${exchangeId}`} key={exchangeId}>
       <AttackOutcome result={result} exchangeId={exchangeId} enemyAttacks={enemyAttacks} targetName={combatName}
         hitTable={enemyAttacks ? PC_HIT_TABLE : hitTable} fixedHit={entry.stats?.['Hit Location']}
         hitImpact={(label) => creatureHitImpact(creature, label, adjustment.armorBonuses)}
-        unlocatedArmor={unlocatedArmor} defenses={defenses} attack={enemyAttacks ? incoming : outgoing} corrupting={creature.traits.includes(CORRUPTING_TRAIT)} />
+        unlocatedArmor={unlocatedArmor} defenses={defenses} attack={enemyAttacks ? incoming : outgoing} corrupting={creature.traits.includes(CORRUPTING_TRAIT)}
+        aimed={enemyAttacks ? undefined : aimed || undefined} />
     </PlayDraftScope>
   );
   const attacker = { name: combatName, combatSkill: unknownCS ? null : combatSkill };
@@ -195,7 +210,8 @@ export function CreatureCombatCard({ creature, entry, targetName, summons, showE
                 <p className="creature-attack-line"><span>공격</span> <b lang="en">{incoming.name}</b>
                   {incoming.when && attackOptions.length === 1 && ` · ${incoming.when}`} · {formatAttackDamage(incoming, penetration)}</p>
                 <PlayDraftScope name={`attack-${attackChoice}`} key={attackChoice}>
-                  <CheckCalculator attackOnly creature={{ ...attacker, attacking: true, renderOutcome: outcome(true) }} />
+                  <CheckCalculator attackOnly creature={{ ...attacker, attacking: true, renderOutcome: outcome(true), parry: dedicatedParry,
+                    freeParry: dualWield && oneHanded >= 2 }} />
                 </PlayDraftScope>
               </section>}
             </PlayDraftScope>
@@ -204,11 +220,30 @@ export function CreatureCombatCard({ creature, entry, targetName, summons, showE
         <div id={pcPane} ref={pcPanel} className="creature-flow" hidden={side !== 'pc'}>
           {weapons.length > 1 && <ChoiceButtons label="무기" value={weapon?.name} onChange={setWeaponName}
             options={weapons.map(({ name }) => ({ value: name, label: name }))} />}
-          {outgoing && <p className="creature-attack-line"><span>공격</span> <b lang="en">{outgoing.name}</b> · {formatAttackDamage(outgoing)}
+          {aimRows.length > 0 && <div className="creature-attack-aim">
+            <ChoiceButtons label="명중 부위" value={aimed} onChange={setAimLabel} options={[
+              { value: '', label: '굴림' },
+              ...aimRows.map(({ label, ko }) => ({ value: label!, label: `조준 · ${ko}` })),
+            ]} />
+            {aimed && <>
+              {rules.has('Sudden Strike') && <label className="damage-check"><input type="checkbox" checked={unaware}
+                onChange={(event) => setUnaware(event.target.checked)} />대상이 나를 알아채지 못함 · Sudden Strike</label>}
+              <p className="checkcalc-note">{suddenStrike ? 'Sudden Strike · 조준해도 Disadvantage 없음' : '부위 조준 · 공격 Disadvantage'}</p>
+            </>}
+          </div>}
+          {(oneHanded >= 2 || rules.has('Strength Icon')) && <div className="creature-attack-options">
+            {oneHanded >= 2 && !weapon?.twoHanded && <label className="damage-check"><input type="checkbox" checked={dualWield}
+              onChange={(event) => setDualWield(event.target.checked)} />쌍수 (한손 무기 두 개) · 피해 +1{rules.has('Dual Wielder') ? ' · Dual Wielder로 −40 없음' : ' · 공격 −40'}</label>}
+            {rules.has('Strength Icon') && <label className="damage-check"><input type="checkbox" checked={strengthIcon}
+              onChange={(event) => setStrengthIcon(event.target.checked)} />Strength Icon 설치됨 · 피해 풀 +2D4</label>}
+          </div>}
+          {outgoing && <p className="creature-attack-line"><span>공격</span> <b lang="en">{outgoing.name}</b> · {poolDieCount(outgoing.dice) > 1
+            ? `피해 풀 ${outgoing.dice} · 주사위 하나를 고름` : formatAttackDamage(outgoing)}
             {outgoing.when && ` · ${outgoing.when}`}{weapon?.speed ? ` · Speed ${weapon.speed}` : ''}</p>}
           <PlayDraftScope name="pc-attack">
             <CheckCalculator attackOnly creature={{ ...attacker, attacking: false, renderOutcome: outcome(false),
-              weapon: weapon && { name: weapon.name, speed: weapon.speed, attackBonus: weapon.attackBonus, skill: weapon.skill } }} />
+              weapon: weapon && { name: weapon.name, speed: weapon.speed, attackBonus: weapon.attackBonus, skill: weapon.skill, bonuses: pool?.attackBonuses },
+              aimDisadvantage: !!aimed && !suddenStrike }} />
           </PlayDraftScope>
         </div>
       </div>
@@ -245,7 +280,7 @@ export function CreatureCombatCard({ creature, entry, targetName, summons, showE
 type HitImpact = { armor: number | null; weak: boolean };
 
 /** What follows one attack exchange, right under its result: hit location and damage, or the defense/fumble roll. */
-function AttackOutcome({ result, exchangeId, enemyAttacks, targetName, hitTable, fixedHit, hitImpact, unlocatedArmor, defenses, attack, corrupting = false }: {
+function AttackOutcome({ result, exchangeId, enemyAttacks, targetName, hitTable, fixedHit, hitImpact, unlocatedArmor, defenses, attack, corrupting = false, aimed }: {
   corrupting?: boolean;
   result: PhysicalAttackResult;
   exchangeId: string;
@@ -258,10 +293,13 @@ function AttackOutcome({ result, exchangeId, enemyAttacks, targetName, hitTable,
   defenses: ReturnType<typeof creatureDefenses>;
   /** The attack that landed: the creature's action, or the PC's weapon. */
   attack?: IncomingAttack;
+  /** The PC aimed at this Hit Location: no roll. */
+  aimed?: string;
 }) {
   const [hitValue, setHitValue] = usePlayDraftState<number | null>('hit', null);
   const landed = result.outcome === 'hit' || result.outcome === 'critical-hit';
-  const row = hitValue === null ? undefined : hitTable?.rows.find(({ min, max }) => min <= hitValue && hitValue <= max);
+  const aimedRow = aimed ? hitTable?.rows.find(({ label }) => label === aimed) : undefined;
+  const row = aimedRow ?? (hitValue === null ? undefined : hitTable?.rows.find(({ min, max }) => min <= hitValue && hitValue <= max));
   // The PC's armor comes from the paper sheet; a creature's comes from its stat block.
   const impact = enemyAttacks
     ? row && { location: row.ko, armor: null, weak: row.label === 'Head' }
@@ -272,7 +310,8 @@ function AttackOutcome({ result, exchangeId, enemyAttacks, targetName, hitTable,
       {landed && <>
         <section className="creature-hit-location" aria-label={enemyAttacks ? 'PC 명중 부위' : '적 명중 부위'}>
           <h4>{enemyAttacks ? 'PC' : '적'} 명중 부위{hitTable ? ` ${hitTable.dice}` : ''}</h4>
-          {hitTable ? <OracleBody t={hitTable} value={hitValue} onValue={setHitValue} compact collapseTableBeforeRoll play rollLabel={`${hitTable.dice} 굴리기`} />
+          {aimedRow ? <p className="creature-fixed-hit">조준 · {aimedRow.ko}</p>
+            : hitTable ? <OracleBody t={hitTable} value={hitValue} onValue={setHitValue} compact collapseTableBeforeRoll play rollLabel={`${hitTable.dice} 굴리기`} />
             : <p className="creature-fixed-hit">{fixedHit}</p>}
         </section>
         <DamageCalculator impact={impact} unlocatedArmor={enemyAttacks ? null : unlocatedArmor} defenses={enemyAttacks ? undefined : defenses}

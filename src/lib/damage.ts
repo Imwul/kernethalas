@@ -68,15 +68,17 @@ interface DirectDamage {
   extraArmorIgnore: number;
   reduction: number;
   reactions: DamageReactions;
+  /** Added after the Critical Strike multiplier and before Armor (Wrathspawn “Savage Will”, p.58). */
+  unmultiplied?: number;
 }
 
 /** Core pp.80–84. Calculate one selected die's direct attack damage. */
 export function calculateDirectDamage(input: DirectDamage) {
-  const { roll, modifier, type, critical, weak, armor, extraArmorIgnore, reduction, reactions } = input;
+  const { roll, modifier, type, critical, weak, armor, extraArmorIgnore, reduction, reactions, unmultiplied = 0 } = input;
   const base = Math.max(0, roll + modifier);
   const multiplier = Math.max(critical, weak ? 2 : 1);
   const piercing = type === 'Piercing' && critical > 1 ? 2 : 0;
-  const beforeArmor = base * multiplier + piercing;
+  const beforeArmor = base * multiplier + piercing + unmultiplied;
   const armorIgnore = type && ignoresArmor(type) ? armor : Math.min(armor, extraArmorIgnore + (type === 'Bludgeoning' ? 1 : 0));
   const absorbed = Math.min(beforeArmor, armor - armorIgnore);
   const afterArmor = beforeArmor - absorbed;
@@ -88,6 +90,6 @@ export function calculateDirectDamage(input: DirectDamage) {
   const slashing = type === 'Slashing' && !reactions.immune && reduced <= 3 ? 1 : 0;
   const amount = reduced + slashing;
 
-  return { base, multiplier, piercing, beforeArmor, armorIgnore, absorbed, afterArmor, reacted, reduced, slashing, amount,
+  return { base, multiplier, piercing, unmultiplied, beforeArmor, armorIgnore, absorbed, afterArmor, reacted, reduced, slashing, amount,
     restored: reactions.restored && !reactions.immune };
 }

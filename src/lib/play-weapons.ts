@@ -5,6 +5,8 @@ import type { GearItem } from './play-inventory';
 /** What a carried weapon changes in an attack (Core pp.79, 208–209). */
 export interface PcWeapon {
   name: string;
+  /** The weapon table entry it is (a relic or magic weapon keeps its base, e.g. Wyrmfang → Spear). */
+  base: string;
   skill: StartingWeapon['skill'];
   type: DamageType;
   /** Subtracted from the target's Combat Skill when attacking. */
@@ -16,6 +18,8 @@ export interface PcWeapon {
   attackBonus: number;
   /** Quick: +10 Initiative. */
   quick: boolean;
+  /** Two-Handed: cannot be one of a dual-wielded pair (Core p.84). */
+  twoHanded: boolean;
 }
 
 const DAMAGE_TRAITS: Record<string, number> = { Powerful: 1, 'Two-Handed': 2 };
@@ -26,6 +30,7 @@ export function weaponProfile(weapon: StartingWeapon): PcWeapon | null {
   const damageNotes = weapon.traits.filter((trait) => DAMAGE_TRAITS[trait]).map((trait) => `${trait} +${DAMAGE_TRAITS[trait]}`);
   return {
     name: weapon.name,
+    base: weapon.name,
     skill: weapon.skill,
     type,
     speed: Number(weapon.speed) || 0,
@@ -33,6 +38,7 @@ export function weaponProfile(weapon: StartingWeapon): PcWeapon | null {
     damageNotes,
     attackBonus: weapon.traits.includes('Simple') ? 10 : 0,
     quick: weapon.traits.includes('Quick'),
+    twoHanded: weapon.traits.includes('Two-Handed'),
   };
 }
 

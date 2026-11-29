@@ -37,7 +37,13 @@ interface CreatureAttack {
    */
   renderOutcome: (outcome: { result: PhysicalAttackResult; exchangeId: string }) => ReactNode;
   /** The PC's weapon: its Speed lowers the defender's Combat Skill, Simple adds +10 (Core pp.79, 209). */
-  weapon?: { name: string; speed: number; attackBonus: number; skill: string };
+  weapon?: { name: string; speed: number; attackBonus: number; skill: string; bonuses?: { label: string; value: number }[] };
+  /** The PC parries with this weapon Skill and gains these (Weapon Master “Dedication” +10). */
+  parry?: { skill: string; bonuses: { label: string; value: number }[] };
+  /** Dual wielding: one free Parry Reaction per round (Core p.84). */
+  freeParry?: boolean;
+  /** The PC aims at a Hit Location: Disadvantage on the attack (Core p.80). */
+  aimDisadvantage?: boolean;
 }
 
 type SideId = 'a' | 'b' | 'pc-attack' | 'pc-defense' | 'enemy-attack' | 'enemy-defense';
@@ -148,7 +154,9 @@ export function CheckCalculator({ attackOnly = false, creature }: { attackOnly?:
   const pcSheet = creature ? pcCharacter : null;
   const aSkillName = inputs[aKey]?.growthSkill ?? (!enemyAttacks ? creature?.weapon?.skill : undefined) ?? pcSheet?.character.weapon;
   const bSkillName = inputs[bKey]?.growthSkill ?? pcSheet?.character.defense;
-  const aRules = pcCheckModifiers(enemyAttacks ? null : pcSheet, aSkillName || '무기 Skill');
+  const baseARules = pcCheckModifiers(enemyAttacks ? null : pcSheet, aSkillName || '무기 Skill');
+  const aimDisadvantage = !enemyAttacks && !!creature?.aimDisadvantage;
+  const aRules = aimDisadvantage ? { ...baseARules, edge: baseARules.edge === 'advantage' ? 'none' as const : 'disadvantage' as const } : baseARules;
   const bRules = pcCheckModifiers(enemyAttacks ? pcSheet : null, bSkillName || 'Dodge');
   const a = { ...noRoll, skill: creature && enemyAttacks ? importedSkill : pcSheet ? pcSheet.skill(aSkillName) : attackOnly ? '' : '60',
     ...(pcSheet && !enemyAttacks && aSkillName ? { growthSkill: aSkillName } : {}), ...inputs[aKey], edge: inputs[aKey]?.edge ?? aRules.edge };
@@ -163,7 +171,8 @@ export function CheckCalculator({ attackOnly = false, creature }: { attackOnly?:
     ? { ...patch, attackSkillKind: scoreKind } : patch);
   const aRoll = readOracleValue(a.rollv.trim(), 100);
   const bRoll = readOracleValue(b.rollv.trim(), 100);
-  const simple = pcAttack && creature?.weapon?.attackBonus ? [{ label: `${creature.weapon.name} Simple`, value: creature.weapon.attackBonus }] : [];
+  const simple = [...(pcAttack && creature?.weapon?.attackBonus ? [{ label: `${creature.weapon.name} Simple`, value: creature.weapon.attackBonus }] : []),
+    ...(pcAttack ? creature?.weapon?.bonuses ?? [] : [])];
   // Worn gear adds to the PC's attack or defense score (a Parry defense also takes Parry gear).
   const parryGear = enemyAttacks && pcSheet && bSkillName && bSkillName !== 'Dodge' ? pcCheckModifiers(pcSheet, 'Parry').fixed : [];
   // Mindbinder “Mind Blur” (p.44): enemies attacking the PC always take −10 Combat Skill.
@@ -173,7 +182,14 @@ export function CheckCalculator({ attackOnly = false, creature }: { attackOnly?:
   // A worn weapon property: after dealing damage, Dodge +N until the PC's next turn.
   const dodgeAfterDamage = enemyAttacks && pcSheet && (bSkillName || 'Dodge') === 'Dodge' ? pcSheet.gearRules.situational.dodgeAfterDamage : 0;
   const [dealtDamage, setDealtDamage] = usePlayDraftState('dodge-after-damage', false);
-  const bFixed = enemyAttacks ? [...bRules.fixed, ...parryGear, ...(dodgeAfterDamage && dealtDamage ? [{ label: '피해 뒤 Dodge', value: dodgeAfterDamage }] : [])] : [];
+  // Core p.76: each Reaction after the first in a round takes a cumulative −20; Brawler “Perfect Blocking Stance” makes it −10 (p.26).
+  const [reactionOrder, setReactionOrder] = usePlayDraftState('pc-reaction-order', 1);
+  const blocking = !!pcSheet?.mastery.has('Perfect Blocking Stance');
+  const reactionPenalty = enemyAttacks && pcSheet && reactionOrder > 1
+    ? [{ label: blocking ? `${reactionOrder}번째 반응 (Perfect Blocking Stance)` : `${reactionOrder}번째 반응`, value: -(reactionOrder - 1) * (blocking ? 10 : 20) }] : [];
+  const parryBonus = enemyAttacks && creature?.parry && bSkillName === creature.parry.skill ? creature.parry.bonuses : [];
+  const bFixed = enemyAttacks ? [...bRules.fixed, ...parryGear, ...parryBonus, ...reactionPenalty,
+    ...(dodgeAfterDamage && dealtDamage ? [{ label: '피해 뒤 Dodge', value: dodgeAfterDamage }] : [])] : [];
   const bAdjustments = trackExchange ? skillBreakdown(b.skill, enemyAttacks ? b.modifiers : [], bFixed) : null;
   const aSkill = trackExchange ? aAdjustments?.total ?? null : readAdjustedSkill(a.skill);
   const bSkill = trackExchange ? bAdjustments?.total ?? null : readAdjustedSkill(b.skill);
@@ -247,6 +263,12 @@ export function CheckCalculator({ attackOnly = false, creature }: { attackOnly?:
         disabled={false} field={defenseField} editableSkill={trackExchange && enemyAttacks} fixed={bFixed} />}
       {attackingRolls && aAdjustments && aFixed.length > 0 &&
         <p className="checkcalc-note" aria-label="공격자 계산 수치">공격자 {formatSkillBreakdown(aAdjustments)}</p>}
+      {defendingRolls && enemyAttacks && pcSheet && <div className="checkcalc-reaction-order">
+        <ChoiceButtons label="이번 라운드 PC 반응 순서" value={reactionOrder} onChange={setReactionOrder} options={[1, 2, 3, 4].map((order) => ({
+          value: order, label: order === 1 ? '첫 반응' : `${order}번째 · ${-(order - 1) * (blocking ? 10 : 20)}`,
+        }))} />
+        {creature?.freeParry && bSkillName !== 'Dodge' && <p className="checkcalc-note">쌍수 · 라운드마다 무료 Parry 반응 1회는 순서에 세지 않습니다.</p>}
+      </div>}
       {defendingRolls && dodgeAfterDamage > 0 && <label className="checkcalc-score-kind">
         <input type="checkbox" checked={dealtDamage} onChange={(event) => setDealtDamage(event.target.checked)} />
         PC가 직전 턴에 피해를 줌 · Dodge +{dodgeAfterDamage}
