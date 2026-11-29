@@ -27,7 +27,7 @@
 }
 
 /* Everything inside reads in the UI face; names and headings use its (synthesised) bold, the only other weight. */
-.camp-calc :is(span, label, dt, dd, p, small):not(.verdict *) { font-family: var(--f-ui); }
+.camp-calc :is(span, label, dt, dd, p, small):not(.verdict *, .readout) { font-family: var(--f-ui); }
 
 .camp-calc p { margin: 0; }
 

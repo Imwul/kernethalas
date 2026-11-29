@@ -34,10 +34,14 @@ function canReach(element: HTMLElement) {
     && element.getClientRects().length > 0;
 }
 
+function nextActionIn(root: HTMLElement) {
+  return Array.from(root.querySelectorAll<HTMLInputElement>(`${FIELD}[data-play-roll-pending]`)).find(canReach)
+    ?? Array.from(root.querySelectorAll<HTMLElement>(ACTION)).find(canReach);
+}
+
 function nextAction(stage: HTMLElement) {
-  const field = Array.from(stage.querySelectorAll<HTMLInputElement>(`${FIELD}[data-play-roll-pending]`)).find(canReach);
-  if (field) return field;
-  return Array.from(stage.querySelectorAll<HTMLElement>(ACTION)).find(canReach);
+  const cast = stage.querySelector<HTMLElement>('.mastery-cast');
+  return (cast && nextActionIn(cast)) || nextActionIn(stage);
 }
 
 export function readPlaySessionPoint(stage: Stage, previousField?: string): SessionPoint {
@@ -367,7 +371,7 @@ export function PlayRollHistory({ onCorrection, paperCommitted }: {
               <span><strong>{entry.label}</strong> <span>{entry.action ? '상태 기록' : entry.source === 'manual' ? '직접 입력' : '앱 굴림'}</span>
                 {entry.breakdown && <small className="play-skill-total">{entry.breakdown}</small>}
               </span>
-              <b>{recordedValue(entry)}</b>
+              <span className={entry.action ? 'play-roll-log-value' : 'play-roll-log-value readout readout-inline'}>{recordedValue(entry)}</span>
               <button className="btn ghost" type="button" aria-expanded={selection === entry.id}
                 aria-label={[entry.label, entry.action ? '' : recordedValue(entry), '수정 미리보기'].filter(Boolean).join(' ')}
                 onClick={() => {

@@ -1,6 +1,6 @@
 import type { DamageType } from './damage';
 import type { MasteryRules } from './mastery-rules';
-import type { PcWeapon } from './play-weapons';
+import { UNARMED, UNARMED_SKILL, type PcWeapon } from './play-weapons';
 
 /** One die in the PC's Damage Pool and where it came from. */
 export type PoolDie = { die: string; type: DamageType; source: string };
@@ -53,10 +53,10 @@ export function pcAttackPool(choice: PcAttackChoices): PcAttackPool | undefined 
   if (!weapon && !unarmed) return undefined;
   const stonefists = rules.has('Stonefists');
   const baseType: DamageType = weapon?.type ?? 'Bludgeoning';
-  const dice: PoolDie[] = [{ die: weapon ? 'D6' : stonefists ? 'D6' : 'D4', type: baseType, source: weapon?.name ?? '맨손' }];
+  const dice: PoolDie[] = [{ die: weapon || stonefists ? 'D6' : 'D4', type: baseType, source: weapon?.name ?? UNARMED }];
   const notes: string[] = [...(weapon?.damageNotes ?? [])];
   if (!weapon && stonefists) notes.push('Stonefists · D6');
-  if (weapon?.skill === 'Unarmed Combat & Fist Weapons' && stonefists) dice.push({ die: 'D4', type: 'Bludgeoning', source: 'Stonefists' });
+  if (weapon?.skill === UNARMED_SKILL && stonefists) dice.push({ die: 'D4', type: 'Bludgeoning', source: 'Stonefists' });
   const dedicated = !!weapon && rules.has('Dedication') && !!choice.dedication && choice.dedication === weapon.base;
   if (dedicated) dice.push({ die: 'D4', type: baseType, source: 'Dedication' });
   for (const id of choice.sustained) {
@@ -81,7 +81,7 @@ export function pcAttackPool(choice: PcAttackChoices): PcAttackPool | undefined 
   if (dual && rules.has('Dual Wielder')) notes.push('Dual Wielder · 쌍수 −40 없음');
   const fixed = mod > 0 ? `+${mod}` : '';
   return {
-    name: weapon?.name ?? '맨손',
+    name: weapon?.name ?? UNARMED,
     dice: pool.map(({ die }) => die).join('+') + fixed,
     types: pool.map(({ type }) => type),
     mod,

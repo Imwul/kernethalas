@@ -85,7 +85,7 @@ export function PhysicalDiceRoll({ label, dice, value, onValue, resultText, pool
           return <label className="damage-pool-option" key={index}>
             <input type="radio" name={`${id}-pick`} checked={picked.index === index}
               onChange={() => onValue({ ...applied, pick: index, total: amount })} />
-            <span className="damage-pool-face">{pool.labels?.[index] && `${pool.labels[index]} `}<b>{face}</b>{signedMod}</span>
+            <span className="damage-pool-face">{pool.labels?.[index] && `${pool.labels[index]} `}<span className="readout readout-inline">{face}</span>{signedMod}</span>
             {pool.preview && <span className="damage-pool-preview">{pool.preview(amount, index)}</span>}
             {index === picked.highest && <span className="damage-pool-tag">가장 높음</span>}
           </label>;

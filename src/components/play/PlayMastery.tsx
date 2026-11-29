@@ -131,13 +131,13 @@ function targetEffect(ability: MasteryAbility, target: MasteryTarget, draft: Tar
       if (ability.id.startsWith('m-frostweaver:') && damage > 0) annotation = 'Freezing (Relentless Winter)';
     } else if (effect.mode === 'pool') {
       rolled = `피해 풀 ${effect.type} ${draft.roll!.dice.join(' / ')}`;
-    } else if (effect.mode === 'recovery') rolled = `${effect.label} +${amount}`;
+    } else if (effect.mode === 'recovery') rolled = `${effect.label === 'Wounds' ? 'Health' : effect.label} +${amount}`;
     else if (effect.mode === 'duration') rolled = `${amount}라운드 지속`;
     else rolled = `받는 피해 −${amount}`;
   }
   if (ability.special === 'shell' && spent !== null) rolled = `피해 ${Math.floor(spent / 2)} 흡수`;
   if (ability.special === 'cleanse' && spent !== null) rolled = `Sanity +${Math.floor(spent / 3)}`;
-  if (ability.name === 'Drain Lifeforce' && damage > 0) rolled += ` · 내 Wounds +${damage}`;
+  if (ability.name === 'Drain Lifeforce' && damage > 0) rolled += ` · 내 Health +${damage}`;
   if (ability.name === "God's Will" && damage > 0) rolled += ` · 내 Sanity +${damage}`;
   return { text: [hit.text, rolled, annotation].filter(Boolean).join(' · '), damage, applies: !conditionImmune };
 }
@@ -268,8 +268,10 @@ function AbilityForm({ ability, targets, records, onRecord }: {
     : ability.special === 'blessing' ? 302 : Number.MAX_SAFE_INTEGER;
   const spent = variableCost ? readMasteryInteger(draft.spent, minCost, maxCost) : null;
   const cost = spending(ability, spent, chosen.length);
-  const available = draft.aether.trim() ? readMasteryInteger(draft.aether) : null;
-  const invalidAether = !!draft.aether.trim() && (available === null || available < cost.aether);
+  const trackedAether = pc?.vitals.aether;
+  const available = trackedAether ?? readMasteryInteger(draft.aether);
+  const invalidAether = cost.aether > 0 && (trackedAether !== undefined || !!draft.aether.trim())
+    && (available === null || available < cost.aether);
   const validCount = !!chosen.length && (ability.targets !== 'half-level' || limit !== null && chosen.length <= limit);
   const prior = records.filter((record) => record.ability === ability.id);
   const usedTargets = new Set(prior.flatMap(({ affected }) => affected));
@@ -308,17 +310,17 @@ function AbilityForm({ ability, targets, records, onRecord }: {
       {passive && <p className="mastery-note">배운 패시브 효과를 종이 시트에 반영합니다.</p>}
       {!passive && <>
         <div className="mastery-form-fields">
-          {usesTargets && <label className="field"><span>PC 레벨{ability.targets === 'half-level' ? '' : ' (선택)'}</span>
-            <input inputMode="numeric" value={levelText} onChange={(event) => {
+          {ability.targets === 'half-level' && <label className="field"><span>PC 레벨</span>
+            <input name="mastery-level" autoComplete="off" inputMode="numeric" value={levelText} onChange={(event) => {
               clear('rolls');
               patch({ level: event.target.value, rolls: {} });
             }}
               placeholder="예: 3" aria-invalid={!!levelText && level === null || undefined} />
           </label>}
-          {cost.aether > 0 && <label className="field"><span>현재 Aether (선택)</span>
-            <input inputMode="numeric" value={draft.aether} onChange={(event) => patch({ aether: event.target.value })}
+          {cost.aether > 0 && (trackedAether === undefined ? <label className="field"><span>현재 Aether (선택)</span>
+            <input name="mastery-aether" autoComplete="off" inputMode="numeric" value={draft.aether} onChange={(event) => patch({ aether: event.target.value })}
               placeholder={`비용 ${cost.aether}`} aria-invalid={invalidAether || undefined} />
-          </label>}
+          </label> : <p className="mastery-resource" role="status">시트의 현재 Aether <strong>{trackedAether}</strong> · 필요 <strong>{cost.aether}</strong></p>)}
           {variableCost && <label className="field"><span>{ability.special === 'shell' ? '사용할 Aether' : ability.special === 'madness' ? '사용할 Sanity' : '사용할 Ritual Component'}</span>
             <input inputMode="numeric" value={draft.spent} onChange={(event) => patch({ spent: event.target.value })}
               placeholder={`${minCost} 이상`} aria-invalid={!!draft.spent && spent === null || undefined} />
@@ -370,7 +372,7 @@ function AbilityForm({ ability, targets, records, onRecord }: {
         </PlayDraftScope>}
         {allResolved && <div className="mastery-result">
           <ul aria-label="시트에 옮길 능력 결과">{changes.map(({ text }, index) => <li key={index}>{text}</li>)}</ul>
-          <button type="button" className="btn primary" onClick={() => commit(() => {
+          <button type="button" className="btn primary" data-play-next onClick={() => commit(() => {
             onRecord({ ability: ability.id, summary: `${ability.name} · ${changes.map(({ text }) => text).join(' · ')}`, changes,
               affected: results.filter(({ result }) => result?.applies).map(({ id }) => id), sustained: ability.sustained,
               ...(arcaneEffect ? { arcaneHits: results.filter(({ result }) => (result?.damage ?? 0) > 0).map(({ id }) => id) } : {}) });

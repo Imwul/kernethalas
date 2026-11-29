@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import type { creatureDefenses } from '../content/creature-defenses';
 import {
   calculateDirectDamage, DAMAGE_TYPES, ignoresArmor, isPhysicalDamage, listedDamageReactions, splitPcDamage, UNTYPED_DAMAGE,
@@ -83,6 +84,21 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
   const reduction = readInteger(reductionText || '0', 0);
   // The PC's own reactions: Bastion, Fireheart, Necrolord, Vicious Warrior (Masteries) and worn Phoenix gloves.
   const player = usePlayCharacter();
+  const attackKey = !pc && player && attack ? JSON.stringify([attack.name, attack.dice, attack.type, attack.types, attack.mod]) : '';
+  const [previousAttack, setPreviousAttack] = usePlayDraftState('damage-attack-key', '');
+  const defaultType = attack?.type ?? '';
+  const defaultModifier = attack?.dice && attack.mod ? String(attack.mod) : '';
+  useEffect(() => {
+    if (!attackKey || previousAttack === attackKey) return;
+    setPreviousAttack(attackKey);
+    if (!previousAttack && (!poolRoll || poolRoll.expr === attack?.dice)) return;
+    setPoolRoll(undefined);
+    setRollText('');
+    setType(defaultType);
+    setModifierText(defaultModifier);
+    setReactionOverrides({});
+  }, [attackKey, previousAttack, poolRoll, attack?.dice, defaultType, defaultModifier,
+    setPreviousAttack, setPoolRoll, setRollText, setType, setModifierText, setReactionOverrides]);
   const own = pc ? pcDamageReactions(player?.mastery ?? NO_MASTERY_RULES, damageType, player?.gear.phoenixGloves ? [PHOENIX_GLOVES_REACTION] : []) : null;
   const ownReactions = own ? Object.fromEntries(Object.entries(own.reactions).filter(([, on]) => on)) as Partial<DamageReactions> : {};
   const reactions = { ...listedDamageReactions(damageType ?? '', magical, defenses), ...ownReactions, ...reactionOverrides };

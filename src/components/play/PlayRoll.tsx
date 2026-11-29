@@ -22,7 +22,9 @@ export function PlayRoll({ label, table, value, onValue, roomShape, afterResult,
   return (
     <section className="play-explore-step" aria-label={label}>
       <h3>{label}</h3>
-      {condense ? <PlayFinishedStep summary={row ? `${table.dice} ${value} · ${rowTitle(row)}` : null} detail={row ? rowDetail(row) : undefined}>{body}</PlayFinishedStep> : body}
+      {condense ? <PlayFinishedStep summary={row ? `${table.dice} ${value} · ${rowTitle(row)}` : null}
+        displaySummary={row && <>{table.dice} <span className="readout readout-inline">{value}</span> · {rowTitle(row)}</>}
+        detail={row ? rowDetail(row) : undefined}>{body}</PlayFinishedStep> : body}
     </section>
   );
 }

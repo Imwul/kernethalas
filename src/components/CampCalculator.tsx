@@ -432,7 +432,7 @@ export function CampCalculator({ onEncounter, encounterResolved, domainDarkness,
         <>
           <div className="verdict camp-verdict" role="status">
             <b>{result.passed ? '야영 판정 성공' : '야영 판정 실패'}</b>
-            <span>D20 {roll} {signed(plan.check)} = {result.total}</span>
+            <span>D20 <span className="readout readout-inline">{roll}</span> {signed(plan.check)} = {result.total}</span>
             {!result.passed && <p>{onEncounter && !needsEncounter ? '전투를 마쳤습니다. 아래에서 야영 혜택을 확인하세요.' : '전투 조우를 해결한 뒤 야영 혜택을 적용하세요.'}</p>}
             {result.benefits === 'unclear' && <p>Ration 부족과 판정 실패가 겹쳤습니다. 두 절반 처리를 어떻게 합치는지는 룰북에 명시되어 있지 않습니다.</p>}
           </div>

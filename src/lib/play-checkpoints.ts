@@ -243,6 +243,7 @@ const SCOPED_FIELDS: Record<string, Validator> = {
   'comparison-magical': isBoolean,
   'comparison-effects': recordOf(list(isText)),
   'damage-roll': isText,
+  'damage-attack-key': textWithLimit(2000),
   'damage-type': damageChoice,
   'damage-pool-roll': rollResult,
   'creature-attack-choice': between(0, 9),

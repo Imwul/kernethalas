@@ -206,8 +206,10 @@ export function CheckCalculator({ attackOnly = false, creature }: { attackOnly?:
   const growthSkill = pc.growthSkill ?? '';
   // New dice (or a different outcome) make a new exchange; what follows it starts over.
   const exchangeId = result && [enemyAttacks ? 'enemy' : 'pc', defenseMode, attackingRolls ? aRoll : '', defendingRolls ? bRoll : '', result.outcome].join(':');
-  let verdict: { t: string; d: string } | null = null;
-  if (mode === 'single' && ca) verdict = { t: CHECK_LABELS[ca.outcome], d: `읽은 값 ${ca.read.value}${ca.flippedRead ? ' (뒤집음)' : ''} / Skill ${ca.skill}` };
+  let verdict: { t: string; d: ReactNode } | null = null;
+  if (mode === 'single' && ca) verdict = { t: CHECK_LABELS[ca.outcome], d: <>
+    읽은 값 <span className="readout readout-inline">{ca.read.value}</span>{ca.flippedRead ? ' (뒤집음)' : ''} / Skill {ca.skill}
+  </> };
   if (result) verdict = { t: `${ATTACK_LABELS[result.outcome]}${result.attackerFumble ? ' · 공격자 펌블' : ''}`, d: result.reason };
   if (mode === 'opposed' && ca && cb) {
     const r = resolveOpposed(ca, cb);

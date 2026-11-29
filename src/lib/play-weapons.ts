@@ -4,6 +4,7 @@ import type { GearItem } from './play-inventory';
 
 /** What a carried weapon changes in an attack (Core pp.79, 208–209). */
 export interface PcWeapon {
+  quantity?: number;
   name: string;
   /** The weapon table entry it is (a relic or magic weapon keeps its base, e.g. Wyrmfang → Spear). */
   base: string;
@@ -69,31 +70,42 @@ function magicWeaponProperties(parts: readonly string[]) {
 
 /** Weapons from the weapon table that the gear ledger holds (unbroken, at least one), each once — plain, magic or relic. */
 export function carriedWeapons(items: readonly GearItem[]): PcWeapon[] {
-  const seen = new Set<string>();
+  const weapons = new Map<string, PcWeapon>();
   // Worn gloves with "무기 공격 피해 +1" add to every weapon attack (p.228).
   const gloves = items.filter((item) => item.location === 'equipped' && item.count > 0)
     .reduce((total, item) => total + (/(?:^| · )무기 공격 피해 \+(\d+)(?: · |$)/.test(item.name) ? Number(/무기 공격 피해 \+(\d+)/.exec(item.name)![1]) : 0), 0);
-  return items.flatMap((item) => {
-    if (item.count < 1 || item.integrity === 'broken') return [];
+  for (const item of items) {
+    if (item.count < 1 || item.integrity === 'broken') continue;
     const [first, ...parts] = item.name.split(' · ').map((part) => part.trim());
     const relic = RELIC_WEAPONS[first.toLowerCase()];
     const baseName = relic?.base ?? first.replace(/^Weapon /, '');
     const weapon = byName.get(baseName.toLowerCase());
     const label = relic || first !== baseName ? first : weapon?.name;
-    const profile = weapon && label && !seen.has(label) ? weaponProfile(weapon) : null;
-    if (!profile || !label) return [];
-    seen.add(label);
+    if (!weapon || !label) continue;
+    const existing = weapons.get(label);
+    if (existing) {
+      existing.quantity = (existing.quantity ?? 1) + item.count;
+      continue;
+    }
+    const profile = weaponProfile(weapon);
+    if (!profile) continue;
     const magic = first.startsWith('Weapon ') ? magicWeaponProperties(parts) : { damageBonus: 0, speed: 0, notes: [] };
     const damageBonus = profile.damageBonus + magic.damageBonus + (relic?.damageBonus ?? 0) + gloves;
-    return [{
-      ...profile, name: label, speed: profile.speed + magic.speed, damageBonus,
+    weapons.set(label, {
+      ...profile, name: label, quantity: item.count, speed: profile.speed + magic.speed, damageBonus,
       damageNotes: [...profile.damageNotes, ...(magic.damageBonus ? [`마법 +${magic.damageBonus}`] : []), ...(gloves ? [`장갑 +${gloves}`] : []),
         ...magic.notes, ...(relic?.notes ?? [])],
-    }];
-  });
+    });
+  }
+  return [...weapons.values()];
 }
+
+export const UNARMED = '맨손';
+export const UNARMED_SKILL = 'Unarmed Combat & Fist Weapons';
 
 /** The weapon an attack uses: the one picked, else one for the main weapon Skill, else the first carried. */
 export function attackWeapon(weapons: readonly PcWeapon[], picked: string, mainSkill?: string) {
-  return weapons.find(({ name }) => name === picked) ?? weapons.find(({ skill }) => skill === mainSkill) ?? weapons[0];
+  if (picked === UNARMED) return undefined;
+  return weapons.find(({ name }) => name === picked) ?? weapons.find(({ skill }) => skill === mainSkill)
+    ?? (mainSkill !== UNARMED_SKILL ? weapons[0] : undefined);
 }

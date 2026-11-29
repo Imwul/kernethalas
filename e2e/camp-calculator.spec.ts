@@ -19,6 +19,7 @@ test('camp uses a cooked Ration, computes reduced recovery and opens the encount
   await die.fill('13');
   await expect(status).toContainText('야영 판정 성공');
   await expect(status).toContainText('D20 13 −1 = 12');
+  await expect(status.locator('.readout')).toHaveCSS('font-family', /IM Fell English/);
   await expect(benefits.getByRole('heading')).toHaveText('야영 기본 혜택');
 
   await die.fill('12');

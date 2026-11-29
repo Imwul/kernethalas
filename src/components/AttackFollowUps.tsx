@@ -113,7 +113,7 @@ export function AttackPendingEffects({ entries, onToggle }: {
           const term = attackFollowUpModifier(effect);
           const row = tableById.get(ATTACK_FOLLOW_UP_TABLES[kind])?.rows.find(({ min }) => min === value);
           return <li key={slot}>
-            <strong>{LABELS[kind]} {value} · {targetName}</strong>
+            <strong>{LABELS[kind]} <span className="readout readout-inline">{value}</span> · {targetName}</strong>
             <p>{row?.ko}</p>
             {blocked && <p>유리와 불리가 함께 적용됩니다. 시트에서 확인 후 선택하세요.</p>}
             <div className="checkcalc-follow-ups">

@@ -16,7 +16,7 @@ import { creatureActionSource } from '../lib/overlay';
 import { usePlayCharacter } from '../lib/play-character';
 import { PlayDraftScope, useClearPlayDraftScope, usePlayDraftState } from '../lib/play-draft';
 import type { PhysicalAttackResult } from '../lib/attack-defense';
-import { attackWeapon, type PcWeapon } from '../lib/play-weapons';
+import { attackWeapon, UNARMED, UNARMED_SKILL, type PcWeapon } from '../lib/play-weapons';
 import { pcAttackPool } from '../lib/pc-attack';
 import { usePlayOngoingEffects } from '../lib/play-effects';
 import { NO_MASTERY_RULES } from '../lib/mastery-rules';
@@ -111,16 +111,17 @@ export function CreatureCombatCard({ creature, entry, targetName, summons, showE
   const ongoing = usePlayOngoingEffects();
   const [dualWield, setDualWield] = usePlayDraftState('pc-dual-wield', false);
   const [strengthIcon, setStrengthIcon] = usePlayDraftState('pc-strength-icon', false);
-  const oneHanded = weapons.filter(({ twoHanded }) => !twoHanded).length;
+  const oneHanded = weapons.reduce((count, item) => count + (item.twoHanded ? 0 : item.quantity ?? 1), 0);
+  const canDualWield = !!weapon && !weapon.twoHanded && oneHanded >= 2;
   const rules = player?.mastery ?? NO_MASTERY_RULES;
   const pool = pcAttackPool({
-    weapon, unarmed: player?.character.weapon === 'Unarmed Combat & Fist Weapons', rules,
+    weapon, unarmed: !!player && !weapon && (weaponName === UNARMED || player.character.weapon === UNARMED_SKILL), rules,
     sustained: ongoing.current.abilities.filter(({ reserved }) => !!reserved).map(({ id }) => id),
-    dedication: player?.character.dedication, dualWield: dualWield && oneHanded >= 2 && !weapon?.twoHanded, strengthIcon,
+    dedication: player?.character.dedication, dualWield: dualWield && canDualWield, strengthIcon,
   });
   const outgoing: IncomingAttack | undefined = pool;
   // Dedication raises the weapon Skill itself, so parrying with the dedicated weapon gets the +10 too.
-  const dedicatedWeapon = rules.has('Dedication') ? weapons.find(({ base }) => base === player?.character.dedication) : undefined;
+  const dedicatedWeapon = rules.has('Dedication') && weapon?.base === player?.character.dedication ? weapon : undefined;
   const dedicatedParry = dedicatedWeapon ? { skill: dedicatedWeapon.skill as string, bonuses: [{ label: 'Dedication', value: 10 }] } : undefined;
   const hitTable = creatureHitTable(creature, entry, adjustment.armorBonuses);
   const unlocatedArmor = creatureHitImpact(creature, null, adjustment.armorBonuses).armor;
@@ -211,15 +212,15 @@ export function CreatureCombatCard({ creature, entry, targetName, summons, showE
                   {incoming.when && attackOptions.length === 1 && ` · ${incoming.when}`} · {formatAttackDamage(incoming, penetration)}</p>
                 <PlayDraftScope name={`attack-${attackChoice}`} key={attackChoice}>
                   <CheckCalculator attackOnly creature={{ ...attacker, attacking: true, renderOutcome: outcome(true), parry: dedicatedParry,
-                    freeParry: dualWield && oneHanded >= 2 }} />
+                    freeParry: dualWield && canDualWield }} />
                 </PlayDraftScope>
               </section>}
             </PlayDraftScope>
           )}
         </div>
         <div id={pcPane} ref={pcPanel} className="creature-flow" hidden={side !== 'pc'}>
-          {weapons.length > 1 && <ChoiceButtons label="무기" value={weapon?.name} onChange={setWeaponName}
-            options={weapons.map(({ name }) => ({ value: name, label: name }))} />}
+          {(weapons.length > 1 || player && weapons.length > 0) && <ChoiceButtons label="무기" value={weapon?.name ?? UNARMED} onChange={setWeaponName}
+            options={[...weapons.map(({ name }) => ({ value: name, label: name })), ...(player ? [{ value: UNARMED, label: UNARMED }] : [])]} />}
           {aimRows.length > 0 && <div className="creature-attack-aim">
             <ChoiceButtons label="명중 부위" value={aimed} onChange={setAimLabel} options={[
               { value: '', label: '굴림' },
@@ -231,8 +232,8 @@ export function CreatureCombatCard({ creature, entry, targetName, summons, showE
               <p className="checkcalc-note">{suddenStrike ? 'Sudden Strike · 조준해도 Disadvantage 없음' : '부위 조준 · 공격 Disadvantage'}</p>
             </>}
           </div>}
-          {(oneHanded >= 2 || rules.has('Strength Icon')) && <div className="creature-attack-options">
-            {oneHanded >= 2 && !weapon?.twoHanded && <label className="damage-check"><input type="checkbox" checked={dualWield}
+          {(canDualWield || rules.has('Strength Icon')) && <div className="creature-attack-options">
+            {canDualWield && <label className="damage-check"><input type="checkbox" checked={dualWield}
               onChange={(event) => setDualWield(event.target.checked)} />쌍수 (한손 무기 두 개) · 피해 +1{rules.has('Dual Wielder') ? ' · Dual Wielder로 −40 없음' : ' · 공격 −40'}</label>}
             {rules.has('Strength Icon') && <label className="damage-check"><input type="checkbox" checked={strengthIcon}
               onChange={(event) => setStrengthIcon(event.target.checked)} />Strength Icon 설치됨 · 피해 풀 +2D4</label>}
@@ -242,7 +243,8 @@ export function CreatureCombatCard({ creature, entry, targetName, summons, showE
             {outgoing.when && ` · ${outgoing.when}`}{weapon?.speed ? ` · Speed ${weapon.speed}` : ''}</p>}
           <PlayDraftScope name="pc-attack">
             <CheckCalculator attackOnly creature={{ ...attacker, attacking: false, renderOutcome: outcome(false),
-              weapon: weapon && { name: weapon.name, speed: weapon.speed, attackBonus: weapon.attackBonus, skill: weapon.skill, bonuses: pool?.attackBonuses },
+              weapon: weapon ? { name: weapon.name, speed: weapon.speed, attackBonus: weapon.attackBonus, skill: weapon.skill, bonuses: pool?.attackBonuses }
+                : pool && { name: UNARMED, speed: 0, attackBonus: 0, skill: UNARMED_SKILL },
               aimDisadvantage: !!aimed && !suddenStrike }} />
           </PlayDraftScope>
         </div>

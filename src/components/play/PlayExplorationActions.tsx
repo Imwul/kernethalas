@@ -354,7 +354,7 @@ export function PlayExplorationActions({ room, actionsRef, initialSides, darknes
     return (
       <section className="play-explore-step" key={actionId} aria-label={label}>
         {completedEarlier
-          ? <p className="play-explore-note">D{value.result.sides} 결과 {value.result.value} · 다음 D{value.result.nextDie}{darkness ? ` · ${darkness.ko}` : ''}</p>
+          ? <p className="play-explore-note">D{value.result.sides} 결과 <span className="readout readout-inline">{value.result.value}</span> · 다음 D{value.result.nextDie}{darkness ? ` · ${darkness.ko}` : ''}</p>
           : <>
             {actionId === 'deep' ? <PlayDraftScope name="deep-tension">{tension}</PlayDraftScope> : tension}
             {value?.result.darkness && (

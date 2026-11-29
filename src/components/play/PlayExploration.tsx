@@ -225,7 +225,7 @@ export function PlayExploration({ actionsRef, onReport, onCombat, onWrapUp, onJo
   const guideEffects = usePlayOngoingEffects();
   const [rerolledEvent, setRerolledEvent] = usePlayDraftState<number | null>('event-rerolled-from', null);
   const guidanceSpent = guideEffects.current.abilities.some(({ id, used }) => id === DIVINE_GUIDANCE && !!used);
-  const canReroll = !!guidePc?.mastery.has('Divine Guidance') && !guidanceSpent && rerolledEvent === null;
+  const canReroll = !!guidePc?.mastery.has('Divine Guidance') && !guidanceSpent;
   const eventReport = eventRow && eventRoll !== null
     ? `D100 ${eventRoll} · ${rowTitle(eventRow)}${rerolledEvent !== null ? ` (Divine Guidance 재굴림 · 처음 ${rerolledEvent})` : ''}` : null;
   const resolvedDarkness = darknessRow ? darknessFollow : EMPTY_FOLLOW_UP;
@@ -246,6 +246,7 @@ export function PlayExploration({ actionsRef, onReport, onCombat, onWrapUp, onJo
     onReport({ area: place, place: placeReport, shape: shapeReport, description: descriptionReport, nextTension,
       required: [
         ...(place && entryDarknessPending ? [{ label: '입장 · 짙어지는 어둠 D100', field: `${scope}oracle:t-growing-darkness` }] : []),
+        ...(rerolledEvent !== null && eventRoll === null ? [{ label: 'Divine Guidance · 이벤트 D100', field: `${scope}oracle:${EVENT_TABLE.id}` }] : []),
         ...resolvedDarkness.required.map((roll) => ({ ...roll, label: `입장 어둠 · ${roll.label}` })),
         ...resolvedEvent.required.map((roll) => ({ ...roll, label: `이벤트 · ${roll.label}` })),
         ...actions.required,
@@ -266,7 +267,7 @@ export function PlayExploration({ actionsRef, onReport, onCombat, onWrapUp, onJo
         ...roomDamage,
         ...resolvedDarkness.items, ...resolvedEvent.items, ...actions.sheet,
       ] });
-  }, [onReport, place, placeReport, shapeReport, descriptionReport, nextTension, entryDarknessPending, scope, darknessReport, eventReport, encounterReport, roomLightCost, tension, actions, resolvedDarkness, resolvedEvent,
+  }, [onReport, place, placeReport, shapeReport, descriptionReport, nextTension, entryDarknessPending, scope, darknessReport, eventReport, eventRoll, rerolledEvent, encounterReport, roomLightCost, tension, actions, resolvedDarkness, resolvedEvent,
     firstEntry, domainProgress.lair?.id, domainProgress.exit?.id, domainPlaceId, namedPlace, mapNote, roomDamage, darkCheck, darkResolve, darkSanityLoss]);
   useEffect(() => { onDarknessChange?.(darknessReport ? darknessRoll : null); }, [onDarknessChange, darknessReport, darknessRoll]);
   useEffect(() => {
@@ -458,7 +459,8 @@ export function PlayExploration({ actionsRef, onReport, onCombat, onWrapUp, onJo
             </label>}
             <section className="play-explore-step" aria-label="긴장 주사위">
               <h3>긴장 주사위</h3>
-              <PlayFinishedStep summary={tension ? `D${tension.sides} ${tension.value} · ${tension.darkness ? '짙어지는 어둠 · ' : ''}다음 D${tension.nextDie}` : null}>
+              <PlayFinishedStep summary={tension ? `D${tension.sides} ${tension.value} · ${tension.darkness ? '짙어지는 어둠 · ' : ''}다음 D${tension.nextDie}` : null}
+                displaySummary={tension && <>D{tension.sides} <span className="readout readout-inline">{tension.value}</span> · {tension.darkness ? '짙어지는 어둠 · ' : ''}다음 D{tension.nextDie}</>}>
                 <TensionTool initialSides={initialTension} value={tension} showDarknessLink={false} onResult={(result) => {
                   setTension(result);
                   if (enteredLightCost === null && roomLightCost !== null) setEnteredLightCost(roomLightCost);
@@ -488,7 +490,7 @@ export function PlayExploration({ actionsRef, onReport, onCombat, onWrapUp, onJo
                   setRerolledEvent(eventRoll);
                   applyEvent(null);
                 })}>Divine Guidance · 이벤트 다시 굴리기</button>}
-                {rerolledEvent !== null && <p className="play-explore-note">Divine Guidance로 다시 굴렸습니다 · 처음 결과 D100 {rerolledEvent}</p>}
+                {rerolledEvent !== null && <p className="play-explore-note">Divine Guidance · 이전 결과 D100 <span className="readout readout-inline">{rerolledEvent}</span></p>}
                 {onPaperMapChange && eventReport && <button className="btn ghost" type="button" onClick={() =>
                   paperMapRef.current?.pinClue({ source: 'event', text: eventReport, provenance: clueRollProvenance(slots, 'event') })}>이벤트를 단서로 남기기</button>}
               </>} />

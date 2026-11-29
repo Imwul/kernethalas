@@ -44,6 +44,8 @@
 }
 .mastery-rule > strong { font: 400 1.125rem/1.35 var(--f-ko-display); }
 .mastery-cost { color: var(--copper-ink); font-weight: 700; }
+.mastery-resource { align-self: center; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.mastery-resource strong { color: var(--ink); }
 .mastery-note { color: var(--ink-2); }
 .mastery-action { justify-self: start; }
 .mastery-target { padding-block: var(--s3); border-block-start: 1px solid var(--rule-soft); }
@@ -67,18 +69,18 @@
 .mastery-feature .toggle-btn { max-inline-size: 100%; overflow-wrap: anywhere; text-align: start; }
 
 .mastery-result {
-  grid-template-columns: minmax(0, 1fr) max-content;
+  display: flex;
+  flex-wrap: wrap;
   align-items: end;
   padding: var(--s2);
   border-inline-start: 2px solid var(--copper);
   background: var(--bone);
 }
+.mastery-result ul { flex: 1 1 16rem; min-inline-size: 0; }
 .mastery-result ul, .mastery-records { margin: 0; padding-inline-start: 1.5rem; }
 .mastery-records li + li { margin-block-start: var(--s1); }
 
 @media (max-width: 450px) {
-  .mastery-result { grid-template-columns: minmax(0, 1fr); }
-  .mastery-result .btn { justify-self: start; }
   .play-mastery-card { padding: var(--s2); }
 }
 .mastery-original { padding-inline-start: 8px; border-inline-start: 2px solid var(--rule); color: var(--slate-2); font: 14.5px/1.5 var(--f-display-i); overflow-wrap: anywhere; }

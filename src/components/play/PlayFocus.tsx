@@ -2,7 +2,12 @@ import { createContext, useContext, useId, useState, type ReactNode } from 'reac
 
 export const PlayFocusMode = createContext(false);
 
-export function PlayFinishedStep({ summary, detail, children }: { summary: string | null; detail?: string; children: ReactNode }) {
+export function PlayFinishedStep({ summary, displaySummary, detail, children }: {
+  summary: string | null;
+  displaySummary?: ReactNode;
+  detail?: string;
+  children: ReactNode;
+}) {
   const focusMode = useContext(PlayFocusMode);
   const id = useId();
   const [reopenedSummary, setReopenedSummary] = useState<string | null>(null);
@@ -13,7 +18,7 @@ export function PlayFinishedStep({ summary, detail, children }: { summary: strin
       {compact && (
         <button type="button" className="play-finished-step btn ghost" aria-expanded={expanded} aria-controls={id}
           onClick={() => setReopenedSummary(expanded ? null : summary)}>
-          <span><strong>{summary}</strong>{detail && <span className="play-finished-detail"> {detail}</span>}</span><span>{expanded ? '접기' : '다시 보기'}</span>
+          <span><strong>{displaySummary ?? summary}</strong>{detail && <span className="play-finished-detail"> {detail}</span>}</span><span>{expanded ? '접기' : '다시 보기'}</span>
         </button>
       )}
       <div className="play-step-body" id={id} hidden={compact && !expanded}>{children}</div>

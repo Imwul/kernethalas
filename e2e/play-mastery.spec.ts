@@ -8,6 +8,37 @@ async function physicalRoll(container: Locator, name: string, value: string) {
   await input.press('Enter');
 }
 
+test('a learned self-heal updates Health and blocks another cast when the sheet lacks Aether', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.addInitScript(() => {
+    if (localStorage.getItem('kn-play-room-v1')) return;
+    localStorage.setItem('kn-play-room-v1', JSON.stringify({ slots: {
+      pcCharacter: { name: 'Caretaker', level: 1, vitals: { aether: 5, aetherMax: 10, health: 6, healthMax: 10 },
+        masteries: [{ id: 'm-emissary', tier: 1 }] },
+    } }));
+  });
+  await page.goto('/play');
+  await page.getByRole('button', { name: '조우·전투', exact: true }).click();
+  const combat = page.getByRole('region', { name: '조우와 전투 도구' });
+  await openPane(combat, 'Mastery·마법');
+  const mastery = combat.getByRole('region', { name: 'PC Mastery 능력' });
+  await mastery.getByRole('button', { name: 'Heal Wounds', exact: true }).click();
+  const next = page.getByRole('region', { name: '다음 행동 바로가기' }).getByRole('button', { name: '다음 행동', exact: true });
+  await expect(next).toContainText('Wounds');
+  await expect(mastery).toContainText('시트의 현재 Aether 5 · 필요 4');
+  await expect(mastery.getByRole('textbox', { name: 'PC 레벨' })).toHaveCount(0);
+  await physicalRoll(mastery, 'Wounds D4', '3');
+  await expect(next).toContainText('능력 사용 기록');
+  await mastery.getByRole('button', { name: '능력 사용 기록' }).click();
+  await expect(page.getByText('HP 9/10', { exact: true })).toBeVisible();
+  await expect(mastery).toContainText('시트의 현재 Aether 1 · 필요 4');
+  await expect(mastery.getByRole('alert')).toContainText('비용 4 이상');
+  await expect(mastery.getByRole('button', { name: '능력 사용 기록' })).toHaveCount(0);
+  await page.reload();
+  await expect(mastery).toContainText('시트의 현재 Aether 1 · 필요 4');
+  await expect(page.getByText('HP 9/10', { exact: true })).toBeVisible();
+});
+
 test('a physical Magic Resistance failure opens the damage roll and confirmed Mastery costs reach the journal at 320px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto('/play');

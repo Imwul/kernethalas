@@ -65,4 +65,11 @@ test('Mastery rules reach the PC attack, its Damage Pool and the PC defense', as
   await roll.getByRole('radio').first().check();
   await expect(damage.getByRole('textbox', { name: '선택 주사위' })).toHaveValue('2');
   await expect(chosen(damage, '공격 판정')).toHaveAttribute('data-value', '1');
+  const face = roll.locator('.damage-pool-face .readout').first();
+  await expect(face).toHaveCSS('font-family', /IM Fell English/);
+  await expect(face).toHaveCSS('color', await roll.locator('.loot-roll-result .readout').evaluate((node) => getComputedStyle(node).color));
+  await choose(pane, '무기', '맨손');
+  await expect(line).toContainText('Stonefists · D6');
+  await expect(damage.getByRole('textbox', { name: '선택 주사위' })).toHaveValue('');
+  await expect(damage.getByRole('combobox', { name: '피해 유형' })).toHaveValue('Bludgeoning');
 });

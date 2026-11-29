@@ -68,3 +68,41 @@ test('learned Masteries change the Tension Die, detection and trap avoidance', a
   await expect(trap).toContainText('함정 발동 · Acrobatics +20으로 회피 판정 · Hard to Hit · Spatial Awareness +20');
   await expect(trap.getByRole('group', { name: '회피 판정', exact: true }).getByLabel('Acrobatics 수치', { exact: true })).toBeVisible();
 });
+
+test('Divine Guidance requires the replacement roll and refreshes on a confirmed rest', async ({ page }) => {
+  await page.setViewportSize({ width: 3440, height: 1440 });
+  await page.addInitScript(() => {
+    if (localStorage.getItem('kn-play-room-v1')) return;
+    localStorage.setItem('kn-play-room-v1', JSON.stringify({ slots: {
+      pcCharacter: { name: 'Pilgrim', level: 1, masteries: [{ id: 'm-zealot', tier: 1 }] },
+    } }));
+  });
+  await page.goto('/play');
+  const stages = page.getByRole('navigation', { name: '플레이 단계' });
+  const explore = page.getByRole('region', { name: '장소 탐험', exact: true });
+  await button(explore, '방').click();
+  await physical(explore.getByRole('region', { name: '긴장 주사위', exact: true }), '긴장 주사위 굴린 값', '3');
+  await physical(explore.getByRole('region', { name: '조우 판정', exact: true }), '직접 굴린 값', '1');
+  const event = explore.getByRole('region', { name: '이벤트', exact: true });
+  await physical(event, '직접 굴린 값', '55');
+  await button(explore, /^D100 55 .*다시 보기/).click();
+  const reroll = button(event, 'Divine Guidance · 이벤트 다시 굴리기');
+  await reroll.click();
+  await button(stages, '저널').click();
+  await button(page, '다음 장소').click();
+  const pending = page.getByRole('region', { name: '이동 전에 마칠 판정', exact: true });
+  await button(pending, 'Divine Guidance · 이벤트 D100').click();
+  await expect(textbox(event, '직접 굴린 값')).toBeFocused();
+  await physical(event, '직접 굴린 값', '40');
+  await button(explore, /^D100 40 .*다시 보기/).click();
+  await expect(event).toContainText('Divine Guidance · 이전 결과 D100 55');
+  await expect(reroll).toHaveCount(0);
+
+  await button(stages, '휴식·정리').click();
+  const wrap = page.getByRole('region', { name: '휴식과 전리품 정리' });
+  await button(wrap, '숨 고르기').click();
+  await physical(wrap.getByRole('group', { name: '숨 고르기 회복 D10', exact: true }), '직접 굴린 값', '5');
+  await button(wrap, '숨 고르기 완료 확인').click();
+  await button(stages, '탐험').click();
+  await expect(reroll).toBeVisible();
+});

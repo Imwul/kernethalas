@@ -1789,6 +1789,13 @@ details.fold[open] > summary::before {
 .readout.idle {
   color: var(--rule);
 }
+.readout-inline {
+  display: inline;
+  min-width: 0;
+  font-size: 1.15em;
+  line-height: inherit;
+  font-weight: 400;
+}
 .readout.tick {
   animation: tick 300ms steps(4);
 }
