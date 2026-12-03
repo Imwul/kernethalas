@@ -1,12 +1,16 @@
 import { expect, test } from '@playwright/test';
 
-test('physical rolls focus the next field, undo linked effects, and carry tension across restored locations', async ({ page }) => {
+test('physical rolls lead to the next field on request, undo linked effects, and carry tension across restored locations', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto('/play');
   const stages = page.getByRole('navigation', { name: '플레이 단계' });
   const explore = page.getByRole('region', { name: '장소 탐험' });
   const room = explore.getByRole('button', { name: '방', exact: true });
   await room.click();
+  const lair = explore.getByRole('region', { name: '은신처 소모 주사위', exact: true });
+  const lairRoll = lair.getByRole('textbox', { name: '직접 굴린 값', exact: true });
+  await lairRoll.fill('8');
+  await lairRoll.press('Enter');
   const tension = explore.getByRole('combobox', { name: '긴장 주사위 크기' });
   const tensionValue = explore.getByRole('textbox', { name: '긴장 주사위 굴린 값' });
   await tension.selectOption('4');
@@ -14,10 +18,15 @@ test('physical rolls focus the next field, undo linked effects, and carry tensio
   await tensionValue.press('Enter');
   const darkness = explore.getByRole('region', { name: '짙어지는 어둠', exact: true });
   const darknessValue = darkness.getByRole('textbox', { name: '직접 굴린 값' });
+  const next = page.getByRole('button', { name: '다음 행동', exact: true });
+  await expect(next).toHaveAccessibleDescription(/짙어지는 어둠/);
+  await next.click();
   await expect(darknessValue).toBeFocused();
   await darknessValue.fill('69');
   await darknessValue.press('Enter');
   const encounter = explore.getByRole('region', { name: '조우 판정', exact: true });
+  await expect(next).toHaveAccessibleDescription(/조우 판정/);
+  await next.click();
   await expect(encounter.getByRole('textbox', { name: '직접 굴린 값' })).toBeFocused();
   const undo = page.getByRole('button', { name: '직전 굴림 되돌리기' });
   await expect(undo).toBeEnabled();

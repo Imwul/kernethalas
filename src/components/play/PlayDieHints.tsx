@@ -12,7 +12,7 @@ export function PlayZeroKey({ onInput }: { onInput: () => void }) {
   const enter = (event: MouseEvent<HTMLButtonElement>) => {
     onInput();
     const controls = event.currentTarget.form ?? event.currentTarget.parentElement;
-    controls?.querySelector<HTMLInputElement>('input[data-play-roll-zero]')?.focus();
+    controls?.querySelector<HTMLInputElement>('input[data-play-roll-zero]')?.focus({ preventScroll: true });
   };
   return <button className="btn ghost play-zero-key" type="button" onClick={enter} aria-label="D100에 00 입력">00</button>;
 }

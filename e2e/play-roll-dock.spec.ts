@@ -10,16 +10,27 @@ async function type(page: Page, value: string) {
   await entry(page).press('Enter');
 }
 
-for (const { width, height } of [{ width: 360, height: 760 }, { width: 1440, height: 900 }]) {
+// Sample after the render and any automatically started smooth scroll have had time to move the page.
+async function scrollAfterRoll(page: Page) {
+  return page.evaluate(async () => {
+    for (let frame = 0; frame < 8; frame++) await new Promise(requestAnimationFrame);
+    return window.scrollY;
+  });
+}
+
+for (const { width, height } of [{ width: 360, height: 760 }, { width: 1440, height: 900 }, { width: 3440, height: 1440 }]) {
   test(`the dice tray takes each result for the tool that asks next at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/play');
     const explore = page.getByRole('region', { name: '장소 탐험', exact: true });
     await expect(target(page)).toContainText(/방\s*·\s*통로 모양/);
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    const before = await page.evaluate(() => window.scrollY);
     await type(page, '29');
     await expect(explore.getByRole('img', { name: /29번 방 모양/ })).toBeVisible();
     await expect(target(page)).toContainText('은신처 소모 주사위');
     await expect(entry(page)).toBeFocused();
+    expect(await scrollAfterRoll(page)).toBe(before);
     await type(page, '8');
     await expect(target(page)).toContainText('긴장 주사위');
     await type(page, '2');
@@ -27,6 +38,7 @@ for (const { width, height } of [{ width: 360, height: 760 }, { width: 1440, hei
     await type(page, '12');
     // With nothing left to roll, the tray offers the next step itself.
     await expect(dock(page)).toHaveAttribute('data-kind', 'step');
+    await expect(dock(page).getByRole('button', { name: '다음 행동', exact: true })).toBeFocused();
     const step = dock(page).getByRole('button', { name: '다음 단계 진행' });
     await expect(step).toHaveAccessibleDescription(/조우 표로/);
     await step.click();
@@ -37,6 +49,40 @@ for (const { width, height } of [{ width: 360, height: 760 }, { width: 1440, hei
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 }
+
+test('correcting an invalid result or rolling from the fixed dock keeps the viewport in place', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/play');
+  const roll = dock(page).getByRole('button', { name: '다음 굴림 자동 굴리기' });
+  await expect(roll).toBeVisible();
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    window.scrollTo(0, 180);
+  });
+  const before = await page.evaluate(() => window.scrollY);
+  expect(before).toBeGreaterThan(100);
+  await type(page, '101');
+  await expect(dock(page).getByRole('status')).toContainText('굴림 범위와 주사위 개수');
+  await expect(entry(page)).toBeFocused();
+  await expect(entry(page)).toHaveValue('101');
+  expect(await scrollAfterRoll(page)).toBe(before);
+  await roll.click();
+  await expect(page.getByRole('region', { name: '방·통로 모양', exact: true }).getByRole('img')).toBeVisible();
+  await expect(entry(page)).toHaveValue('');
+  expect(await scrollAfterRoll(page)).toBe(before);
+});
+
+test('the fixed dock keeps keyboard focus after an encounter roll selects a creature', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/play');
+  await page.getByRole('navigation', { name: '플레이 단계' }).getByRole('button', { name: '조우·전투', exact: true }).click();
+  const combat = page.getByRole('region', { name: '조우와 전투 도구' });
+  await choose(combat, '조우 방식', 't-encounter-b');
+  await expect(target(page)).toContainText('D20');
+  await type(page, '2');
+  await expect(combat.getByRole('heading', { name: 'Necropede', exact: true })).toBeVisible();
+  await expect(entry(page)).toBeFocused();
+});
 
 test('the tray points at a missing score instead of guessing it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

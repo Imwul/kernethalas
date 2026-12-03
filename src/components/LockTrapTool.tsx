@@ -435,7 +435,9 @@ function LockResponse({ container, embedded, onReport, attemptKey }: {
   const applyForce = (value: Outcome) => {
     setForceResult(value);
     if (value === 'success') setOpened(true);
-    requestAnimationFrame(() => tensionHeading.current?.focus());
+    if (!document.activeElement?.closest('.play-dock')) {
+      requestAnimationFrame(() => tensionHeading.current?.focus({ preventScroll: true }));
+    }
   };
 
   return (

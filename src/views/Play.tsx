@@ -149,14 +149,29 @@ function advanceDiceFocus(event: KeyboardEvent<HTMLDivElement>) {
       || !input.matches('[data-play-dice]') || !input.form?.hasAttribute('data-play-roll')) return;
   const section = input.closest('.play-stage, .play-domain-body');
   if (!section) return;
+  const desk = section.closest('.play-desk');
+  const drawer = section.closest('.play-drawer-body');
   const fields = Array.from(section.querySelectorAll<HTMLInputElement>('input[data-play-dice]'));
   const preceding = new Set(fields.slice(0, fields.indexOf(input) + 1));
   requestAnimationFrame(() => {
     const focused = document.activeElement;
-    if (input.getAttribute('aria-invalid') === 'true' || (focused !== input && (input.isConnected || focused !== document.body))) return;
+    const inputVisible = input.getClientRects().length > 0;
+    if (input.getAttribute('aria-invalid') === 'true' || (focused !== input && (inputVisible || focused !== document.body))) return;
     const inputs = Array.from(section.querySelectorAll<HTMLInputElement>('input[data-play-dice]'));
     const next = inputs.find((field) => !preceding.has(field) && !field.disabled && field.getClientRects().length > 0);
-    next?.focus();
+    const viewportTop = window.visualViewport?.offsetTop ?? 0;
+    const viewportBottom = viewportTop + (window.visualViewport?.height ?? window.innerHeight);
+    const bar = desk?.querySelector('.play-bar')?.getBoundingClientRect();
+    const dock = desk?.querySelector('.play-dock')?.getBoundingClientRect();
+    const area = drawer?.getBoundingClientRect();
+    const top = Math.max(viewportTop, area?.top ?? bar?.bottom ?? viewportTop);
+    const bottom = Math.min(viewportBottom, area?.bottom ?? dock?.top ?? viewportBottom);
+    const bounds = next?.getBoundingClientRect();
+    // Leave offscreen rolls to the explicit next-action jump.
+    if (bounds && bounds.top >= top && bounds.bottom + 6 <= bottom) next?.focus({ preventScroll: true });
+    else if (!drawer && !inputVisible) {
+      desk?.querySelector<HTMLButtonElement>('.play-jump-roll')?.focus({ preventScroll: true });
+    }
   });
 }
 

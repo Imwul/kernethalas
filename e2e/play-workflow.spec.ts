@@ -63,6 +63,29 @@ test('native keyboard focus scrolls a control clear of the fixed action bar', as
   }).toBeGreaterThanOrEqual(5);
 });
 
+test('Enter keeps the inline roll in view when the next field is offscreen', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true });
+  try {
+    await page.goto('/play');
+    const shape = page.getByRole('region', { name: '방·통로 모양', exact: true });
+    const field = shape.getByRole('textbox', { name: '직접 굴린 값', exact: true });
+    await expect(field).toHaveCSS('font-size', '16px');
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    await field.fill('29');
+    const before = await page.evaluate(() => window.scrollY);
+    await field.press('Enter');
+    await expect(shape.getByRole('img', { name: /29번 방 모양/ })).toBeVisible();
+    const next = page.getByRole('button', { name: '다음 행동', exact: true });
+    await expect(next).toHaveAccessibleDescription(/은신처 소모 주사위/);
+    expect(await page.evaluate(() => window.scrollY)).toBe(before);
+    await expect(field).toBeFocused();
+    await next.click();
+    await expect(page.locator('input[data-play-roll-label="은신처 소모 주사위"]')).toBeFocused();
+  } finally {
+    await page.close();
+  }
+});
+
 test('rewinding an earlier event previews dependent rolls and preserves an independent description', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/play');

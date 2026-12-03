@@ -2810,6 +2810,7 @@ details.fold[open] > summary::before {
 
 /* Touch: every tappable control reaches a 44px target; desktop density is unchanged */
 @media (pointer: coarse) {
+  input[data-play-dice]:is([inputmode='numeric'], [inputmode='text']) { font-size: 16px; }
   .quickterms button,
   .filterbar button,
   .seg button,

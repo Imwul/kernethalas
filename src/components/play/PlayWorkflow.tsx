@@ -178,6 +178,7 @@ export function PlayActionBar({ stage, onHistory }: { stage: Stage; onHistory: (
   const [note, setNote] = useState('');
   const entryId = useId();
   const entryRef = useRef<HTMLInputElement>(null);
+  const jumpRef = useRef<HTMLButtonElement>(null);
   const element = useRef<HTMLElement | null>(null);
   const barRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -191,7 +192,8 @@ export function PlayActionBar({ stage, onHistory }: { stage: Stage; onHistory: (
     const revealFocus = (event: FocusEvent) => {
       const focused = event.target;
       // A pointer target has already been placed under the pointer. Moving it before pointerup can swallow the click.
-      if (pressing || !(focused instanceof HTMLElement) || bar.contains(focused) || focused.closest('dialog:modal')) return;
+      if (pressing || !(focused instanceof HTMLElement) || bar.contains(focused)
+        || focused.matches('h1, h2, h3, h4, h5, h6') || focused.closest('dialog:modal')) return;
       cancelAnimationFrame(frame);
       // Wait for the browser's own focus scrolling before checking the fixed bar.
       frame = requestAnimationFrame(() => {
@@ -266,13 +268,18 @@ export function PlayActionBar({ stage, onHistory }: { stage: Stage; onHistory: (
         // Usually a score the check needs (Spellward 수치, 공격자 수치): point at that field, not the die.
         const missing = Array.from(anchor.querySelectorAll<HTMLInputElement>('input:not([type="checkbox"]):not([type="radio"])'))
           .find((input) => input !== field && canReach(input) && input.value.trim() === '');
-        const name = missing?.labels?.[0]?.textContent?.trim() || missing?.getAttribute('aria-label');
+        if (!missing) {
+          setEntry(text);
+          setNote('굴림 범위와 주사위 개수를 확인하세요.');
+          if (keepTyping) entryRef.current?.focus({ preventScroll: true });
+          return;
+        }
+        const name = missing.labels?.[0]?.textContent?.trim() || missing.getAttribute('aria-label');
         setNote(name ? `먼저 입력할 값 · ${name}` : '이 판정에 필요한 값을 도구에서 확인하세요.');
-        focusControl(missing ?? field);
+        focusControl(missing);
         return;
       }
-      if (anchor.isConnected) anchor.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      if (keepTyping) entryRef.current?.focus({ preventScroll: true });
+      if (keepTyping) (entryRef.current ?? jumpRef.current)?.focus({ preventScroll: true });
     });
   };
   const rollForMe = () => {
@@ -280,9 +287,9 @@ export function PlayActionBar({ stage, onHistory }: { stage: Stage; onHistory: (
     if (!(field instanceof HTMLInputElement) || !field.isConnected) return;
     const button = ownRollButton(field);
     if (button) {
-      const anchor = field.closest<HTMLElement>('form, fieldset, section') ?? field;
+      setEntry('');
+      setNote('');
       button.click();
-      requestAnimationFrame(() => requestAnimationFrame(() => anchor.isConnected && anchor.scrollIntoView({ block: 'center', behavior: 'smooth' })));
       return;
     }
     const faces = target?.die ? rollFaces(target.die) : null;
@@ -317,7 +324,7 @@ export function PlayActionBar({ stage, onHistory }: { stage: Stage; onHistory: (
 
   return (
     <section className="play-action-bar play-dock" aria-label="다음 행동 바로가기" ref={barRef} data-kind={target?.kind ?? 'idle'}>
-      <button className="play-jump-roll" aria-label={target ? '다음 행동' : '현재 단계로 이동'}
+      <button className="play-jump-roll" ref={jumpRef} aria-label={target ? '다음 행동' : '현재 단계로 이동'}
         aria-keyshortcuts="N" title="단축키 N"
         aria-describedby="play-jump-roll-target" type="button" onClick={jump}>
         <span>{target?.kind === 'step' ? '다음 단계' : '다음 굴림'}</span>

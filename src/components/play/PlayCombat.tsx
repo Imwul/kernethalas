@@ -208,7 +208,7 @@ export function PlayCombat({ initialKind = 'encounter', domainOverseer, domainOv
   const selectedCard = useRef<CreatureCombatHandle>(null);
   const methodInput = useRef<HTMLButtonElement>(null);
   const combatHeading = useRef<HTMLHeadingElement>(null);
-  const pendingFocus = useRef<'method' | 'target' | null>(null);
+  const pendingFocus = useRef<'method' | 'target' | 'rolled-target' | null>(null);
   const tableId = method === 'encounter' ? choice?.table : isEncounterTable(method) ? method : undefined;
   const table = tableId ? tableById.get(tableId) : undefined;
   const customSet = customSets.find(({ id }) => id === customSetId) ?? customSets[0];
@@ -292,17 +292,20 @@ export function PlayCombat({ initialKind = 'encounter', domainOverseer, domainOv
   useEffect(() => { onCreatureChange(primary); }, [primary, onCreatureChange]);
   useEffect(() => { onTargetsChange?.(names); }, [names, onTargetsChange]);
   useLayoutEffect(() => {
-    if (pendingFocus.current === 'target' && selected) {
-      combatHeading.current?.focus();
+    const focus = pendingFocus.current;
+    if ((focus === 'target' || focus === 'rolled-target') && selected) {
+      if (focus === 'target' || !document.activeElement?.closest('.play-dock')) {
+        combatHeading.current?.focus({ preventScroll: focus === 'rolled-target' });
+      }
       pendingFocus.current = null;
-    } else if (pendingFocus.current === 'method' && !selected) {
+    } else if (focus === 'method' && !selected) {
       methodInput.current?.focus();
       pendingFocus.current = null;
     }
   }, [selected]);
 
-  const selectCreature = (creature: CreatureRecord, source: string, count = 1) => {
-    pendingFocus.current = 'target';
+  const selectCreature = (creature: CreatureRecord, source: string, count = 1, fromRoll = false) => {
+    pendingFocus.current = fromRoll ? 'rolled-target' : 'target';
     const additions = Array.from({ length: count }, () => newTarget(creature.id, source));
     setLineup((previous) => additions.reduce(appendTarget, previous));
     if (!domainOverseerKnown && creature.id === domainOverseer?.id) onRevealDomainOverseer?.();
@@ -434,7 +437,7 @@ export function PlayCombat({ initialKind = 'encounter', domainOverseer, domainOv
                 const id = resultRow(table, roll)?.next?.find((next) => creatureById.has(next.id))?.id;
                 const creature = id ? creatureById.get(id) : undefined;
                 const source = `${ENCOUNTER_TABLES[tableId]} ${table.dice} ${roll}`;
-                return creature ? () => selectCreature(creature, choice ? `D6 ${choice.roll} · ${source}` : source) : null;
+                return creature ? () => selectCreature(creature, choice ? `D6 ${choice.roll} · ${source}` : source, 1, true) : null;
               }} />
               <XRef id={tableId}>전체 {ENCOUNTER_TABLES[tableId]} 보기</XRef>
             </div>
@@ -450,7 +453,7 @@ export function PlayCombat({ initialKind = 'encounter', domainOverseer, domainOv
               <EncounterRoll key={customSet.id} customSetId={customSet.id} submitLabel="생물 선택" onResult={(roll) => () => {
                 const row = customSet.rows.find(({ min, max }) => min <= roll && roll <= max);
                 const creature = row ? creatureById.get(row.creatureId) : undefined;
-                if (creature) selectCreature(creature, `${customSet.name} D20 ${roll}`);
+                if (creature) selectCreature(creature, `${customSet.name} D20 ${roll}`, 1, true);
                 else setCustomGap(roll);
               }} />
               {customGap !== null && <div className="play-combat-table-choice" role="status">
