@@ -60,6 +60,7 @@ import {
 } from '../lib/play-domain';
 import { applyGearEffect, gearKey, isQuickUseEntry, undoStartingGear, type GearEffect, type PaperChange } from '../lib/play-inventory';
 import { carryPlayLight, lightRemaining, PLAY_LIGHT_SLOT, playSupplies, readPlayLight } from '../lib/play-light';
+import { PLAY_MINIONS_SLOT, readPlayMinions, type PlayMinion } from '../lib/play-minions';
 import { hasRestoreUndo } from '../lib/site-backup';
 import { SKILL_PRESETS_SLOT } from '../lib/play-skill';
 import {
@@ -556,6 +557,10 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
       if (outcome === 'victory' && combat.retreatId) {
         updateDomain({ retreats: (domain.retreats ?? []).filter(({ id }) => id !== combat.retreatId) });
       }
+      // Core p.93: a won fight clears the room, and the PC's Minions heal all their Health.
+      if (outcome === 'victory' && readPlayMinions(draft.slots).some(({ damage }) => damage > 0)) {
+        draft.write(draft.generation, PLAY_MINIONS_SLOT, (previous: PlayMinion[]) => previous.map((minion) => ({ ...minion, damage: 0 })), []);
+      }
     };
     if (edit) draft.commitRoll(save, playAction(`전투 결과 수정 · ${outcome === 'victory' ? '승리' : '전투 종료'}`), `combat/${encodeURIComponent(combatId)}/`);
     else save();
@@ -667,6 +672,8 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
       [PLAY_LIGHT_SLOT]: light && { remaining: light.remaining, included: [] },
       [PLAY_SESSION_SLOT]: carrySessionIntent(session),
       [LINGERING_ENTRY_SLOT]: carry ? ongoing.conditions : draft.slots[LINGERING_ENTRY_SLOT] ?? [],
+      // Minions last until destroyed (p.93), so they follow the PC into the next place.
+      [PLAY_MINIONS_SLOT]: readPlayMinions(draft.slots),
       ...(character ? { [PLAY_CHARACTER_SLOT]: character } : {}),
       ...(retreat ? {
         [RETREAT_RETURN_SLOT]: retreat.id, placeName: retreat.place, 'explore/revisit': true,

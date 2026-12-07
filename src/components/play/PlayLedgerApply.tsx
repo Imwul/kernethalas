@@ -32,7 +32,9 @@ export function PlayLedgerApply({ items, label = '장비 장부에 반영' }: { 
   const state = rows.map((row) => {
     const source = `${roomId}/${row.id}`;
     const matches = row.gear.kind === 'count' ? matchingGear(ledger, row.gear.name) : [];
-    const chosen = matches.find(({ id }) => targets[row.id] === id);
+    // A change that names its row (a Belt Check's slot) needs no choice between items of the same name.
+    const pinned = row.gear.kind === 'count' ? row.gear.itemId : undefined;
+    const chosen = matches.find(({ id }) => targets[row.id] === id) ?? (pinned ? matches.find(({ id }) => id === pinned) : undefined);
     const target = chosen ?? (matches.length === 1 ? matches[0] : undefined);
     // Uses already taken from the belt this place: linking them is the gear drawer's job, so nothing is debited twice.
     const quickUsed = row.gear.kind === 'count' && row.gear.amount < 0 && target
@@ -70,7 +72,7 @@ export function PlayLedgerApply({ items, label = '장비 장부에 반영' }: { 
               : missing ? <span className="play-ledger-apply-done">장부에 없음</span>
               : quickUsed ? <button type="button" className="btn ghost" onClick={openGear}>빠른 사용과 연결</button>
                 : <span className="play-ledger-apply-actions">
-                  {matches.length > 1 && <select aria-label={`${row.text}에 해당하는 품목`} value={targets[row.id] ?? ''}
+                  {matches.length > 1 && !(row.gear.kind === 'count' && row.gear.itemId && target?.id === row.gear.itemId) && <select aria-label={`${row.text}에 해당하는 품목`} value={targets[row.id] ?? ''}
                     onChange={(event) => setTargets((old) => ({ ...old, [row.id]: event.target.value }))}>
                     <option value="">품목 선택</option>
                     {matches.map((match) => <option key={match.id} value={match.id}>{match.name} · {GEAR_LOCATIONS[match.location]} · {match.count}</option>)}

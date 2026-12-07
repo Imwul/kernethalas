@@ -21,6 +21,48 @@ function stripLocalSource(): Plugin {
 }
 
 /**
+ * Pages load their scripts on first visit, but every stylesheet loads up front, in the order the source imports it
+ * (walking lazy `import()` calls in place, as if every page were loaded at once). Stylesheets that arrived with a
+ * page's script would land after app.css and flip which rule wins a tie, so the cascade stays the one the site was
+ * built against. main.tsx imports `virtual:ordered-styles` before the app and app.css.
+ */
+function orderedStyles(): Plugin {
+  const id = 'virtual:ordered-styles';
+  return {
+    name: 'ordered-styles',
+    resolveId(source) {
+      return source === id ? `\0${id}` : null;
+    },
+    async load(resolved) {
+      if (resolved !== `\0${id}`) return null;
+      const { existsSync, readFileSync, statSync } = await import('node:fs');
+      const { dirname, resolve } = await import('node:path');
+      const order: string[] = [];
+      const seen = new Set<string>();
+      const file = (base: string) => ['', '.tsx', '.ts', '/index.tsx', '/index.ts']
+        .map((suffix) => base + suffix).find((path) => existsSync(path) && statSync(path).isFile());
+      const IMPORT = /^\s*(?:import|export)\s+(?!type\b)(?:[^'";]*?\sfrom\s+)?['"](\.[^'"]+)['"]|\bimport\(\s*['"](\.[^'"]+)['"]\s*\)/gm;
+      const visit = (path: string) => {
+        if (seen.has(path)) return;
+        seen.add(path);
+        this.addWatchFile(path);
+        for (const match of readFileSync(path, 'utf8').matchAll(IMPORT)) {
+          const target = resolve(dirname(path), match[1] ?? match[2]);
+          if (target.endsWith('.css')) {
+            if (!order.includes(target)) order.push(target);
+          } else if (/\.tsx?$/.test(target) || !/\.\w+$/.test(target)) {
+            const next = file(target);
+            if (next) visit(next);
+          }
+        }
+      };
+      visit(resolve('src/App.tsx'));
+      return order.map((path) => `import ${JSON.stringify(path)};`).join('\n');
+    },
+  };
+}
+
+/**
  * After the build, write one HTML file per route (dist/ref/prone.html …) carrying that page's
  * title, description and link-preview tags. The SPA still boots from the same assets; the files
  * only make shared links and search results show the right page. Served via cleanUrls on Vercel.
@@ -36,7 +78,13 @@ function prerenderMeta(): Plugin {
     async closeBundle() {
       const { readFileSync, writeFileSync, mkdirSync } = await import('node:fs');
       const { dirname, join } = await import('node:path');
-      const { pageMeta, allRoutes, SITE_URL, SITE_NAME } = await import('./src/lib/meta');
+      // Vite's module runner loads the app's TypeScript (extensionless imports, JSON) the way the app build does,
+      // so the config itself imports nothing from src and Node's native config loader has nothing to object to.
+      const { runnerImport } = await import('vite');
+      const { module: meta } = await runnerImport<typeof import('./src/lib/meta')>('/src/lib/meta.ts', {
+        configFile: false, logLevel: 'error', root: process.cwd(),
+      });
+      const { pageMeta, allRoutes, SITE_URL, SITE_NAME } = meta;
       const base = readFileSync(join(outDir, 'index.html'), 'utf8');
       const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
       const render = (path: string) => {
@@ -151,6 +199,10 @@ self.addEventListener('fetch', (event) => {
 }
 
 export default defineConfig({
-  plugins: [react(), stripLocalSource(), prerenderMeta(), offlineWorker()],
+  plugins: [react(), orderedStyles(), stripLocalSource(), prerenderMeta(), offlineWorker()],
+  // React gets its own file: it changes far less often than the app, so a redeploy leaves it cached.
+  build: { rolldownOptions: { output: { codeSplitting: { groups: [
+    { name: 'react', test: /[\\/]node_modules[\\/](?:react|react-dom|scheduler)[\\/]/ },
+  ] } } } },
   test: { environment: 'node' },
 } as never);

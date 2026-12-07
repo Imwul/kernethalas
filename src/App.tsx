@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { pageMeta } from './lib/meta';
 import { Link, match, useLocation } from './lib/router';
 import { nav, useNav } from './lib/store';
@@ -9,19 +9,12 @@ import { ReferenceContext, type PreviewReference } from './components/ReferenceC
 import { ReferencePanel, type ReferenceFrame } from './components/ReferencePanel';
 import { ReadingSettings } from './components/ReadingSettings';
 import { Crest, IBeast, IBench, IDie, IDrawer, IPlan, IQuestion, IRecord, ISearch } from './components/icons';
+import { lazyView, RouteBoundary, RouteLoading } from './components/RouteBoundary';
 import { Home } from './views/Home';
-import { ReferenceIndex, ReferencePage } from './views/Reference';
-import { OracleIndex, OraclePage } from './views/Oracle';
-import { AtlasIndex, AtlasPage } from './views/Atlas';
-import { Rulings } from './views/Rulings';
-import { Workbench, Dock } from './views/Workbench';
-import { Sources } from './views/Sources';
-import { Bestiary } from './views/Bestiary';
-import { Play } from './views/Play';
-import { CampaignPlay } from './components/play/PlayCampaign';
 import { NotFound } from './views/NotFound';
 import { CATEGORY_LABEL } from './content';
 import type { SearchFilter } from './lib/search';
+import './styles/shell-play.css';
 
 const SECTIONS = [
   { to: '/ref', ko: '색인', short: '색인', icon: <IRecord /> },
@@ -31,6 +24,21 @@ const SECTIONS = [
   { to: '/rulings', ko: '판정 문답', short: '문답', icon: <IQuestion /> },
   { to: '/workbench', ko: '작업대', short: '작업대', icon: <IBench /> },
 ];
+
+// Every page but the home page loads its own code on first visit, so the first screen does not wait for the play desk.
+const ReferenceIndex = lazyView(() => import('./views/Reference'), 'ReferenceIndex');
+const ReferencePage = lazyView(() => import('./views/Reference'), 'ReferencePage');
+const OracleIndex = lazyView(() => import('./views/Oracle'), 'OracleIndex');
+const OraclePage = lazyView(() => import('./views/Oracle'), 'OraclePage');
+const AtlasIndex = lazyView(() => import('./views/Atlas'), 'AtlasIndex');
+const AtlasPage = lazyView(() => import('./views/Atlas'), 'AtlasPage');
+const Rulings = lazyView(() => import('./views/Rulings'), 'Rulings');
+const Workbench = lazyView(() => import('./views/Workbench'), 'Workbench');
+const Dock = lazyView(() => import('./views/Workbench'), 'Dock');
+const Sources = lazyView(() => import('./views/Sources'), 'Sources');
+const Bestiary = lazyView(() => import('./views/Bestiary'), 'Bestiary');
+const Play = lazyView(() => import('./views/Play'), 'Play');
+const CampaignPlay = lazyView(() => import('./components/play/PlayCampaign'), 'CampaignPlay');
 
 function route(path: string, onSearch: (q?: string) => void) {
   let m;
@@ -171,7 +179,9 @@ export function App() {
           </div>
         )}
         <main id="main" className="frame-main" tabIndex={-1}>
-          {route(path, openSearch)}
+          <RouteBoundary path={path}>
+            <Suspense fallback={<RouteLoading />}>{route(path, openSearch)}</Suspense>
+          </RouteBoundary>
           <footer className="footer">
             <span>
               비공식 팬 레퍼런스. <i>Ker Nethalas: Into the Midnight Throne — Gravebound Edition</i> © 2026 Blackoath Entertainment. 규칙 문장은 직접 쓴 한국어 요약이며 원본 룰북을 대체하지 않습니다.
@@ -183,7 +193,7 @@ export function App() {
         </main>
         {showDock && (
           <div className="frame-dock">
-            <Dock />
+            <Suspense fallback={null}><Dock /></Suspense>
           </div>
         )}
       </div>

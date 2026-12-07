@@ -17,6 +17,7 @@ import { TogglePanel } from './TogglePanel';
 import { DamageTypeGuide } from './DamageTypeGuide';
 import '../styles/damage-calculator.css';
 import { ChoiceButtons } from './ChoiceButtons';
+import { MinionDamageApply } from './MinionDamage';
 import { PhysicalDiceRoll } from './PhysicalDiceRoll';
 import { PhysicalSkillRoll, skillCheckSucceeded } from './PhysicalSkillRoll';
 
@@ -40,9 +41,14 @@ function readInteger(text: string, min: number): number | null {
   return /^[+-]?\d+$/.test(text.trim()) && Number.isSafeInteger(value) && value >= min ? value : null;
 }
 
-export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCritical, pc = false, confirmedFirst = false, attack, fixed, corrupting = false }: {
+export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCritical, pc = false, confirmedFirst = false, attack, fixed, corrupting = false,
+  npcAttacker = false, minionId }: {
   /** The attacker carries the Corrupting Influence: 5+ damage in one attack calls for Resolve. */
   corrupting?: boolean;
+  /** A creature attacks another creature (the PC's Minion or an enemy): the PC's own damage rules stay out. */
+  npcAttacker?: boolean;
+  /** The defender is this Minion of the PC's: the damage can be applied to its Health. */
+  minionId?: string;
   impact?: Impact;
   unlocatedArmor: number | null;
   defenses?: ReturnType<typeof creatureDefenses>;
@@ -104,7 +110,7 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
   const reactions = { ...listedDamageReactions(damageType ?? '', magical, defenses), ...ownReactions, ...reactionOverrides };
   // The PC's own hit in play: Hexmancer “Unescapable Curse” +1 against a Cursed target (p.40),
   // Wrathspawn “Vicious Warrior” heals 1 Wound whenever the PC deals damage (p.58).
-  const pcAttacking = !pc && !!attack && !!player;
+  const pcAttacking = !pc && !npcAttacker && !!attack && !!player;
   // Core p.81: the PC picks the die from their own pool (highest first); a creature picks only when the types differ.
   const pickOwn = !!attack?.dice && poolDieCount(attack.dice) > 1 && (pcAttacking || new Set(attack.types ?? []).size > 1);
   const curseFeature = pcAttacking && player.mastery.has('Unescapable Curse');
@@ -203,7 +209,7 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
               { value: 1, label: '일반 명중' }, { value: 2, label: '치명타 ×2' }, { value: 3, label: '특수 치명타 ×3' },
             ]} />
             {critImmune && critical > 1 && <p className="damage-note">이 도메인의 적은 Critical Strike에 면역이라 배수를 적용하지 않습니다 (Tough).</p>}
-            {!pc && critical > 1 && <PerkNote perk="Precision Striker">치명타 피해를 다시 굴릴 수 있습니다.</PerkNote>}
+            {!pc && !npcAttacker && critical > 1 && <PerkNote perk="Precision Striker">치명타 피해를 다시 굴릴 수 있습니다.</PerkNote>}
             <label className="field"><span>대상 부위 Armor</span>
               <input value={armorText} onChange={(event) => setArmorOverride(event.target.value)} disabled={bypass}
                 inputMode="numeric" aria-invalid={!bypass && armorText !== '' && armor === null || undefined} placeholder="직접 입력" />
@@ -275,6 +281,9 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
       {pc && <PcDamageApplication amount={incomingAmount} type={confirmed ? null : damageType}
         restored={!confirmed && !invalid && result?.restored ? result.amount : null} />}
       {pc && corrupting && incomingAmount !== null && incomingAmount >= 5 && <CorruptingCheck amount={incomingAmount} />}
+      {!pc && minionId && <MinionDamageApply minionId={minionId}
+        amount={!confirmed && !invalid && result?.restored ? result.amount : incomingAmount}
+        restored={!confirmed && !invalid && !!result?.restored} />}
       {(!confirmed || (pc && !confirmedFirst)) && (
         <div className="damage-refs">
           {!confirmed && <><XRef id="damage-pool" /><XRef id="damage-types" /><XRef id="vulnerability">피해 반응</XRef></>}

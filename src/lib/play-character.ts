@@ -7,6 +7,7 @@ import { SKILL_GROWTH_SLOT, type GrowthSkill } from './skill-growth';
 import { CarriedGearContext, gearCheckRules, gearEffects, gearMaxBonus } from './play-gear-effects';
 import { activeItemEffects, ITEM_EFFECTS_SLOT } from './item-use';
 import { placeNumber, readItemEffects } from './play-item-effects';
+import { minionReservedAether, PLAY_MINIONS_SLOT, readPlayMinions, type PlayMinion } from './play-minions';
 
 /**
  * What the player copies once from the paper sheet: name, level, XP, main weapon, defense, Masteries,
@@ -61,6 +62,8 @@ export type PlayCharacter = {
   perks?: string[];
   /** Ability Points beyond level + 1 (Gloomheart Seed). */
   bonusPoints?: number;
+  /** Ability Points given up with the abilities lost to Forgiving Death (p.87): they do not come back to spend. */
+  forfeitedPoints?: number;
   /** Weapon Master “Dedication” (p.54): the weapon table entry chosen once, e.g. 'Longsword'. */
   dedication?: string;
 };
@@ -89,7 +92,7 @@ const isName = (value: unknown) => typeof value === 'string' && value.trim().len
 
 export function isPlayCharacter(value: unknown): value is PlayCharacter {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const { name, level, xp, weapon, defense, masteries, amulet, goals, completedGoals, exhaustion, rotStage, sanity, sanityMax, madness, perks, vitals, bonusPoints, dedication, ...rest } = value as Record<string, unknown>;
+  const { name, level, xp, weapon, defense, masteries, amulet, goals, completedGoals, exhaustion, rotStage, sanity, sanityMax, madness, perks, vitals, bonusPoints, forfeitedPoints, dedication, ...rest } = value as Record<string, unknown>;
   if (Object.keys(rest).length) return false;
   if (name !== undefined && !(typeof name === 'string' && name.length <= 40)) return false;
   if (level !== undefined && !isLevel(level)) return false;
@@ -100,6 +103,7 @@ export function isPlayCharacter(value: unknown): value is PlayCharacter {
   if (sanity !== undefined && !(Number.isSafeInteger(sanity) && Math.abs(sanity as number) <= 999)) return false;
   if (sanityMax !== undefined && !isCount(sanityMax, 999)) return false;
   if (bonusPoints !== undefined && !isCount(bonusPoints, 99)) return false;
+  if (forfeitedPoints !== undefined && !isCount(forfeitedPoints, 99)) return false;
   if (dedication !== undefined && !isName(dedication)) return false;
   if (vitals !== undefined && !(!!vitals && typeof vitals === 'object' && !Array.isArray(vitals)
     && Object.entries(vitals).every(([key, score]) => VITAL_FIELDS.some((field) => field === key)
@@ -121,10 +125,11 @@ export function isPlayCharacter(value: unknown): value is PlayCharacter {
     && (amulet === undefined || !masteries.some(({ id }) => id === (amulet as CharacterMastery).id));
 }
 
-/** Ability Points: two at creation, one more per level (pp.21, 62). */
+/** Ability Points: two at creation, one more per level (pp.21, 62), less any given up to Forgiving Death. */
 export function abilityPoints(character: PlayCharacter) {
   const used = (character.masteries ?? []).reduce((total, { tier }) => total + tier, 0) + (character.amulet?.tier ?? 0);
-  const total = character.level === undefined ? undefined : character.level + 1 + (character.bonusPoints ?? 0);
+  const total = character.level === undefined ? undefined
+    : character.level + 1 + (character.bonusPoints ?? 0) - (character.forfeitedPoints ?? 0);
   return { used, total, left: total === undefined ? undefined : total - used };
 }
 
@@ -140,6 +145,8 @@ export type SurvivorSnapshot = {
     entryConditions: LingeringCondition[];
     recordedConditions?: LingeringCondition[] | null;
     pendingGrowth: GrowthSkill[];
+    /** The previous survivor's Minions, restored if the new survivor is undone. */
+    minions?: PlayMinion[];
   };
 };
 
@@ -240,8 +247,9 @@ export function usePlayCharacter() {
   // Worn gear raising a maximum (Sanity, Health, Toughness, Aether) adds to the maximum written on the sheet.
   // Madness result 3 lowers maximum Toughness by 1 each time (p.91).
   const gearBonus = gearMaxBonus(gearRules);
-  // Sustained abilities hold part of maximum Aether while they last.
-  const reserved = readPlayOngoing(play.slots).abilities.reduce((total, { reserved: held }) => total + (held ?? 0), 0);
+  // Sustained abilities hold part of maximum Aether while they last; so does every Minion until it is gone.
+  const reserved = readPlayOngoing(play.slots).abilities.reduce((total, { reserved: held }) => total + (held ?? 0), 0)
+    + minionReservedAether(readPlayMinions(play.slots));
   const maxBonus = { ...gearBonus, toughness: gearBonus.toughness - madnessEffects(character.madness).toughnessMax, aether: gearBonus.aether - reserved };
   const presets = (play.slots[SKILL_PRESETS_SLOT] as Record<string, number> | undefined) ?? EMPTY_PRESETS;
   const write = <T>(slot: string, value: T) => play.write<T | undefined>(play.generation, slot, value, undefined);
@@ -264,6 +272,8 @@ export function usePlayCharacter() {
     /** Maximum Sanity including worn gear, when the sheet maximum is known. */
     sanityMax: character.sanityMax === undefined ? undefined : character.sanityMax + maxBonus.sanity,
     maxBonus,
+    /** The part of maxBonus.aether held by Sustained abilities and Minions rather than added by gear. */
+    reservedAether: reserved,
     madness: madnessEffects(character.madness),
     hasPerk: (perk: (typeof PERKS)[number]) => !!character.perks?.includes(perk),
     /** Rules switched on by gear in the ledger (Third Eye, Blank Diary, ...). */
@@ -295,6 +305,7 @@ export function usePlayCharacter() {
       write(LINGERING_RECORDED_SLOT, null);
       write(SKILL_GROWTH_SLOT, []);
       write(ITEM_EFFECTS_SLOT, []);
+      write(PLAY_MINIONS_SLOT, []);
     },
     snapshot(): SurvivorSnapshot {
       return { character, presets, continuity: {
@@ -304,6 +315,7 @@ export function usePlayCharacter() {
         entryConditions: (play.slots[LINGERING_ENTRY_SLOT] as LingeringCondition[] | undefined) ?? [],
         recordedConditions: (play.slots[LINGERING_RECORDED_SLOT] as LingeringCondition[] | undefined) ?? null,
         pendingGrowth: (play.slots[SKILL_GROWTH_SLOT] as GrowthSkill[] | undefined) ?? [],
+        minions: readPlayMinions(play.slots),
       } };
     },
     restore({ character: previous, presets: previousPresets, continuity }: SurvivorSnapshot) {
@@ -316,6 +328,7 @@ export function usePlayCharacter() {
       write(LINGERING_ENTRY_SLOT, continuity.entryConditions);
       write(LINGERING_RECORDED_SLOT, continuity.recordedConditions ?? null);
       write(SKILL_GROWTH_SLOT, continuity.pendingGrowth);
+      if (continuity.minions) write(PLAY_MINIONS_SLOT, continuity.minions);
     },
     recordMadnessTiming(result: 4 | 7) {
       write(MADNESS_TIMING_SLOT, [...madnessTiming, { result, previousLines: room.lineIds }]);
@@ -328,6 +341,13 @@ export function usePlayCharacter() {
         else vitals[key] = Math.max(0, Math.min(999, value)) - (room.vitals?.[key] ?? 0);
         return { ...previous, vitals };
       }, EMPTY_CHARACTER);
+    },
+    /** Sets the current Sanity shown now; this place's records and spent temporary Sanity stay on top of the stored one. */
+    setSanity(value: number) {
+      const tempSanity = character.vitals?.tempSanity ?? 0;
+      const absorbed = room.sanity < 0 ? Math.min(tempSanity, -room.sanity) : 0;
+      play.write(play.generation, PLAY_CHARACTER_SLOT, (previous: PlayCharacter) =>
+        ({ ...previous, sanity: Math.max(0, Math.min(999, value)) - room.sanity - absorbed }), EMPTY_CHARACTER);
     },
     /** Stores the sheet maximum without gear, so worn gear keeps adding on top. */
     setVitalMax(key: 'health' | 'toughness' | 'aether', shown: number | undefined) {

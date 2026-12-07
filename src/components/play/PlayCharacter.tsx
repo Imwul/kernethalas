@@ -18,10 +18,13 @@ import { StatusIcon } from '../StatusIcon';
 import { PlayExhaustion } from './PlayExhaustion';
 import { PlaySanity } from './PlaySanity';
 import { PlayVitals } from './PlayVitals';
+import { PlayMinionAdd, PlayMinionRoster } from './PlayMinions';
 import { PlayItemUse } from './PlayItemUse';
 import { PlayLedgerApply } from './PlayLedgerApply';
+import { PlayForgivingDeath, type ForgivenDeath } from './PlayForgivingDeath';
 import { CHARACTER_LOG_SLOT } from '../../lib/play-character';
 import type { PaperChange } from '../../lib/play-inventory';
+import { playAction } from '../../lib/play-roll-history';
 import '../../styles/edge-toggle.css';
 import '../../styles/play-character.css';
 
@@ -198,6 +201,7 @@ function CharacterSheet({ onCreate }: { onCreate?: () => void }) {
       <div className="play-character-section" hidden={section !== 'state'} role="group" aria-label="상태">
         {onCreate && <DeathCheck onCreate={onCreate} />}
         <PlayVitals />
+        <PlayDraftScope name="character-minions"><CharacterMinions /></PlayDraftScope>
         <PlayItemUse />
         <GearEffectList />
         <PlayExhaustion />
@@ -208,6 +212,14 @@ function CharacterSheet({ onCreate }: { onCreate?: () => void }) {
       <div className="play-character-section" hidden={section !== 'goals'}><PersonalGoals /><Perks /></div>
     </section>
   );
+}
+
+/** The PC's Minions between fights, and a manual entry for a Minion raised on paper or by an item (a Thorn Dagger fragment). */
+function CharacterMinions() {
+  return <>
+    <PlayMinionRoster />
+    <TogglePanel className="minion-add-panel" label="소환수 직접 추가"><PlayMinionAdd /></TogglePanel>
+  </>;
 }
 
 /** Section tabs that double as the character's at-a-glance status. */
@@ -508,6 +520,8 @@ function DeathCheck({ onCreate }: { onCreate: () => void }) {
   const campaignId = usePlayCampaignId();
   const commit = usePlayRoll();
   const [manual, setManual] = useState(false);
+  const [forgiving, setForgiving] = useState(false);
+  const [forgiven, setForgiven] = useState<ForgivenDeath | null>(null);
   const [buried, setBuried] = useState<{ entry: FallenSurvivor; survivor: SurvivorSnapshot } | null>(null);
   if (!pc || !play) return null;
   const { character } = pc;
@@ -515,6 +529,16 @@ function DeathCheck({ onCreate }: { onCreate: () => void }) {
   const auto = pc.vitals.health === 0 && !pc.gear.echo ? 'Health 0'
     : pc.exhaustion !== undefined && pc.exhaustion >= 21 ? 'Exhaustion 21 이상'
     : pc.madness.dead ? '광기 (결과 1)' : character.rotStage === 8 ? '부패병 8단계' : null;
+  // Forgiving Death (optional, p.87) heals the survivor; Exhaustion 21+ and the Rot's last stage would still kill them.
+  const lasting = pc.exhaustion !== undefined && pc.exhaustion >= 21 ? 'Exhaustion 21 이상' : character.rotStage === 8 ? '부패병 8단계' : null;
+  const forgivable = !lasting;
+  const forgive = (done: ForgivenDeath) => {
+    setForgiven(done);
+    setForgiving(false);
+    setManual(false);
+  };
+  const forgivingToggle = (className: string) => <button type="button" className={className} aria-expanded={forgiving}
+    onClick={() => setForgiving((open) => !open)}>관대한 죽음 (선택 규칙)</button>;
   const bury = (cause: string) => {
     const entry: FallenSurvivor = {
       id: crypto.randomUUID(), name: character.name ?? '이름 없음', level: character.level ?? 1, cause,
@@ -546,14 +570,36 @@ function DeathCheck({ onCreate }: { onCreate: () => void }) {
       </div>
     );
   }
+  if (forgiven) {
+    return (
+      <div className="play-alert" role="status">
+        <p className="play-alert-title">관대한 죽음 적용{character.name ? ` · ${character.name}` : ''} · 계속 탐험합니다</p>
+        <p className="play-exhaustion-note">{forgiven.text}</p>
+        {forgiven.inCombat && <p className="play-exhaustion-note">적은 쓰러진 생존자에게 흥미를 잃고 떠났습니다. 조우·전투에서 ‘전투만 마치기’로 전투를 끝내면 방이 정리됩니다.</p>}
+        <div className="play-character-node-actions">
+          <button type="button" className="btn ghost" onClick={() => setForgiven(null)}>닫기</button>
+          <button type="button" className="linkbtn" onClick={() => {
+            commit(() => {
+              pc.restore({ character: forgiven.character, presets: pc.presets });
+              play.write(play.generation, CHARACTER_LOG_SLOT, (previous: PaperChange[]) => previous.filter(({ id }) => id !== forgiven.lineId), []);
+            }, playAction('관대한 죽음 되돌리기'));
+            setForgiven(null);
+          }}>되돌리기</button>
+        </div>
+      </div>
+    );
+  }
   if (character.level === undefined && !character.masteries?.length) return null;
   return auto ? (
     <div className="play-alert is-danger" role="alert">
       <p className="play-alert-title status-label"><StatusIcon kind="death" />사망 · {auto}</p>
       <div className="play-character-node-actions">
         <button type="button" className="btn primary" onClick={() => bury(auto)}>사망 기록 · 새 생존자로</button>
+        {forgivable && forgivingToggle('btn ghost')}
         <span className="play-exhaustion-note">값이 잘못됐다면 아래에서 고치세요.</span>
       </div>
+      {forgivable && forgiving && <PlayForgivingDeath onForgiven={forgive} />}
+      {lasting && <p className="play-exhaustion-note">관대한 죽음(선택 규칙)으로 회복해도 {lasting} 상태는 남으므로 고를 수 없습니다.</p>}
     </div>
   ) : (
     <div className="play-character-death">
@@ -562,6 +608,8 @@ function DeathCheck({ onCreate }: { onCreate: () => void }) {
       {manual && <div className="creator-filter-chips" role="group" aria-label="사망 원인">
         {CAUSES.map((cause) => <button key={cause} type="button" onClick={() => bury(cause)}>{cause}</button>)}
       </div>}
+      {manual && forgivingToggle('linkbtn')}
+      {manual && forgiving && <PlayForgivingDeath onForgiven={forgive} />}
     </div>
   );
 }

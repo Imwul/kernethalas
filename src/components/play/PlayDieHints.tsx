@@ -1,4 +1,5 @@
 import type { MouseEvent } from 'react';
+import '../../styles/dice-entry.css';
 
 export function PlayDieHint({ dice, sides }: { dice: string; sides?: number }) {
   return (

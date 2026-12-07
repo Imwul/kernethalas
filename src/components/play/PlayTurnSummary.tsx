@@ -61,7 +61,7 @@ function EncounterOptions({ target, onMastery }: {
 }
 
 /** The fight at a glance: shortcuts into the combat card and the PC's best options against the selected enemy. */
-export function PlayTurnSummary({ selected, belt, onAttack, onEnemyAction, onBelt, onMastery, onFlee }: {
+export function PlayTurnSummary({ selected, belt, onAttack, onEnemyAction, onBelt, onMastery, onFlee, minions = [], onMinions }: {
   selected?: Target;
   belt: readonly GearItem[];
   onAttack: () => void;
@@ -69,6 +69,9 @@ export function PlayTurnSummary({ selected, belt, onAttack, onEnemyAction, onBel
   onBelt?: () => void;
   onMastery: () => void;
   onFlee: () => void;
+  /** The PC's Minions still standing; they act in the PC's turn (p.93). */
+  minions?: readonly { label: string; health: number | null; max: number | null }[];
+  onMinions?: () => void;
 }) {
   const beltLabel = belt.slice(0, 3).map(({ name, count }) => `${name} ×${count}`).join(' · ');
 
@@ -78,10 +81,13 @@ export function PlayTurnSummary({ selected, belt, onAttack, onEnemyAction, onBel
         적 행동 {selected.creature.actionDice ?? 'D6'}</button>}
       {selected && <button className="btn ghost" type="button" onClick={onAttack}>PC 공격</button>}
       <button className="btn ghost" type="button" onClick={onMastery}>Mastery 열기</button>
+      {minions.length > 0 && onMinions && <button className="btn ghost" type="button" onClick={onMinions}>소환수 행동</button>}
       {onBelt && <button className="btn ghost" type="button" onClick={onBelt}>벨트 확인{belt.length > 0 && ` (${belt.length})`}</button>}
       <button className="btn ghost" type="button" onClick={onFlee}>전투 도주 열기</button>
     </div>
     {beltLabel && <p className="play-turn-belt">벨트 · {beltLabel}{belt.length > 3 && ` 외 ${belt.length - 3}종`}</p>}
+    {minions.length > 0 && <p className="play-turn-belt">소환수 · {minions.map(({ label, health, max }, index) => <span key={label}>
+      {index > 0 && ' · '}<span lang="en">{label}</span> {health ?? '?'}{max !== null && `/${max}`}</span>)}</p>}
     {selected && <EncounterOptions target={selected} onMastery={onMastery} />}
   </section>;
 }

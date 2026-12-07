@@ -198,7 +198,8 @@ export function PlayInventory({ state, changes, roomId }: {
           const posted = postedBySource.get(source);
           const changedAfterPosting = posted && posted.reason !== text;
           const matches = gear.kind === 'count' ? matchingGear(ledger, gear.name) : [];
-          const chosen = matches.find(({ id: itemId }) => targets[id] === itemId);
+          const pinned = gear.kind === 'count' ? gear.itemId : undefined;
+          const chosen = matches.find(({ id: itemId }) => targets[id] === itemId) ?? (pinned ? matches.find(({ id: itemId }) => itemId === pinned) : undefined);
           const countItem = chosen ?? (matches.length === 1 ? matches[0] : null);
           const accounted = !posted && countItem && gear.kind === 'count' && gear.amount < 0
             ? availableQuickUses(ledger, roomId, countItem.id, -gear.amount) : [];
@@ -209,7 +210,7 @@ export function PlayInventory({ state, changes, roomId }: {
             </span>}{changedAfterPosting && <span className="play-gear-integrity">장부에 반영한 값 · {posted.reason}</span>}
               {!!posted?.linkedQuickUses?.length && <span className="play-gear-integrity">기존 사용 {posted.linkedQuickUses.length}개 연결</span>}
             </div>
-            {!posted && matches.length > 1 && <select aria-label={`${text}에 해당하는 품목`} value={chosen?.id ?? ''}
+            {!posted && matches.length > 1 && !(pinned && chosen?.id === pinned) && <select aria-label={`${text}에 해당하는 품목`} value={chosen?.id ?? ''}
               onChange={(event) => setTargets((old) => ({ ...old, [id]: event.target.value }))}>
               <option value="">품목 선택</option>
               {matches.map((item) => <option value={item.id} key={item.id}>{item.name} · {GEAR_LOCATIONS[item.location]} · {item.count}</option>)}

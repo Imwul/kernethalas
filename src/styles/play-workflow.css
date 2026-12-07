@@ -1,11 +1,3 @@
-.oracle-instrument-entry {
-  display: grid;
-  min-width: 0;
-  gap: var(--s3);
-}
-
-.play-die-hint,
-.play-zero-key.btn { display: none; }
 .play-desk[data-physical-first] .play-die-hint {
   display: block;
   color: var(--ink-2);

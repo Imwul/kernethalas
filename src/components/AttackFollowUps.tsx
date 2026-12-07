@@ -4,8 +4,9 @@ import {
   ATTACK_FOLLOW_UP_TABLES, attackFollowUpModifier, isAttackFollowUp,
   type AttackFollowUp, type AttackFollowUpKind, type AttackFollowUpStatus,
 } from '../lib/attack-follow-ups';
-import { usePlayDraft, usePlayDraftScope, usePlayRoll } from '../lib/play-draft';
+import { PlayDraftScope, usePlayDraft, usePlayDraftScope, usePlayRoll } from '../lib/play-draft';
 import { playAction } from '../lib/play-roll-history';
+import { BeltCheck } from './BeltCheck';
 import { XRef } from './bits';
 import { JournalRoll } from './LootJournal';
 import '../styles/attack-follow-ups.css';
@@ -85,6 +86,10 @@ export function AttackFollowUpRoll({ kind, exchangeId, side, targetName }: {
       </fieldset> : !ledger.readOnly && <JournalRoll tableId={tableId} label={label} value={null} once
         fieldKey={`attack-follow-up:${side}:${exchangeId}:${kind}`}
         onValue={(value) => ledger.record(exchangeId, { kind, value, targetId: ledger.targetId, targetName })} />}
+      {/* PC fumble 4 (p.79): a Belt Check, or 1 Piercing without a Belt. */}
+      {kind === 'pc-fumble' && record?.value === 4 && !ledger.readOnly && <PlayDraftScope name={`belt-${exchangeId}`}>
+        <BeltCheck noBelt="piercing" applyId={`belt-fumble-${exchangeId}`} />
+      </PlayDraftScope>}
       <XRef id={tableId}>전체 표 보기</XRef>
     </div>
   );

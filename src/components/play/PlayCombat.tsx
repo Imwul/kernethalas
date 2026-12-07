@@ -26,6 +26,8 @@ import { PlayDamageComparison } from './PlayDamageComparison';
 import { PlayDiscoveryMode } from './PlayDiscovery';
 import { PlayFlee } from './PlayFlee';
 import { PlayMastery } from './PlayMastery';
+import { PlayMinionRoster, PlayMinionTurn } from './PlayMinions';
+import { usePlayMinions } from '../../lib/use-play-minions';
 import { PlayStrip, PlayStripPane, stripPaneId, type StripItem } from './PlayPanels';
 import { PlayTargetAllocation } from './PlayTargetAllocation';
 import { PlayTurnSummary } from './PlayTurnSummary';
@@ -35,8 +37,8 @@ import { ChoiceButtons, type Choice } from '../ChoiceButtons';
 
 type EncounterTable = 't-encounter-a' | 't-encounter-b' | 't-overseer';
 type EncounterMethod = 'encounter' | EncounterTable | 'search' | 'custom';
-type CombatTargetStatus = 'defeated' | 'left';
-type CombatTool = 'start' | 'allocation' | 'compare' | 'flee' | 'mastery';
+type CombatTargetStatus = 'defeated' | 'left' | 'dominated';
+type CombatTool = 'start' | 'allocation' | 'compare' | 'flee' | 'mastery' | 'minions';
 
 interface Target {
   id: string;
@@ -205,6 +207,8 @@ export function PlayCombat({ initialKind = 'encounter', domainOverseer, domainOv
   const [toolPanes, setToolPanes] = usePlayDraftState<Record<string, CombatTool | null>>('tool-panes', {});
   const [startOrder, setStartOrder] = usePlayDraftState<Record<string, string>>('start-order', {});
   const toolStrip = useId();
+  const roster = usePlayMinions();
+  const [minionActor, setMinionActor] = usePlayDraftState('minion-actor', '');
   const selectedCard = useRef<CreatureCombatHandle>(null);
   const methodInput = useRef<HTMLButtonElement>(null);
   const combatHeading = useRef<HTMLHeadingElement>(null);
@@ -273,18 +277,37 @@ export function PlayCombat({ initialKind = 'encounter', domainOverseer, domainOv
       : { ...previous, [`${toolKey}:settled`]: 'start', ...((previous[toolKey] ?? 'start') === 'start' ? { [toolKey]: null } : {}) });
   }, [setStartOrder, setToolPanes, toolKey]);
   const fighting = !finished && !fled && activeTargets.length > 0;
+  const minionItem: StripItem<CombatTool>[] = roster.minions.length ? [{ id: 'minions', label: '소환수', badge: String(roster.alive.length) }] : [];
   const toolItems: StripItem<CombatTool>[] = selected ? [
     { id: 'start', label: '조우 시작', badge: order },
     { id: 'allocation', label: '적 배분' },
     ...(activeTargets.length > 1 ? [{ id: 'compare' as const, label: '피해 비교' }] : []),
     { id: 'mastery', label: 'Mastery·마법' },
+    ...minionItem,
     ...(fighting ? [{ id: 'flee' as const, label: '도주' }] : []),
-  ] : [{ id: 'mastery', label: 'Mastery·마법' }];
+  ] : [{ id: 'mastery', label: 'Mastery·마법' }, ...minionItem];
+  // Mindbinder “Dominate” (p.44): the enemy leaves the fight and joins the roster, holding the ability's Sustained Aether.
+  const dominate = (targetId: string, hold: { id: string; name: string; reserved: number }) => {
+    const target = targets.find(({ id }) => id === targetId);
+    if (!target || target.creature.group === 'overseer') return null;
+    const label = roster.summon(target.creatureId, hold, true);
+    if (label) setLineup((previous) => ({ ...previous, targets: previous.targets.map((item) => item.id === targetId ? { ...item, status: 'dominated' } : item) }));
+    return label;
+  };
+  const enemiesForMinions = selected && !selected.status ? [selected, ...activeTargets.filter(({ id }) => id !== selected.id)] : activeTargets;
   const masteryPane = (
     <PlayStripPane prefix={toolStrip} id="mastery" open={tool === 'mastery'}>
       <PlayDraftScope name="mastery">
-        <PlayMastery targets={selected && !selected.status ? [selected, ...activeTargets.filter((target) => target.id !== selected.id)] : activeTargets}
-          onSheetChange={onMasterySheetChange} onJournalChange={onMasteryJournalChange} />
+        <PlayMastery targets={enemiesForMinions}
+          onSheetChange={onMasterySheetChange} onJournalChange={onMasteryJournalChange} onDominate={fighting ? dominate : undefined} />
+      </PlayDraftScope>
+    </PlayStripPane>
+  );
+  const minionPane = roster.minions.length > 0 && (
+    <PlayStripPane prefix={toolStrip} id="minions" open={tool === 'minions'}>
+      <PlayDraftScope name="minions">
+        <PlayMinionRoster heading={false} onAct={fighting ? setMinionActor : undefined} />
+        {fighting && <PlayMinionTurn targets={enemiesForMinions} selectedId={selected?.id} actorId={minionActor} onActor={setMinionActor} />}
       </PlayDraftScope>
     </PlayStripPane>
   );
@@ -331,11 +354,12 @@ export function PlayCombat({ initialKind = 'encounter', domainOverseer, domainOv
         onChange={(event) => {
           const status = event.target.value;
           setLineup((previous) => ({ ...previous, targets: previous.targets.map((item) => item.id === target.id
-            ? { ...item, status: status === 'defeated' || status === 'left' ? status : undefined } : item) }));
+            ? { ...item, status: status === 'defeated' || status === 'left' || status === 'dominated' ? status : undefined } : item) }));
         }}>
         <option value="">교전 중</option>
         <option value="defeated">처치</option>
         <option value="left">이탈</option>
+        {target.status === 'dominated' && <option value="dominated">지배 · 소환수</option>}
       </select>
     </label>
   );
@@ -474,7 +498,8 @@ export function PlayCombat({ initialKind = 'encounter', domainOverseer, domainOv
       {fighting && <PlayDraftScope key={roundScope} name={roundScope}>
         <PlayTurnSummary selected={selected?.status ? undefined : selected} belt={belt}
           onAttack={() => selectedCard.current?.openPcAttack()} onEnemyAction={() => selectedCard.current?.openEnemyAction()} onBelt={onOpenBelt}
-          onMastery={() => openTool('mastery')} onFlee={() => openTool('flee')} />
+          onMastery={() => openTool('mastery')} onFlee={() => openTool('flee')}
+          minions={roster.alive.map(({ label, health, max }) => ({ label, health, max }))} onMinions={() => openTool('minions')} />
         <CombatLingeringAlert />
       </PlayDraftScope>}
       <div className="play-combat-toolbox">
@@ -498,6 +523,7 @@ export function PlayCombat({ initialKind = 'encounter', domainOverseer, domainOv
           </PlayDraftScope>
         </>}
         {masteryPane}
+        {minionPane}
         {fighting && <PlayStripPane prefix={toolStrip} id="flee" open={tool === 'flee'}>
           <PlayDraftScope key={`flee-${lineup.encounterId}`} name={`flee-${lineup.encounterId}`}>
             <PlayFlee onFlee={() => onFlee(activeTargets.map(({ creature }) => creature), targets.map(({ creature }) => creature))} />

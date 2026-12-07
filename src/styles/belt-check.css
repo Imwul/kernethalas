@@ -1,0 +1,35 @@
+/* A Belt Check: the Belt's four slots from the gear ledger, the D4, and what it breaks. */
+.belt-check { display: grid; gap: var(--s2); min-inline-size: 0; font: 14px/1.55 var(--f-ui); }
+.belt-check .xref { justify-self: start; }
+.belt-check p { margin: 0; }
+/* Korean text takes the body face element by element (app.css), so the UI face is set on the text itself. */
+.belt-check :where(p, li, span, strong) { font-family: var(--f-ui); }
+
+.belt-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.belt-slots li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  min-inline-size: 0;
+  padding: 6px var(--s2);
+  border: 1px solid var(--rule-soft);
+  background: var(--paper);
+}
+.belt-slots li[data-hit] { border-color: var(--oxblood-ink); background: var(--bone-2); }
+.belt-slot-no { flex: none; color: var(--copper-ink); font: 700 13px/1.4 var(--f-mono); }
+.belt-slot-item { min-inline-size: 0; overflow-wrap: anywhere; }
+.belt-slot-empty { color: var(--ink-2); }
+.belt-slots li[data-hit] .belt-slot-item { font-weight: 700; }
+
+.belt-missing { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.belt-missing .btn[aria-pressed='true'] { border-color: var(--copper-ink); background: var(--copper-wash); }
+.belt-note { color: var(--ink-2); font-size: 13px; }
+.belt-result strong { color: var(--oxblood-ink); }
+.belt-damage { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }

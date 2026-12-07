@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { creatureById, creatures } from '../src/content/entries/creatures';
 import { creatureActionKo } from '../src/content/creature-actions';
 import {
-  creatureAttackDamage, creatureAttackPool, creaturePenetration, formatAttackDamage, poolDieCount,
+  creatureAttackDamage, creatureAttackPool, creaturePenetration, damageBonusText, formatAttackDamage, poolDieCount,
 } from '../src/lib/creature-combat';
 import { withDamageBonuses } from '../src/lib/damage-pool';
 
@@ -61,6 +61,18 @@ describe('Level Adaptation on action damage', () => {
     expect(withDamageBonuses([['Fire', '2D6']], ['+D6+2']).damage).toEqual([['Fire', '2D6'], ['Fire', 'D6+2']]);
     expect(withDamageBonuses([['Necrotic', 2]], ['+1']).damage).toEqual([['Necrotic', 3]]);
     expect(withDamageBonuses([], ['+D6'])).toEqual({ damage: [], applied: [] });
+  });
+
+  it('adds a die that names its type and source with that type, and labels it by its own source', () => {
+    const necrolord = '+D6 Necrotic (Necrolord)';
+    expect(withDamageBonuses([['Fire', 'D4']], ['+D6', necrolord]))
+      .toEqual({ damage: [['Fire', 'D4'], ['Fire', 'D6'], ['Necrotic', 'D6']], applied: ['+D6', necrolord] });
+    expect(withDamageBonuses([['Fire', 'D4']], ['+D6 Mud']).applied).toEqual([]);
+    expect(damageBonusText(['+D6'])).toBe('레벨 적응 +D6');
+    expect(damageBonusText([necrolord])).toBe(necrolord);
+    expect(damageBonusText(['+D6', necrolord])).toBe(`레벨 적응 +D6, ${necrolord}`);
+    expect(formatAttackDamage({ dice: 'D6+D6', mod: 0, type: 'Necrotic', bonuses: [necrolord] }))
+      .toBe('D6+D6 Necrotic · +D6 Necrotic (Necrolord) 포함 · 가장 높은 눈');
   });
 });
 

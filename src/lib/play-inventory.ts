@@ -21,7 +21,8 @@ export interface GearItem {
 }
 
 export type GearEffect =
-  | { kind: 'count'; name: string; amount: number; weight?: GearWeight }
+  /** itemId pins the row when several items share the name (e.g. the Belt's potion, not the one in the pack). */
+  | { kind: 'count'; name: string; amount: number; weight?: GearWeight; itemId?: string }
   | { kind: 'integrity'; itemId: string; before: Integrity; after: Integrity }
   | { kind: 'rename'; itemId: string; before: string; after: string };
 
@@ -183,7 +184,8 @@ export function applyGearEffect(ledger: GearLedger, effect: GearEffect, reason: 
     return saveGearItem(ledger, { ...item, name: effect.after }, reason, source);
   }
   const matches = matchingGear(ledger, effect.name);
-  const current = target ? matches.find(({ id }) => id === target) : matches.length === 1 ? matches[0] : undefined;
+  const pinned = effect.itemId ? matches.find(({ id }) => id === effect.itemId) : undefined;
+  const current = target ? matches.find(({ id }) => id === target) : pinned ?? (matches.length === 1 ? matches[0] : undefined);
   if (!current && (target || matches.length > 1)) return { error: '반영할 장비를 선택하세요.' };
   if (accounted) {
     const available = new Set(current && effect.amount < 0 ? availableQuickUses(ledger, accounted.roomId, current.id, -effect.amount) : []);

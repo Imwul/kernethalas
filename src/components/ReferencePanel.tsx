@@ -1,14 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
-import { entryById, hrefOf, procById, rulingById, tableById, titleOf } from '../content';
+import { Suspense, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { hrefOf, tableById, titleOf } from '../content';
 import { oraclePageHref, type OracleViewState } from '../lib/oracle';
 import { Link } from '../lib/router';
-import { OracleBody } from '../views/Oracle';
-import { BenchButton, Cite, Notes, PinButton, VChip, XRef } from './bits';
-import { EntryBody } from './EntryBody';
+import { BenchButton, PinButton } from './bits';
 import { IClose } from './icons';
-import { RulingBody } from './RulingBody';
-import { RulingNote } from './RulingNote';
-import { procedureTools } from './procedure-tools';
+import { lazyView } from './RouteBoundary';
+
+// Rule entries, tables and tools load with the first preview, not with the first page.
+const PreviewBody = lazyView(() => import('./ReferencePreview'), 'PreviewBody');
 
 export interface ReferenceFrame extends OracleViewState {
   key: number;
@@ -99,54 +98,13 @@ export function ReferencePanel({ stack, onBack, onClose, onNavigate, onViewChang
           </div>
           {stack.map((frame) => (
             <div className="reference-panel-scroll" key={frame.key} hidden={frame !== current}>
-              <PreviewBody frame={frame} onViewChange={(change) => onViewChange(frame.key, change)} />
+              <Suspense fallback={<p className="route-loading is-panel" role="status">불러오는 중…</p>}>
+                <PreviewBody frame={frame} onViewChange={(change) => onViewChange(frame.key, change)} />
+              </Suspense>
             </div>
           ))}
         </div>
       )}
     </dialog>
-  );
-}
-
-function PreviewBody({ frame, onViewChange }: { frame: ReferenceFrame; onViewChange: (change: OracleViewState) => void }) {
-  const { id } = frame;
-  const e = entryById.get(id);
-  if (e) return <EntryBody e={e} compact hideTitle />;
-  const table = tableById.get(id);
-  if (table) return (
-    <article className="preview-detail">
-      <div className="marks"><VChip v={table.verification} /> <Cite source={table.source} /></div>
-      <p className="usage">{table.usage}</p>
-      <RulingNote id={table.id} />
-      <OracleBody t={table} value={frame.result ?? null} onValue={(value) => onViewChange({ result: value ?? undefined })}
-        only={frame.only ?? true} onOnly={(only) => onViewChange({ only })}
-        encounterPlace={frame.encounterPlace ?? null} onEncounterPlace={(encounterPlace) => onViewChange({ encounterPlace })} compact />
-    </article>
-  );
-  const procedure = procById.get(id);
-  const Tool = procedureTools[id];
-  if (procedure) return (
-    <article className="preview-detail">
-      <div className="marks"><VChip v={procedure.verification} /> <Cite source={procedure.source} /></div>
-      <p className="summary">{procedure.summary}</p>
-      {Tool && <Tool />}
-      <ol className="steps">
-        {[...procedure.nodes].sort((a, b) => a.row - b.row || a.col - b.col).map((node) => (
-          <li key={node.id}>
-            <strong>{node.title}</strong>
-            <p>{node.body}</p>
-            <div className="preview-links">{[...(node.refs ?? []), ...(node.tables ?? [])].map((target) => <XRef key={target} id={target} showKind />)}</div>
-          </li>
-        ))}
-      </ol>
-      <Notes notes={procedure.notes} />
-    </article>
-  );
-  const ruling = rulingById.get(id);
-  if (!ruling) return null;
-  return (
-    <article className="preview-detail">
-      <RulingBody ruling={ruling} showVerification compare />
-    </article>
   );
 }

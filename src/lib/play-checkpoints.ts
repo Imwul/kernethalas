@@ -17,6 +17,7 @@ import { isPlayPendingRolls, PLAY_PENDING_ROLLS_SLOT } from './play-pending-roll
 import { isSkillModifierList, isSkillPresetRecord, SKILL_PRESETS_SLOT } from './play-skill';
 import { isPlayCharacter, MADNESS_TIMING_SLOT, PLAY_CHARACTER_SLOT, SURVIVOR_BASELINE_SLOT } from './play-character';
 import { isPlayTimeline, PLAY_TIMELINE_SLOT } from './play-timeline';
+import { isPlayMinions, PLAY_MINIONS_SLOT } from './play-minions';
 import { isGrowthSkill } from './skill-growth';
 
 export interface PlayCheckpointData {
@@ -83,7 +84,7 @@ const damageType = oneOf(['', ...DAMAGE_TYPES]);
 const damageChoice = oneOf(['', UNTYPED_DAMAGE, ...DAMAGE_TYPES]);
 const storyEffect: Validator = (value) => isRecord(value) && (
   value.kind === 'count'
-    ? isText(value.name) && isFiniteNumber(value.amount) && optional(oneOf(Object.keys(GEAR_WEIGHTS)))(value.weight)
+    ? isText(value.name) && isFiniteNumber(value.amount) && optional(oneOf(Object.keys(GEAR_WEIGHTS)))(value.weight) && optional(isText)(value.itemId)
     : value.kind === 'integrity' ? isText(value.itemId) && integrity(value.before) && integrity(value.after)
       : value.kind === 'rename' && isText(value.itemId) && isText(value.before) && isText(value.after)
 );
@@ -162,6 +163,7 @@ const ROOT_FIELDS: Record<string, Validator> = {
   [PLAY_EFFECTS_SLOT]: isPlayOngoing, [PLAY_EFFECT_CHANGES_SLOT]: list(paperChange),
   [PLAY_LIGHT_SLOT]: isPlayLight,
   [PLAY_PENDING_ROLLS_SLOT]: isPlayPendingRolls, [SKILL_PRESETS_SLOT]: isSkillPresetRecord, [PLAY_CHARACTER_SLOT]: isPlayCharacter,
+  [PLAY_MINIONS_SLOT]: isPlayMinions,
   characterWorkspace: nullable(oneOf(['create', 'sheet'])),
   introStart: nullable(shape({ damage: between(1, 6), sanity: between(1, 4) })),
   [SURVIVOR_BASELINE_SLOT]: nullable(survivorBaseline), [MADNESS_TIMING_SLOT]: madnessTiming,
@@ -175,9 +177,14 @@ const SCOPED_FIELDS: Record<string, Validator> = {
   'creature-actions-revealed': isBoolean,
   'creation-applied': nullable(shape({ character: isPlayCharacter, presets: isSkillPresetRecord, gearSource: optional(isText), continuity: optional(shape({
     baseline: nullable(survivorBaseline), madnessTiming, ongoing: isPlayOngoing, entryConditions: lingeringConditions,
-    recordedConditions: optional(nullable(lingeringConditions)), pendingGrowth,
+    recordedConditions: optional(nullable(lingeringConditions)), pendingGrowth, minions: optional(isPlayMinions),
   })) })),
   'sheet-log': list(paperChange),
+  'forgiving-sanity': nullable(rollResult),
+  'forgiving-health': nullable(rollResult),
+  'forgiving-losses': recordOf(between(1, 9)),
+  'belt-hit': nullable(shape({ slot: between(1, 4), item: nullable(shape({ id: isText, name: isText, weight: oneOf(Object.keys(GEAR_WEIGHTS)) })),
+    immune: isBoolean, paper: optional((value) => value === true), slots: optional(list(isText)) })),
   'entry-tension': nullable(tension),
   'tension-selected': nullable(tensionDie),
   'entry-light-mode': oneOf(['lit', 'dark', 'exempt']),
@@ -202,7 +209,7 @@ const SCOPED_FIELDS: Record<string, Validator> = {
   'paper-map-resume-exit': textWithLimit(48),
   'lineup': shape({
     targets: list(shape({ id: isText, creatureId: creature, source: isText, ordinal: optional(isPositive),
-      status: optional(oneOf(['defeated', 'left'])) })),
+      status: optional(oneOf(['defeated', 'left', 'dominated'])) })),
     activeId: nullable(isText), encounterId: nullable(isText),
   }),
   'table-choice': nullable(shape({ table: oneOf(['t-encounter-a', 't-encounter-b', 't-overseer']), roll: isPositive })),

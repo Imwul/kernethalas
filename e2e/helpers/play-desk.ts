@@ -17,6 +17,8 @@ export async function openDrawer(page: Page, label: string) {
   const drawer = page.locator('#play-drawer');
   const tray = page.getByRole('group', { name: '플레이 서랍' });
   const direct = tray.getByRole('button', { name: new RegExp(`^${escape(label)}(?:\\s|$)`) });
+  // The play desk loads on first visit; wait for its tray before choosing between the direct button and the 장부 menu.
+  await expect(tray).toBeVisible();
   if (await direct.isVisible()) {
     if (await direct.getAttribute('aria-expanded') !== 'true') await direct.click();
   } else {

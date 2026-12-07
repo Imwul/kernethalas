@@ -35,9 +35,12 @@ export function PlayVitals() {
         else if (/^\d{1,3}$/.test(raw)) save(Number(raw));
       }} />
   );
+  const signed = (value: number) => `${value > 0 ? '+' : '−'}${Math.abs(value)}`;
   const bonusText = (key: VitalKey) => {
-    const extra = maxBonus[key];
-    return extra ? `장비 ${extra > 0 ? '+' : '−'}${Math.abs(extra)}` : '';
+    // Sustained abilities and Minions hold part of maximum Aether; name that apart from gear.
+    const held = key === 'aether' ? pc.reservedAether : 0;
+    const gear = maxBonus[key] + held;
+    return [gear && `장비 ${signed(gear)}`, held && `유지 중 능력·소환수 −${held}`].filter(Boolean).join(' · ');
   };
   const echo = pc.gear.echo && vitals.health === 0;
   const useEcho = () => {

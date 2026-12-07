@@ -144,8 +144,16 @@ body {
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
-:lang(ko) {
-  font-family: var(--f-body);
+/* Korean text defaults to the body face. The rule matches every element directly, so it sits in a low layer:
+   a face any component sets (UI, mono, display) wins over it, and a label inside a control follows the control
+   instead of falling back to the body serif and mixing faces within one button. */
+@layer base {
+  :lang(ko) {
+    font-family: var(--f-body);
+  }
+  :where(button, summary) :lang(ko) {
+    font-family: inherit;
+  }
 }
 a {
   color: inherit;
@@ -2913,3 +2921,18 @@ input[aria-invalid='true'] {
 input[data-play-dice][inputmode='numeric'] { inline-size: 6.5rem !important; max-inline-size: 100%; }
 /* several dice typed with spaces ("3 4 5") */
 .field:has(> input[data-play-dice][inputmode='text']) { flex: 0 1 9rem; max-inline-size: 11rem; }
+
+/* A page's code loading on first visit: nothing for a quick load, a quiet line if it takes a moment. */
+.route-loading {
+  min-block-size: 60vh;
+  margin: 0;
+  padding: var(--s4) 0;
+  color: var(--ink-2);
+  font: 14px/1.5 var(--f-ui);
+  opacity: 0;
+  animation: route-loading-show 0s linear 600ms forwards;
+}
+@keyframes route-loading-show { to { opacity: 1; } }
+.route-failed { display: grid; justify-items: start; gap: var(--s2); padding: var(--s4) 0; font: 15px/1.6 var(--f-ui); }
+.route-failed p { margin: 0; }
+.route-loading.is-panel { min-block-size: 8rem; padding: var(--s3) 0; }

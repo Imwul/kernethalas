@@ -1,0 +1,44 @@
+/* Forgiving Death (optional rule): two recovery rolls, the Mastery abilities to give up, and the apply button. */
+.forgiving-death {
+  display: grid;
+  gap: var(--s2);
+  min-inline-size: 0;
+  padding-block-start: var(--s2);
+  border-block-start: 1px solid var(--rule-soft);
+  font: 14px/1.55 var(--f-ui);
+}
+/* Korean text takes the body face element by element (app.css), so the UI face is set on the text itself. */
+.forgiving-death :where(p, span, legend) { font-family: var(--f-ui); }
+.forgiving-death p { margin: 0; }
+.forgiving-death .xref { justify-self: start; font-size: 13.5px; }
+.forgiving-death-toughness { font-weight: 600; }
+
+.forgiving-death-losses { display: grid; gap: var(--s2); min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.forgiving-death-losses > legend { margin-block-end: 4px; padding: 0; font-weight: 600; }
+.forgiving-death-column { display: grid; gap: 4px; min-inline-size: 0; }
+.forgiving-death-mastery { color: var(--ink-2); font-size: 13px; }
+.forgiving-death-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.forgiving-death-chips button {
+  min-height: 32px;
+  max-inline-size: 100%;
+  padding: 2px 10px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--ink-2);
+  font: 13px/1.3 var(--f-ui);
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.forgiving-death-chips button[aria-pressed='true'] { border-color: var(--oxblood-ink); background: var(--oxblood-wash); color: var(--ink); font-weight: 700; }
+.forgiving-death-chips button:disabled { opacity: 0.5; cursor: not-allowed; }
+.forgiving-death-tier { color: var(--ink-2); font: 12px/1.3 var(--f-mono); }
+.forgiving-death-note { color: var(--ink-2); font-size: 13px; }
+.forgiving-death-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+
+/* The manual death panel lays its parts in a row; the form takes the whole width. */
+.play-character-death > .forgiving-death { flex: 1 1 100%; }
+
+@media (pointer: coarse) {
+  .forgiving-death-chips button,
+  .play-character-death .creator-filter-chips button { min-height: 44px; }
+}

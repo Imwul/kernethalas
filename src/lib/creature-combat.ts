@@ -130,7 +130,7 @@ export interface CreatureAttackPool {
   dice: string | null;
   mod: number;
   type: DamageType;
-  /** Level Adaptation bonuses included, as printed. */
+  /** Bonuses included, as printed: Level Adaptation dice, or a die that names its source (Necrolord). */
   bonuses: string[];
 }
 
@@ -161,11 +161,21 @@ export function poolDieCount(dice: string | null) {
   return dice ? [...dice.matchAll(/(\d*)D\d+/gi)].reduce((total, [, count]) => total + Number(count || 1), 0) : 0;
 }
 
+/**
+ * Damage bonuses as the note shows them: plain dice come from Level Adaptation ("레벨 적응 +D6 +D8"),
+ * and a bonus that names its own source in brackets is shown as written ("+D6 Necrotic (Necrolord)").
+ */
+export function damageBonusText(bonuses: readonly string[], source = '레벨 적응') {
+  const plain = bonuses.filter((bonus) => !bonus.includes('('));
+  const named = bonuses.filter((bonus) => bonus.includes('('));
+  return [plain.length ? `${source} ${plain.join(' ')}` : '', ...named].filter(Boolean).join(', ');
+}
+
 /** "D6+D6 Piercing · 레벨 적응 +D6 포함 · 가장 높은 눈 · Armor 1 무시" */
 export function formatAttackDamage(pool: CreatureAttackPool, penetration = 0) {
   return [
     `${pool.dice ?? pool.mod} ${pool.type}`,
-    pool.bonuses.length > 0 && `레벨 적응 ${pool.bonuses.join(' ')} 포함`,
+    pool.bonuses.length > 0 && `${damageBonusText(pool.bonuses)} 포함`,
     poolDieCount(pool.dice) > 1 && '가장 높은 눈',
     penetration > 0 && `Armor ${penetration} 무시`,
   ].filter(Boolean).join(' · ');

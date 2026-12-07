@@ -1,9 +1,12 @@
 import { PhysicalDiceRoll } from './PhysicalDiceRoll';
 import { CORRUPTING_TRAIT, domainNotes, FRENZIED_TRAIT, vitalDice } from '../lib/domain-influence';
 import { useContext, useId, useImperativeHandle, useRef, type Ref } from 'react';
-import { tableById, titleOf } from '../content';
+import { entryById, tableById, titleOf } from '../content';
 import { creatureActionRule } from '../content/creature-action-rules';
 import { creatureDefenses } from '../content/creature-defenses';
+import { useMinionDefenders } from '../lib/use-play-minions';
+import type { NpcDefender } from '../lib/play-minions';
+import { NpcExchange } from './NpcExchange';
 import { armorKo, TYPE_KO, type CreatureRecord } from '../content/entries/creatures';
 import type { Entry, OracleTable } from '../content/schema';
 import { calculateCreatureAdaptation, readCreatureLevel } from '../lib/creature-adaptation';
@@ -36,6 +39,7 @@ import { EncounterStart } from './EncounterStart';
 import { ApplyConditions } from './play/PlayLingering';
 import { PlayDiscoveryMode } from './play/PlayDiscovery';
 import '../styles/creature-combat.css';
+import '../styles/play-minions.css';
 
 const PC_HIT_TABLE = tableById.get('t-hit-humanoid')!;
 /** Core p.79: when both sides fail, the defender takes 1 damage that nothing reduces. */
@@ -147,6 +151,10 @@ export function CreatureCombatCard({ creature, entry, targetName, summons, showE
     </PlayDraftScope>
   );
   const attacker = { name: combatName, combatSkill: unknownCS ? null : combatSkill };
+  // Core p.93: the PC's Minions fight too, so an enemy's action may be aimed at one of them instead of the PC.
+  const minionDefenders = useMinionDefenders();
+  const [defenderId, setDefenderId] = usePlayDraftState('creature-defender', 'pc');
+  const minionDefender = minionDefenders.find(({ id }) => id === defenderId);
 
   return (
     <section className="creature-combat" aria-label="전투 카드">
@@ -190,6 +198,8 @@ export function CreatureCombatCard({ creature, entry, targetName, summons, showE
               {actionsRevealed ? '행동표 숨기기' : '전체 행동표 공개'}
             </button>
           </div>}
+          {minionDefenders.length > 0 && <ChoiceButtons className="creature-defender" label="공격받는 쪽" value={minionDefender?.id ?? 'pc'}
+            onChange={setDefenderId} options={[{ value: 'pc', label: 'PC' }, ...minionDefenders.map(({ id, name }) => ({ value: id, label: name }))]} />}
           <OracleBody t={action} value={actionValue} onValue={(value) => {
             clearScope(actionScope);
             setActionRevision((revision) => revision + 1);
@@ -200,9 +210,16 @@ export function CreatureCombatCard({ creature, entry, targetName, summons, showE
             rollLabel={`${action.dice} 굴리기`} sourceForRow={(row) => row.label ? creatureActionSource(creature.id, row.label) : undefined} />
           {selectedAction && (
             <PlayDraftScope name={actionScope} key={actionScope}>
-              {allowApplyingConditions && selectedActionText && <ApplyConditions text={selectedActionText} />}
-              {selectedAction.tag !== 'Physical' && <CreatureActionResolution action={selectedAction} rule={creatureActionRule(creature, selectedAction)} summons={summons}
-                damageBonuses={damageBonuses} />}
+              {allowApplyingConditions && selectedActionText && !minionDefender && <ApplyConditions text={selectedActionText} />}
+              {/* The PC answers in the action's own scope, where saved rolls and the roll history's links already live;
+                  a Minion answering gets a scope of its own. */}
+              {selectedAction.tag !== 'Physical' && (minionDefender
+                ? <PlayDraftScope name={`defender-${minionDefender.id}`} key={minionDefender.id}>
+                  <CreatureActionResolution action={selectedAction} rule={creatureActionRule(creature, selectedAction)} summons={summons}
+                    damageBonuses={damageBonuses} defenders={[minionDefender]} />
+                </PlayDraftScope>
+                : <CreatureActionResolution key="pc" action={selectedAction} rule={creatureActionRule(creature, selectedAction)} summons={summons}
+                  damageBonuses={damageBonuses} />)}
               {incoming && <section className="creature-enemy-attack" aria-label="적 공격">
                 {attackOptions.length > 1 && <ChoiceButtons label="공격 방식" value={Math.min(attackChoice, attackOptions.length - 1)}
                   onChange={setAttackChoice} options={attackOptions.map((option, index) => ({
@@ -210,10 +227,12 @@ export function CreatureCombatCard({ creature, entry, targetName, summons, showE
                   }))} />}
                 <p className="creature-attack-line"><span>공격</span> <b lang="en">{incoming.name}</b>
                   {incoming.when && attackOptions.length === 1 && ` · ${incoming.when}`} · {formatAttackDamage(incoming, penetration)}</p>
-                <PlayDraftScope name={`attack-${attackChoice}`} key={attackChoice}>
+                {minionDefender ? <PlayDraftScope name={`minion-defense-${minionDefender.id}-${attackChoice}`} key={`${minionDefender.id}-${attackChoice}`}>
+                  <MinionDefense attacker={attacker} defender={minionDefender} attack={incoming} />
+                </PlayDraftScope> : <PlayDraftScope name={`attack-${attackChoice}`} key={attackChoice}>
                   <CheckCalculator attackOnly creature={{ ...attacker, attacking: true, renderOutcome: outcome(true), parry: dedicatedParry,
                     freeParry: dualWield && canDualWield }} />
-                </PlayDraftScope>
+                </PlayDraftScope>}
               </section>}
             </PlayDraftScope>
           )}
@@ -277,6 +296,22 @@ export function CreatureCombatCard({ creature, entry, targetName, summons, showE
       </TogglePanel>
     </section>
   );
+}
+
+/** One of the PC's Minions defends with its Combat Skill (p.93); a hit lands on its own Hit Location table and Armor. */
+function MinionDefense({ attacker, defender, attack }: {
+  attacker: { name: string; combatSkill: number | null };
+  defender: NpcDefender;
+  attack: IncomingAttack;
+}) {
+  const entry = entryById.get(defender.creature.id);
+  if (!entry) return null;
+  const { armorBonuses } = calculateCreatureAdaptation(defender.creature, defender.level ?? null);
+  return <NpcExchange attacker={attacker} defender={{ name: defender.name, combatSkill: defender.check('Combat Skill').value }}
+    attack={attack} hitTable={creatureHitTable(defender.creature, entry, armorBonuses)} fixedHit={entry.stats?.['Hit Location']}
+    hitImpact={(label) => creatureHitImpact(defender.creature, label, armorBonuses)}
+    unlocatedArmor={creatureHitImpact(defender.creature, null, armorBonuses).armor}
+    defenses={creatureDefenses(defender.creature)} minionId={defender.minionId} />;
 }
 
 type HitImpact = { armor: number | null; weak: boolean };

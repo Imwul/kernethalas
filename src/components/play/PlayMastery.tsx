@@ -14,6 +14,9 @@ import { USE_ABILITY_EVENT, type PlayAbilityRequest } from './PlayCharacter';
 import { ExhaustionHealNote } from './ExhaustionHealNote';
 import { abilityRestLimit, usePlayOngoingEffects } from '../../lib/play-effects';
 import { gearCount, type PaperChange } from '../../lib/play-inventory';
+import { DOMINATE, SUMMONED_MINIONS, type MinionHold } from '../../lib/play-minions';
+import { usePlayMinions } from '../../lib/use-play-minions';
+import { creatureById } from '../../content/entries/creatures';
 import { DamageTypeGuide } from '../DamageTypeGuide';
 import { PhysicalDiceRoll } from '../PhysicalDiceRoll';
 import { PhysicalSkillRoll, skillCheckSucceeded } from '../PhysicalSkillRoll';
@@ -238,11 +241,14 @@ function TargetControls({ ability, target, draft, level, spent, onChange }: {
   );
 }
 
-function AbilityForm({ ability, targets, records, onRecord }: {
+export type DominateHandler = (targetId: string, hold: MinionHold) => string | null;
+
+function AbilityForm({ ability, targets, records, onRecord, onDominate }: {
   ability: MasteryAbility;
   targets: MasteryTarget[];
   records: CastRecord[];
   onRecord: (record: CastRecord) => void;
+  onDominate?: DominateHandler;
 }) {
   const [draft, setDraft] = usePlayDraftState('cast', EMPTY_CAST);
   const commit = usePlayRoll();
@@ -278,11 +284,17 @@ function AbilityForm({ ability, targets, records, onRecord }: {
   const frequency = useLimit(ability);
   const usedOnce = frequency === 'once' && prior.length > 0 || frequency === 'target' && chosen.some(({ id }) => usedTargets.has(id));
   const tracked = ongoing.current.abilities.find(({ id }) => id === ability.id);
+  // A summoned or dominated Minion holds its own Sustained cost in the roster (p.93), so the ability can be used again.
+  const roster = usePlayMinions();
+  const summonId = SUMMONED_MINIONS[ability.name];
+  const summoned = summonId ? creatureById.get(summonId) : undefined;
+  const dominating = ability.name === DOMINATE;
+  const holdsMinion = !!summonId || dominating;
   const stillSustained = ability.sustained && tracked?.reserved;
   const restLimit = abilityRestLimit(ability.text);
   const passive = ability.passive && !ACTIVE_PAPER_PASSIVES[ability.name];
   const complete = !passive && !draft.blocked && !invalidAether && (!variableCost || spent !== null) && validCount
-    && !usedOnce && !stillSustained && !tracked?.used;
+    && !usedOnce && !stillSustained && !tracked?.used && !(holdsMinion && roster.full);
   // Arcanist “Arcane Feedback” (p.24): +1 Arcane damage for each earlier Arcane hit from the PC's Abilities on that creature.
   const feedbackOn = !!pc?.mastery.has('Arcane Feedback');
   const arcaneHitsOn = (id: string) => feedbackOn ? records.filter(({ arcaneHits }) => arcaneHits?.includes(id)).length : 0;
@@ -304,7 +316,12 @@ function AbilityForm({ ability, targets, records, onRecord }: {
         <span>{ability.text}</span>
         {masterySource(ability.id.split(':')[0], ability.name) && <span className="mastery-original" lang="en">{masterySource(ability.id.split(':')[0], ability.name)}</span>}
         {ability.follow && <span className="mastery-note">{ability.follow}</span>}
-        {ability.sustained && <span className="mastery-note">유지하는 동안 최대 Aether가 줄어듭니다. 전투 밖에서 해제할 수 있습니다.</span>}
+        {ability.sustained && <span className="mastery-note">{holdsMinion
+          ? '소환수가 남아 있는 동안 소환수마다 최대 Aether가 줄어듭니다. 소환수가 파괴되면 돌아옵니다.'
+          : '유지하는 동안 최대 Aether가 줄어듭니다. 전투 밖에서 해제할 수 있습니다.'}</span>}
+        {summoned && <span className="mastery-note mastery-minion-stats">
+          <span lang="en">{summoned.name}</span> · Health {summoned.health}{roster.necrolord && summoned.types.includes('Undead') ? '+2 (Necrolord)' : ''} · Combat Skill {summoned.combatSkill} · Magic Resistance {summoned.magicResistance} · Armor {summoned.armor}
+          {' '}<XRef id={summoned.id}>능력치와 행동</XRef></span>}
       </div>
       {/Wounds|Health를? \d|회복/.test(ability.text) && <ExhaustionHealNote />}
       {passive && <p className="mastery-note">배운 패시브 효과를 종이 시트에 반영합니다.</p>}
@@ -356,6 +373,7 @@ function AbilityForm({ ability, targets, records, onRecord }: {
         {draft.blocked && <p className="mastery-note" role="status">이 상태에서는 Mastery 능력을 사용할 수 없습니다.</p>}
         {tracked?.used && <p className="mastery-note" role="status">이미 사용했습니다. {tracked.used === 'camp' ? '야영' : '숨 고르기 또는 야영'} 완료를 확인하면 다시 쓸 수 있습니다.</p>}
         {usedOnce && <p className="mastery-note" role="status">이번 전투·장소 기록에 이 사용 제한이 적용됩니다.</p>}
+        {holdsMinion && roster.full && <p className="mastery-note" role="status">소환수 명부가 가득 찼습니다. 명부에서 소환수를 정리한 뒤 사용하세요.</p>}
         {!!stillSustained && tracked && <button type="button" className="btn ghost mastery-action" onClick={() => commit(() => {
           ongoing.release(tracked, false);
           onRecord({ ability: ability.id, summary: `${ability.name} 해제 · 최대 Aether 제한 ${stillSustained} 해제`,
@@ -373,13 +391,23 @@ function AbilityForm({ ability, targets, records, onRecord }: {
         {allResolved && <div className="mastery-result">
           <ul aria-label="시트에 옮길 능력 결과">{changes.map(({ text }, index) => <li key={index}>{text}</li>)}</ul>
           <button type="button" className="btn primary" data-play-next onClick={() => commit(() => {
-            onRecord({ ability: ability.id, summary: `${ability.name} · ${changes.map(({ text }) => text).join(' · ')}`, changes,
-              affected: results.filter(({ result }) => result?.applies).map(({ id }) => id), sustained: ability.sustained,
+            const affected = results.filter(({ result }) => result?.applies).map(({ id }) => id);
+            const hold = ability.sustained && cost.aether > 0 ? { id: ability.id, name: ability.name, reserved: cost.aether } : undefined;
+            // The new Minion joins the roster and holds the Sustained Aether; a resisted Dominate leaves nothing to sustain.
+            const dominatedTarget = dominating ? chosen.find(({ id }) => affected.includes(id)) : undefined;
+            const joined = summonId ? roster.summon(summonId, hold)
+              : dominatedTarget ? onDominate?.(dominatedTarget.id, hold!) ?? (dominatedTarget.creature ? roster.summon(dominatedTarget.creature.id, hold, true) : null)
+                : null;
+            const kept = dominating && !joined ? changes.filter(({ text }) => !text.includes('(Sustained)')) : changes;
+            const recorded = joined ? [...kept, { text: `${joined} ${summonId ? '소환' : '지배'} · 소환수 명부에 추가` }] : kept;
+            // A Minion's hold lives in the roster, not in the record: marking it sustained would hold the Aether twice.
+            onRecord({ ability: ability.id, summary: `${ability.name} · ${recorded.map(({ text }) => text).join(' · ')}`, changes: recorded,
+              affected, sustained: ability.sustained && !holdsMinion,
               ...(arcaneEffect ? { arcaneHits: results.filter(({ result }) => (result?.damage ?? 0) > 0).map(({ id }) => id) } : {}) });
             ongoing.trackAbility({ id: ability.id, name: ability.name, ...(restLimit ? { used: restLimit } : {}),
-              ...(ability.sustained && cost.aether > 0 ? { reserved: cost.aether } : {}) });
+              ...(ability.sustained && cost.aether > 0 && !holdsMinion ? { reserved: cost.aether } : {}) });
             reset();
-          })}>능력 사용 기록</button>
+          })}>{summonId ? '소환 기록 · 명부에 추가' : '능력 사용 기록'}</button>
         </div>}
       </>}
       {ability.check === 'attack' && <div className="play-wrap-links"><XRef id="p-attack">공격과 명중 부위</XRef><XRef id="damage-pool">무기 피해 풀</XRef></div>}
@@ -387,10 +415,12 @@ function AbilityForm({ ability, targets, records, onRecord }: {
   );
 }
 
-export function PlayMastery({ targets = NO_TARGETS, onSheetChange, onJournalChange }: {
+export function PlayMastery({ targets = NO_TARGETS, onSheetChange, onJournalChange, onDominate }: {
   targets?: MasteryTarget[];
   onSheetChange?: (items: PaperChange[]) => void;
   onJournalChange?: (line: string) => void;
+  /** Turns an enemy of this fight into a Minion (Dominate); returns the Minion's label. */
+  onDominate?: DominateHandler;
 }) {
   const draft = usePlayDraft();
   const scope = usePlayDraftScope();
@@ -485,7 +515,7 @@ export function PlayMastery({ targets = NO_TARGETS, onSheetChange, onJournalChan
       </TogglePanel>}
       {fromSheet && abilityId && !ability && <p className="mastery-note" role="status">현재 캐릭터 시트에서 이 능력을 사용할 수 없습니다.</p>}
       {ability && <PlayDraftScope name={ability.id}><AbilityForm key={ability.id} ability={ability} targets={targets} records={records}
-        onRecord={(record) => setRecords((previous) => [...previous, record])} /></PlayDraftScope>}
+        onRecord={(record) => setRecords((previous) => [...previous, record])} onDominate={onDominate} /></PlayDraftScope>}
       {records.length > 0 && <ul className="mastery-records" aria-label="이번 전투 능력 기록">
         {records.map(({ summary }, index) => <li key={index}>{summary}</li>)}
       </ul>}

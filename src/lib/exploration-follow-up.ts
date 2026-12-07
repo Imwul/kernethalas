@@ -15,6 +15,8 @@ type FollowAction =
   | { kind: 'paper'; id: string; text: string | ((answers: FollowAnswers) => string); gear?: GearEffect }
   | { kind: 'table'; id: string; table: string }
   | { kind: 'spoils'; id: string }
+  /** A Belt Check against the gear ledger's Belt (Core p.212). */
+  | { kind: 'belt'; id: string }
   | { kind: 'link'; id: string; dest: string }
   | { kind: 'combat' | 'trader'; id: string; label: string }
   | { kind: 'environment-trap'; id: string };
@@ -158,7 +160,7 @@ export function followUpSteps(kind: 'event' | 'darkness', row: number, darknessE
     case 9: return [delta('aether', '최대 Aether 감소', 'D4', '최대 Aether', '−')];
     case 11: return [delta('toughness', '최대 Toughness 감소', 'D6', '최대 Toughness', '−')];
     case 21: return [paper('spellward', 'Spellward −5')];
-    case 25: return [rolled('belt', '벨트 판정', 'D4', (total) => `벨트 ${total}번 칸에 물건이 있으면 파괴`)];
+    case 25: return [{ kind: 'belt', id: 'belt' }];
     case 27: return test('Resolve', [], [sanity()]);
     case 31: return [count('count', '동료·Minion 수'), ...when('count', 0, [damage('D8', 'Psychic')]),
       counted('minions', '동료·Minion마다 한 번', 6, ({ dice }) => {

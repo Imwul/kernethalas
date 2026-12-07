@@ -91,6 +91,8 @@ test('ultrawide keeps the bestiary and workbench in place beside a creature pane
   expect(dock.x + dock.width).toBeLessThan((await panel.boundingBox())!.x);
 
   const card = panel.getByRole('region', { name: '전투 카드' });
+  // The panel's body loads with the first preview.
+  await expect(card).toBeVisible();
   const statTops = await card.locator('.creature-adaptation-stats strong').evaluateAll((values) => values.map(
     (value) => value.getBoundingClientRect().top,
   ));

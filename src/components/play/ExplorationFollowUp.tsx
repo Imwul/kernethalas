@@ -7,6 +7,7 @@ import { PlayDraftScope, useClearPlayDraftScope, usePlayDraftScope, usePlayDraft
 import type { GearEffect } from '../../lib/play-inventory';
 import { usePlayCharacter } from '../../lib/play-character';
 import { pcDamageSplit, pcDamageText, type PcDamageSplit } from '../../lib/pc-damage';
+import { BeltCheck } from '../BeltCheck';
 import { XRef } from '../bits';
 import { PhysicalSkillRoll, skillCheckSucceeded } from '../PhysicalSkillRoll';
 import { PhysicalDiceRoll } from '../PhysicalDiceRoll';
@@ -23,7 +24,7 @@ export interface FollowUpReport {
 
 export const EMPTY_FOLLOW_UP: FollowUpReport = { items: [], darkness: null, required: [] };
 const EMPTY_STEPS: FollowStep[] = [];
-type LootResult = { text: string; gear?: GearEffect };
+type LootResult = { text: string; gear?: GearEffect; pending?: boolean };
 type FollowRoll = RollResult & { split?: PcDamageSplit };
 
 function defaults(steps: FollowStep[]) {
@@ -67,7 +68,7 @@ export function ExplorationFollowUp({ kind, row, darknessEffectCount, onReport, 
         text = step.pcDamage ? pcDamageText(step.text(rolls[step.id]), rolls[step.id].split) : step.text(rolls[step.id]);
         gear = step.gear?.(rolls[step.id]);
       }
-      if (step.kind === 'spoils') ({ text = '', gear } = loot[step.id] ?? {});
+      if (step.kind === 'spoils' || step.kind === 'belt') ({ text = '', gear } = loot[step.id] ?? {});
       if (step.kind === 'table' && typeof values[step.id] === 'number') {
         const result = journalRow(step.table, values[step.id] as number);
         const table = tableById.get(step.table);
@@ -81,6 +82,9 @@ export function ExplorationFollowUp({ kind, row, darknessEffectCount, onReport, 
       }
       if (kind === 'darkness' && step.kind === 'roll' && rolls[step.id]?.expr !== diceFor(step, values)) {
         return [{ label: `${step.label} ${diceFor(step, values)}`, field: `${scope}dice:${step.label}` }];
+      }
+      if (step.kind === 'belt' && loot[step.id]?.pending) {
+        return [{ label: '벨트 판정 D4', field: `${scope}${encodeURIComponent(step.id)}/dice:벨트 판정` }];
       }
       if (step.kind === 'table' && step.table === 't-growing-darkness' && !values[step.id]) {
         return [{ label: '짙어지는 어둠 D100', field: `${scope}${encodeURIComponent(step.id)}/oracle:${step.table}` }];
@@ -161,6 +165,7 @@ export function ExplorationFollowUp({ kind, row, darknessEffectCount, onReport, 
           </PlayDraftScope>;
         }
         if (step.kind === 'spoils') return <FollowSpoils key={step.id} id={step.id} onLoot={reportLoot} />;
+        if (step.kind === 'belt') return <FollowBelt key={step.id} id={step.id} onLoot={reportLoot} />;
         if (step.kind === 'link') return <XRef key={step.id} id={step.dest} />;
         if (step.kind === 'combat' && onCombat) return <button key={step.id} type="button" className="btn ghost exploration-follow-button" onClick={onCombat}>{step.label}</button>;
         if (step.kind === 'environment-trap') return (
@@ -186,6 +191,11 @@ export function ExplorationFollowUp({ kind, row, darknessEffectCount, onReport, 
       <XRef id={kind === 'event' ? 't-events' : 't-growing-darkness'} />
     </section>
   );
+}
+
+function FollowBelt({ id, onLoot }: { id: string; onLoot: (id: string, result: LootResult) => void }) {
+  const report = useCallback((result: LootResult) => onLoot(id, result), [id, onLoot]);
+  return <PlayDraftScope name={id}><BeltCheck noBelt="none" onReport={report} /></PlayDraftScope>;
 }
 
 function FollowSpoils({ id, onLoot }: { id: string; onLoot: (id: string, result: LootResult) => void }) {

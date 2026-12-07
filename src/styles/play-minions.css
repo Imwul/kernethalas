@@ -1,0 +1,71 @@
+/* The PC's Minions: roster rows with a Health bar, and the Minion's turn in combat. */
+.play-minions {
+  display: grid;
+  gap: var(--s2);
+  min-inline-size: 0;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--rule-soft);
+  font: 14px/1.6 var(--f-ui);
+}
+/* Korean text takes the body face element by element (app.css), so the UI face is set on the text itself;
+   :where keeps it as weak as one class, so the mono readouts below still win. */
+:is(.play-minions, .minion-turn) :where(p, li, span, strong, dt, dd) { font-family: var(--f-ui); }
+.play-minions > h3 { margin: 0; font: 700 14px/1.4 var(--f-ui); }
+.play-minions .minion-count { color: var(--ink-2); font-weight: 600; }
+
+.minion-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.minion-row {
+  display: grid;
+  gap: 4px var(--s2);
+  min-inline-size: 0;
+  padding-block: 12px;
+  border-block-start: 1px solid var(--rule-soft);
+}
+.minion-row:first-child { border-block-start: 0; padding-block-start: 0; }
+
+.minion-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s2); }
+.minion-head strong { font: 700 14px/1.4 var(--f-ui); }
+.minion-source { color: var(--ink-2); font: 13px/1.5 var(--f-ui); }
+
+.minion-health {
+  display: grid;
+  grid-template-columns: minmax(4rem, 1fr) auto auto auto;
+  align-items: center;
+  gap: var(--s1) var(--s2);
+}
+.minion-bar { block-size: 6px; background: var(--bone-2); }
+.minion-bar > span { display: block; block-size: 100%; background: var(--copper-ink); }
+.minion-row[data-low] .minion-bar > span { background: var(--oxblood); }
+.minion-health-value { font: 600 13.5px/1.4 var(--f-mono); white-space: nowrap; }
+
+/* Small square steps; the hit area stays 44px on touch through padding. */
+.btn.minion-step {
+  min-inline-size: 36px;
+  padding-inline: var(--s2);
+  font: 700 15px/1 var(--f-mono);
+}
+@media (pointer: coarse) {
+  .btn.minion-step { min-inline-size: 44px; min-block-size: 44px; }
+}
+
+.minion-actions { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s2); }
+.minion-sacrifice { display: grid; gap: var(--s2); padding: var(--s2); border: 1px solid var(--rule-soft); background: var(--paper); }
+.minion-rules { margin: 0; color: var(--ink-2); font: 13px/1.6 var(--f-ui); }
+
+.minion-turn { display: grid; gap: var(--s2); min-inline-size: 0; padding-block-start: var(--s2); border-block-start: 1px solid var(--rule-soft); }
+.minion-meta { margin: 0; }
+
+.npc-exchange { display: grid; gap: var(--s2); min-inline-size: 0; }
+.npc-exchange-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--s2); }
+.npc-exchange-result { margin: 0; font: 14px/1.55 var(--f-ui); }
+.npc-exchange-result strong { color: var(--copper-ink); }
+
+.minion-damage-application h3 { font-family: var(--f-ui); }
+.minion-add { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s2); }
+.minion-add .field { flex: 1 1 100%; }
+.mastery-minion-stats { display: block; }
+
+@container (max-width: 19rem) {
+  .minion-health { grid-template-columns: 1fr auto auto; }
+  .minion-bar { grid-column: 1 / -1; }
+}

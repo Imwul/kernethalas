@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { readOracleValue } from '../../lib/oracle';
 import { usePlayDraftState, usePlayRoll, usePlayRollField, usePlayRollInput } from '../../lib/play-draft';
 import { targetAllocation } from '../../lib/target-allocation';
+import { usePlayMinions } from '../../lib/use-play-minions';
 import { XRef } from '../bits';
 import { PlayDieHint } from './PlayDieHints';
 
@@ -12,7 +13,10 @@ function memberCount(value: string, minimum: number) {
 export function PlayTargetAllocation({ targets }: { targets: { id: string; label: string }[] }) {
   const id = useId();
   const [pcs, setPcs] = usePlayDraftState('pcs', '1');
-  const [allies, setAllies] = usePlayDraftState('allies', '0');
+  // The Minions in the roster count as allies until the player types another number.
+  const minionNames = usePlayMinions().alive.map(({ label }) => label);
+  const [typedAllies, setAllies] = usePlayDraftState<string | null>('ally-count', null);
+  const allies = typedAllies ?? String(minionNames.length);
   const [plan, setPlan] = usePlayDraftState<{ picks: string[]; assignments: Record<string, string> }>('plan', { picks: [], assignments: {} });
   const { picks, assignments } = plan;
   const fieldKey = 'target-tiebreaker';
@@ -21,7 +25,7 @@ export function PlayTargetAllocation({ targets }: { targets: { id: string; label
   const commitRoll = usePlayRoll();
   const pcCount = memberCount(pcs, 1);
   const allyCount = memberCount(allies, 0);
-  const allocation = pcCount === null || allyCount === null ? null : targetAllocation(targets.length, pcCount, allyCount, picks);
+  const allocation = pcCount === null || allyCount === null ? null : targetAllocation(targets.length, pcCount, allyCount, picks, minionNames);
   const dice = `D${allocation?.sides ?? 0}`;
   const diceField = usePlayRollField(fieldKey, '적 배분 후보 선택', dice, !allocation?.remaining && !value);
   const reset = () => {
@@ -50,7 +54,7 @@ export function PlayTargetAllocation({ targets }: { targets: { id: string; label
             <input inputMode="numeric" value={pcs} aria-invalid={pcCount === null || undefined}
               onChange={(event) => { setPcs(event.target.value); reset(); }} />
           </label>
-          <label className="field"><span>동료·Minion 수</span>
+          <label className="field"><span>동료·Minion 수{typedAllies === null && minionNames.length > 0 ? ' · 명부' : ''}</span>
             <input inputMode="numeric" value={allies} aria-invalid={allyCount === null || undefined}
               onChange={(event) => { setAllies(event.target.value); reset(); }} />
           </label>

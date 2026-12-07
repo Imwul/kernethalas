@@ -1,5 +1,5 @@
 import type { ActionDamage } from '../content/creature-action-rules';
-import type { DamageType } from './damage';
+import { DAMAGE_TYPES, type DamageType } from './damage';
 import { parseDice } from './dice';
 
 export interface ActionDamagePool {
@@ -33,7 +33,8 @@ function addFixed(dice: string, amount: number) {
 
 /**
  * Level Adaptation "+D6 damage" (Core pp.131–132) puts another die of the action's damage type into its Damage Pool;
- * a fixed "+2 damage" adds to the die that counts. Returns the bonuses it applied.
+ * a fixed "+2 damage" adds to the die that counts. A die that names its type and source, like Necrolord's
+ * "+D6 Necrotic (Necrolord)", joins the pool with that type. Returns the bonuses it applied.
  */
 export function withDamageBonuses(damage: readonly ActionDamage[], bonuses: readonly string[]) {
   if (!damage.length) return { damage, applied: [] as string[] };
@@ -41,11 +42,13 @@ export function withDamageBonuses(damage: readonly ActionDamage[], bonuses: read
   const applied: string[] = [];
   const type = (damage.find(([, amount]) => typeof amount === 'string') ?? damage[0])[0];
   for (const bonus of bonuses) {
-    const match = /^\+(\d*D\d+)?(?:\+?(\d+))?$/i.exec(bonus.trim());
+    const match = /^\+(\d*D\d+)?(?:\+?(\d+))?(?:\s+([A-Za-z]+))?(?:\s*\([^)]*\))?$/i.exec(bonus.trim());
     if (!match || (!match[1] && !match[2])) continue;
     const fixed = Number(match[2] ?? 0);
+    const named = DAMAGE_TYPES.find((name) => name.toLowerCase() === match[3]?.toLowerCase());
+    if (match[3] && !named) continue;
     if (match[1]) {
-      result.push([type, fixed ? `${match[1].toUpperCase()}+${fixed}` : match[1].toUpperCase()]);
+      result.push([named ?? type, fixed ? `${match[1].toUpperCase()}+${fixed}` : match[1].toUpperCase()]);
     } else {
       const rolled = result.findIndex(([, amount]) => typeof amount === 'string');
       const index = rolled >= 0 ? rolled : 0;

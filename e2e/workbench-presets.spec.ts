@@ -36,6 +36,8 @@ test('a preset that cannot fit leaves the mobile workbench intact', async ({ pag
   await page.goto('/workbench');
   const combat = page.getByRole('button', { name: '전투 프리셋 펼치기' });
   const panes = page.locator('.bench-cols > .pane');
+  // The workbench loads on first visit; count its panes once they are there.
+  await expect(panes).toHaveCount(7);
   const originalNames = await panes.evaluateAll((elements) => elements.map((element) => element.getAttribute('aria-label')));
   expect(originalNames).toHaveLength(7);
   await combat.click();

@@ -4,6 +4,7 @@ import type { RollResult } from '../lib/dice';
 import { splitActionDamage } from '../lib/damage-pool';
 import { PlayDraftScope, useClearPlayDraftScope, usePlayDraftState } from '../lib/play-draft';
 import { usePlayCharacter } from '../lib/play-character';
+import { usePlayMinions } from '../lib/use-play-minions';
 import { PhysicalDiceRoll } from './PhysicalDiceRoll';
 import { ChoiceButtons } from './ChoiceButtons';
 
@@ -25,7 +26,9 @@ export function CreatureAreaTargets({ damage, renderTarget }: {
   const panel = useId();
   const nameField = useId();
   const [open, setOpen] = usePlayDraftState('area-open', false);
-  const [names, setNames] = usePlayDraftState<string[]>('area-targets', []);
+  // The PC and the Minions still standing are the usual targets of an area action (enemies only harm the PC's side, p.131).
+  const minionNames = usePlayMinions().alive.map(({ label }) => label);
+  const [names, setNames] = usePlayDraftState<string[]>('area-targets', minionNames.length ? ['PC', ...minionNames] : []);
   const [roles, setRoles] = usePlayDraftState<Record<number, RoleChoice>>('area-roles', {});
   const [revision, setRevision] = usePlayDraftState('area-target-revision', 0);
   const [mode, setMode] = usePlayDraftState<'individual' | 'shared'>('area-damage-mode', 'individual');
@@ -41,7 +44,8 @@ export function CreatureAreaTargets({ damage, renderTarget }: {
   const sharedMode = mode === 'shared' && !!pool;
   const pcAlias = names.findIndex((name) => name.toLowerCase() === 'pc');
   const defaultPc = pcAlias >= 0 ? pcAlias : names.findIndex((name) => name.toLowerCase() === pcName);
-  const roleFor = (index: number): CreatureAreaRole => roles[index]?.role ?? (index === defaultPc ? 'pc' : 'companion');
+  const roleFor = (index: number): CreatureAreaRole => roles[index]?.role
+    ?? (index === defaultPc ? 'pc' : minionNames.includes(names[index]) ? 'minion' : 'companion');
   const activePc = names.findIndex((_, index) => roleFor(index) === 'pc');
 
   return (
@@ -88,7 +92,7 @@ export function CreatureAreaTargets({ damage, renderTarget }: {
                       }}>
                         <option value="pc" disabled={activePc >= 0 && activePc !== index}>내 PC</option>
                         <option value="companion">동료 · 직접 입력</option>
-                        <option value="minion">소환수 · 직접 입력</option>
+                        <option value="minion">{minionNames.includes(name) ? '내 소환수' : '소환수 · 직접 입력'}</option>
                       </select>
                     </label>
                     {roles[index]?.revision ? <PlayDraftScope name={`role-${roles[index].revision}`} key={roles[index].revision}>{target}</PlayDraftScope> : target}

@@ -74,7 +74,9 @@ export type GearCheckRules = {
   maxima: { health: number; toughness: number; aether: number };
   /** Situational bonuses the matching tool applies when that situation comes up */
   situational: { doorForce: number; dodgeAfterDamage: number; exhaustionLess: number; afterFightToughness: number;
-    campHealth: number; campSanity: number; light: boolean; carry: number; keepTension: boolean };
+    campHealth: number; campSanity: number; light: boolean; carry: number; keepTension: boolean;
+    /** Belt property 11 (Core p.226): Belt Checks break nothing in its slots. */
+    beltImmune: boolean };
   /** Equipped properties that need a choice the name does not record, e.g. "원하는 Skill +20" without its skill. */
   unassigned: { itemId: string; name: string; part: string; label: string }[];
 };
@@ -101,7 +103,7 @@ const RELIC_BONUSES: Record<string, { bonuses?: [string, number][]; advantages?:
 export function gearCheckRules(items: readonly GearItem[] | null | undefined): GearCheckRules {
   const rules: GearCheckRules = { bonuses: [], advantages: [], sanityMax: 0, maxima: { health: 0, toughness: 0, aether: 0 },
     situational: { doorForce: 0, dodgeAfterDamage: 0, exhaustionLess: 0, afterFightToughness: 0, campHealth: 0, campSanity: 0,
-      light: false, carry: 0, keepTension: false }, unassigned: [] };
+      light: false, carry: 0, keepTension: false, beltImmune: false }, unassigned: [] };
   for (const item of items ?? []) {
     if (item.count < 1 || item.integrity === 'broken' || item.location !== 'equipped') continue;
     const parts = item.name.split(' · ').map((part) => part.trim().replace(/\.$/, ''));
@@ -133,6 +135,7 @@ export function gearCheckRules(items: readonly GearItem[] | null | undefined): G
       else if (/^광원 역할/.test(part)) rules.situational.light = true;
       else if ((match = /^소지 한도 \+(\d+)/.exec(part))) rules.situational.carry += Number(match[1]);
       else if (/^Breather 때 Tension Die를 낮추지 않음/.test(part)) rules.situational.keepTension = true;
+      else if (/^벨트 칸의 아이템이 벨트 판정 피해에 면역/.test(part)) rules.situational.beltImmune = true;
       else if ((match = PARRY_ATTACK.exec(part))) rules.bonuses.push({ skill: 'Parry', value: Number(match[1]), source });
       else if (CHOSEN_SKILL.test(part)) rules.unassigned.push({ itemId: item.id, name: item.name, part, label: `${source} · ${part}` });
     }
