@@ -45,7 +45,8 @@ async function fight(page, names) {
 }
 
 const turnRow = (page) => page.getByRole('group', { name: '이번 턴 행동', exact: true });
-const side = (page, name) => turnRow(page).getByRole('button', { name: new RegExp(`^${name}`) }).click();
+/** Waits for the tray to point at the new side's die, or the first number typed would be lost. */
+const side = async (page, name) => { await turnRow(page).getByRole('button', { name: new RegExp(`^${name}`) }).click(); await settle(page); };
 const turnTool = (page, name) => turnRow(page).getByRole('button', { name: new RegExp(`^${name}`) }).first().click();
 
 async function drawer(page, label) {
