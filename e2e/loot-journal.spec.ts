@@ -1,10 +1,11 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { skillRoll } from './helpers/skill-roll';
+import { confirmDie } from './helpers/dice';
 
 async function enterRoll(journal: Locator, step: string, value: string) {
   const group = journal.getByRole('group', { name: step, exact: true });
   await group.getByRole('textbox', { name: '직접 굴린 값' }).fill(value);
-  await group.getByRole('button', { name: '확인', exact: true }).click();
+  await confirmDie(group);
 }
 
 test('a potion only reveals its kind after identification and records aging in one line', async ({ page }) => {

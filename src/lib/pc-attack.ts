@@ -39,6 +39,8 @@ export interface PcAttackChoices {
   dedication?: string;
   /** Two One-Handed weapons (Core p.84): +1 damage and −40 to attacks, unless Stormbrand “Dual Wielder”. */
   dualWield: boolean;
+  /** A Versatile weapon held in both hands: +1 damage (p.207). Two weapons or a shield leave no hand for it. */
+  bothHands?: boolean;
   /** Icon Caller “Strength Icon” is standing (p.42): +2D4 Bludgeoning to every friendly Damage Pool. */
   strengthIcon: boolean;
 }
@@ -72,7 +74,9 @@ export function pcAttackPool(choice: PcAttackChoices): PcAttackPool | undefined 
   if (psychic) notes.push(`One With Your Weapon · ${baseType} 대신 Psychic`);
   const extras = pool.slice(1).map(({ die, type, source }) => `${source} +${die} ${type}`);
   const dual = choice.dualWield && !!weapon;
-  const mod = (weapon?.damageBonus ?? 0) + (dual ? 1 : 0);
+  const versatile = !!choice.bothHands && !!weapon?.versatile && !dual;
+  const mod = (weapon?.damageBonus ?? 0) + (dual ? 1 : 0) + (versatile ? 1 : 0);
+  if (versatile) notes.push('Versatile 양손 +1');
   if (dual) notes.push('쌍수 피해 +1');
   const attackBonuses = [
     ...(dedicated ? [{ label: 'Dedication', value: 10 }] : []),

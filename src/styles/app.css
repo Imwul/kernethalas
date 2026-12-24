@@ -41,6 +41,18 @@
   --f-ui: 'Gowun Dodum', 'EB Garamond', system-ui, sans-serif;
   --f-mono: 'Courier Prime', 'Gowun Dodum', 'Courier New', monospace;
 
+  /* sizes: nine steps in rem, so the 큰 글자 setting (reading-preferences.css) scales all of them. Every font-size on the
+     site is one of these, or a rem clamp for the few page titles that follow the window (checked in tests/styles.test.ts). */
+  --t-caption: 0.75rem; /* 12 · units, badges */
+  --t-label: 0.8125rem; /* 13 · field labels, notes */
+  --t-ui: 0.875rem; /* 14 · buttons, chips, tool text */
+  --t-ui-l: 0.9375rem; /* 15 · emphasised tool text */
+  --t-input: 1rem; /* 16 · typed values (smaller makes iOS zoom in) */
+  --t-body: 1.0625rem; /* 17 · reading text */
+  --t-title-s: 1.125rem; /* 18 · card titles */
+  --t-title: 1.25rem; /* 20 · section titles */
+  --t-title-l: 1.5rem; /* 24 · tool titles, inline readouts */
+
   --s1: 4px;
   --s2: 8px;
   --s3: 12px;
@@ -54,6 +66,9 @@
   --header-h: 60px;
   --tabbar-h: 62px;
   --measure: 66ch;
+  /* widest the play desk, its footer and the dice tray grow on ultrawide screens */
+  --play-wide-max: 2200px;
+  --play-wide-start: clamp(0px, calc((100vw - 2360px) / 2), 480px);
   --radius: 2px;
 
   --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .17 0 0 0 0 .12 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
@@ -137,7 +152,7 @@ body {
   background-image: var(--noise);
   color: var(--ink);
   font-family: var(--f-body);
-  font-size: 17px;
+  font-size: var(--t-body);
   line-height: 1.6;
   font-feature-settings: 'onum' 1, 'kern' 1;
   overflow-x: hidden;
@@ -232,7 +247,7 @@ button {
 }
 .kicker {
   font-family: var(--f-mono);
-  font-size: 12px;
+  font-size: var(--t-caption);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--faded);
@@ -303,7 +318,7 @@ h4 {
 }
 .wordmark-title {
   font-family: var(--f-display);
-  font-size: 21px;
+  font-size: var(--t-title);
   letter-spacing: 0.12em;
 }
 /* Keep the wordmark and header actions together on narrow phones. */
@@ -315,7 +330,7 @@ h4 {
     gap: 5px;
   }
   .wordmark-title {
-    font-size: 16px;
+    font-size: var(--t-input);
     letter-spacing: 0.08em;
   }
   .wordmark-glyph {
@@ -331,7 +346,7 @@ h4 {
 .wordmark-sub {
   font-family: var(--f-display-i);
   font-style: italic;
-  font-size: 14px;
+  font-size: var(--t-ui);
   color: var(--faded);
 }
 .mainnav {
@@ -345,7 +360,7 @@ h4 {
   text-decoration: none;
   font-family: var(--f-display);
   letter-spacing: 0.03em;
-  font-size: 15px;
+  font-size: var(--t-ui-l);
   color: var(--ink-2);
   display: flex;
   gap: 6px;
@@ -353,7 +368,7 @@ h4 {
 }
 .mainnav a .num {
   font-family: var(--f-mono);
-  font-size: 12px;
+  font-size: var(--t-caption);
   color: var(--faded);
   letter-spacing: 0.05em;
 }
@@ -390,7 +405,7 @@ h4 {
   border-radius: var(--radius);
   color: var(--faded);
   font-family: var(--f-ui);
-  font-size: 14px;
+  font-size: var(--t-ui);
 }
 .searchtrigger .label {
   display: none;
@@ -403,7 +418,7 @@ kbd {
   line-height: 1.5;
   vertical-align: 0.08em;
   font-family: var(--f-mono);
-  font-size: 12px;
+  font-size: var(--t-caption);
   border: 1px solid var(--rule);
   border-bottom-width: 2px;
   padding: 0 5px;
@@ -455,7 +470,7 @@ kbd {
   text-decoration: none;
   color: var(--faded);
   font-family: var(--f-ui);
-  font-size: 12px;
+  font-size: var(--t-caption);
   position: relative;
 }
 .tabbar a svg {
@@ -484,7 +499,7 @@ kbd {
   background: var(--oxblood);
   color: var(--paper);
   font-family: var(--f-mono);
-  font-size: 12px;
+  font-size: var(--t-caption);
   display: grid;
   place-items: center;
   padding: 0 4px;
@@ -556,7 +571,7 @@ kbd {
 /* Ultrawide: index column + main + live workbench dock */
 @media (min-width: 2000px) {
   body {
-    font-size: 18px;
+    font-size: var(--t-title-s);
   }
   .frame.has-dock {
     grid-template-columns: 260px minmax(0, 1180px) minmax(520px, 1fr);
@@ -585,7 +600,7 @@ kbd {
 .side-index h2 {
   font-family: var(--f-display);
   letter-spacing: 0.04em;
-  font-size: 13px;
+  font-size: var(--t-label);
   color: var(--faded);
   margin: var(--s4) 0 var(--s2);
 }
@@ -595,7 +610,7 @@ kbd {
   padding: 3px 0;
   text-decoration: none;
   font-family: var(--f-ui);
-  font-size: 14px;
+  font-size: var(--t-ui);
   color: var(--ink-2);
 }
 .side-index a:hover {
@@ -603,7 +618,7 @@ kbd {
 }
 .side-index a .plate {
   font-family: var(--f-mono);
-  font-size: 12px;
+  font-size: var(--t-caption);
   color: var(--faded);
   width: 30px;
 }
@@ -624,7 +639,7 @@ kbd {
 }
 .page-title {
   font-family: var(--f-ko-display);
-  font-size: clamp(30px, 6vw, 46px);
+  font-size: clamp(1.875rem, 6vw, 2.875rem);
   line-height: 1.12;
   letter-spacing: -0.005em;
 }
@@ -636,14 +651,14 @@ kbd {
 }
 .lede {
   font-family: var(--f-ko);
-  font-size: 18.5px;
+  font-size: var(--t-title-s);
   line-height: 1.6;
   max-width: var(--measure);
   color: var(--ink-2);
   text-wrap: pretty;
 }
 @media (max-width: 560px) {
-  .lede { font-size: 16.5px; }
+  .lede { font-size: var(--t-body); }
 }
 
 .chip {
@@ -655,7 +670,7 @@ kbd {
   border: 1px solid var(--rule);
   border-radius: 12px;
   font-family: var(--f-ui);
-  font-size: 12.5px;
+  font-size: var(--t-label);
   color: var(--ink-2);
   background: var(--paper);
   white-space: nowrap;
@@ -692,7 +707,7 @@ kbd {
   background: var(--paper);
   border-radius: var(--radius);
   font-family: var(--f-ui);
-  font-size: 14.5px;
+  font-size: var(--t-ui);
   text-decoration: none;
   color: var(--ink);
   box-shadow: 2px 2px 0 var(--rule);
@@ -745,10 +760,10 @@ kbd {
   border-radius: var(--radius);
   background: var(--paper);
   color: var(--ink-2);
-  font: 600 14px/1.3 var(--f-ui);
+  font: 600 var(--t-ui)/1.3 var(--f-ui);
   cursor: pointer;
 }
-.toggle-btn::before { content: '+'; content: '+' / ''; flex: none; inline-size: 0.7em; color: var(--copper-ink); font: 400 14px/1 var(--f-mono); }
+.toggle-btn::before { content: '+'; content: '+' / ''; flex: none; inline-size: 0.7em; color: var(--copper-ink); font: 400 var(--t-ui)/1 var(--f-mono); }
 .toggle-btn:hover { color: var(--ink); background: var(--bone-2); }
 .toggle-btn[aria-expanded='true'] { border-color: var(--copper-ink); background: var(--copper-wash); color: var(--ink); }
 .toggle-btn[aria-expanded='true']::before { content: '−'; content: '−' / ''; }
@@ -759,7 +774,7 @@ kbd {
   border: 1px solid var(--rule-soft);
   background: var(--paper);
   color: var(--copper-ink);
-  font: 600 12px/1.45 var(--f-mono);
+  font: 600 var(--t-caption)/1.45 var(--f-mono);
   text-align: center;
 }
 .toggle-section { display: grid; justify-items: start; gap: var(--s2); min-width: 0; }
@@ -787,6 +802,14 @@ kbd {
 .xref:hover {
   color: var(--oxblood-ink);
 }
+/* On the play desk a short rule link answers a fingertip-sized area around its words. */
+.play-desk .xref { position: relative; }
+.play-desk .xref::after {
+  content: '';
+  position: absolute;
+  inset-block: min(0px, (100% - 44px) / 2);
+  inset-inline: min(0px, (100% - 44px) / 2);
+}
 .xref .xt {
   min-inline-size: 0;
   text-decoration: underline;
@@ -797,7 +820,7 @@ kbd {
 .xref .xk {
   flex: none;
   font-family: var(--f-ui);
-  font-size: 12px;
+  font-size: var(--t-caption);
   letter-spacing: 0.02em;
   color: var(--faded);
 }
@@ -808,7 +831,7 @@ kbd {
   align-items: baseline;
   gap: 2px 10px;
   font-family: var(--f-ui);
-  font-size: 12px;
+  font-size: var(--t-caption);
   color: var(--faded);
   letter-spacing: 0.02em;
 }
@@ -823,7 +846,7 @@ kbd {
   background: color-mix(in srgb, var(--ochre) 8%, transparent);
   padding: var(--s3) var(--s4);
   font-family: var(--f-ko);
-  font-size: 15.5px;
+  font-size: var(--t-input);
 }
 .notice .kicker {
   color: var(--ochre);
@@ -872,7 +895,7 @@ kbd {
 }
 .home-hero h1 {
   font-family: var(--f-display);
-  font-size: clamp(30px, 7vw, 56px);
+  font-size: clamp(1.875rem, 7vw, 3.5rem);
   letter-spacing: 0.1em;
   line-height: 1;
 }
@@ -880,7 +903,7 @@ kbd {
   display: block;
   font-family: var(--f-display-i);
   font-style: italic;
-  font-size: max(12px, 0.36em);
+  font-size: max(var(--t-caption), 0.36em);
   letter-spacing: 0.02em;
   color: var(--faded);
   margin-top: 8px;
@@ -888,7 +911,7 @@ kbd {
 .home-hero .crest .meta {
   text-align: right;
   font-family: var(--f-mono);
-  font-size: 12px;
+  font-size: var(--t-caption);
   color: var(--faded);
   line-height: 1.5;
   display: none;
@@ -904,7 +927,7 @@ kbd {
   border: 1px solid var(--ink);
   box-shadow: 4px 4px 0 var(--rule);
   font-family: var(--f-ko);
-  font-size: 19px;
+  font-size: var(--t-title-s);
   color: var(--faded);
   text-align: left;
 }
@@ -926,7 +949,7 @@ kbd {
   border-radius: 14px;
   padding: 3px 11px;
   font-family: var(--f-ui);
-  font-size: 13.5px;
+  font-size: var(--t-ui);
   color: var(--ink-2);
 }
 .quickterms button:hover {
@@ -944,11 +967,11 @@ kbd {
 }
 .section-head h2 {
   font-family: var(--f-ko-display);
-  font-size: 23px;
+  font-size: var(--t-title-l);
 }
 .section-head .plate {
   font-family: var(--f-display);
-  font-size: 14px;
+  font-size: var(--t-ui);
   letter-spacing: 0.14em;
   color: var(--oxblood-ink);
 }
@@ -959,7 +982,7 @@ kbd {
 .section-head .more {
   margin-left: auto;
   font-family: var(--f-ui);
-  font-size: 13.5px;
+  font-size: var(--t-ui);
   color: var(--faded);
 }
 
@@ -1004,22 +1027,22 @@ kbd {
 }
 .ledger .lk {
   font-family: var(--f-ui);
-  font-size: 12px;
+  font-size: var(--t-caption);
   color: var(--faded);
   letter-spacing: 0.02em;
 }
 .ledger .lk .ic { vertical-align: -.2em; }
 .ledger .lt {
   font-family: var(--f-ko);
-  font-size: 16.5px;
+  font-size: var(--t-body);
 }
 .ledger .lt .en {
-  font-size: 14px;
+  font-size: var(--t-ui);
   margin-left: 6px;
 }
 .ledger .lr {
   font-family: var(--f-mono);
-  font-size: 12px;
+  font-size: var(--t-caption);
   color: var(--faded);
 }
 
@@ -1066,7 +1089,7 @@ kbd {
   padding: 0 10px;
   gap: 6px;
   box-shadow: none;
-  font-size: 13.5px;
+  font-size: var(--t-ui);
 }
 .folio-head .actions .btn svg { width: 16px; height: 16px; }
 @media (pointer: coarse) {
@@ -1074,17 +1097,17 @@ kbd {
 }
 .folio-title {
   font-family: var(--f-ko-display);
-  font-size: clamp(32px, 7vw, 50px);
+  font-size: clamp(2rem, 7vw, 3.125rem);
   line-height: 1.08;
 }
 .folio-title .en {
   display: block;
-  font-size: max(13px, 0.46em);
+  font-size: max(var(--t-label), 0.46em);
   margin-top: 8px;
 }
 .summary {
   font-family: var(--f-ko);
-  font-size: 20px;
+  font-size: var(--t-title);
   line-height: 1.55;
   max-width: var(--measure);
   margin: 0 0 var(--s5);
@@ -1098,7 +1121,7 @@ kbd {
   align-items: baseline;
   gap: 10px;
   font-family: var(--f-ui);
-  font-size: 14px;
+  font-size: var(--t-ui);
   font-weight: 400;
   letter-spacing: 0.04em;
   color: var(--faded);
@@ -1113,11 +1136,11 @@ kbd {
 .block > h3 .ko {
   font-family: var(--f-ui);
   letter-spacing: 0;
-  font-size: 13.5px;
+  font-size: var(--t-ui);
 }
 .prose {
   font-family: var(--f-ko);
-  font-size: 17px;
+  font-size: var(--t-body);
 }
 .steps {
   list-style: none;
@@ -1139,7 +1162,7 @@ kbd {
   top: 7px;
   font-family: var(--f-display);
   color: var(--oxblood-ink);
-  font-size: 15px;
+  font-size: var(--t-ui-l);
 }
 .bullets {
   margin: 0;
@@ -1172,7 +1195,7 @@ kbd {
 }
 .outcome dt {
   font-family: var(--f-display-i);
-  font-size: 16.5px;
+  font-size: var(--t-body);
   color: var(--ink);
 }
 .outcome dd {
@@ -1183,7 +1206,7 @@ kbd {
   display: block;
   margin-bottom: 3px;
   font-family: var(--f-ui);
-  font-size: 13px;
+  font-size: var(--t-label);
   letter-spacing: 0.02em;
   color: var(--faded);
 }
@@ -1214,7 +1237,7 @@ kbd {
 }
 .statgrid dt {
   font-family: var(--f-mono);
-  font-size: 12px;
+  font-size: var(--t-caption);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--faded);
@@ -1222,7 +1245,7 @@ kbd {
 .statgrid dd {
   margin: 0;
   font-family: var(--f-display-i);
-  font-size: 19px;
+  font-size: var(--t-title-s);
   white-space: pre-line;
 }
 
@@ -1235,7 +1258,7 @@ details.fold > summary {
   cursor: pointer;
   min-height: 44px;
   padding: 10px 0;
-  font: 600 14px/1.45 var(--f-ui);
+  font: 600 var(--t-ui)/1.45 var(--f-ui);
   letter-spacing: normal;
   color: var(--ink-2);
   display: flex;
@@ -1278,7 +1301,7 @@ details.fold[open] > summary::before {
   font-family: var(--f-ui);
   font-weight: 400;
   letter-spacing: 0.04em;
-  font-size: 13px;
+  font-size: var(--t-label);
   color: var(--faded);
   margin-bottom: 8px;
 }
@@ -1291,7 +1314,7 @@ details.fold[open] > summary::before {
 }
 .rel-label {
   font-family: var(--f-ui);
-  font-size: 12px;
+  font-size: var(--t-caption);
   color: var(--faded);
   display: flex;
   align-items: center;
@@ -1327,10 +1350,10 @@ details.fold[open] > summary::before {
 }
 .rel-list li {
   font-family: var(--f-ko);
-  font-size: 15.5px;
+  font-size: var(--t-input);
 }
 .rel-list .note {
-  font-size: 12.5px;
+  font-size: var(--t-label);
   color: var(--faded);
   margin-left: 6px;
 }
@@ -1363,13 +1386,13 @@ details.fold[open] > summary::before {
 }
 .entry-line .et {
   font-family: var(--f-ko);
-  font-size: 16px;
+  font-size: var(--t-input);
 }
 .entry-line .ee {
   display: block;
   font-family: var(--f-display-i);
   font-style: italic;
-  font-size: 13.5px;
+  font-size: var(--t-ui);
   color: var(--faded);
 }
 .entry-line .vd {
@@ -1416,7 +1439,7 @@ details.fold[open] > summary::before {
 .ref-filters { display: grid; gap: var(--s2); margin-bottom: var(--s5); }
 .ref-filter-row { display: grid; gap: var(--s1); min-width: 0; }
 .ref-filter-row .filterbar { margin: 0; }
-.ref-filter-label { font: 600 13px/1.4 var(--f-ui); color: var(--faded); }
+.ref-filter-label { font: 600 var(--t-label)/1.4 var(--f-ui); color: var(--faded); }
 @media (min-width: 768px) {
   .ref-filter-row { grid-template-columns: 5.5em minmax(0, 1fr); align-items: start; gap: var(--s3); }
   .ref-filter-label { padding-top: 7px; }
@@ -1439,7 +1462,7 @@ details.fold[open] > summary::before {
   background: transparent;
   padding: 5px 12px;
   font-family: var(--f-ui);
-  font-size: 13.5px;
+  font-size: var(--t-ui);
   border-radius: var(--radius);
   color: var(--ink-2);
 }
@@ -1451,7 +1474,7 @@ details.fold[open] > summary::before {
 }
 .filterbar .count {
   font-family: var(--f-mono);
-  font-size: 12px;
+  font-size: var(--t-caption);
   margin-left: 4px;
   color: var(--faded);
 }
@@ -1511,7 +1534,7 @@ details.fold[open] > summary::before {
   display: flex;
   justify-content: space-between;
   font-family: var(--f-mono);
-  font-size: 12px;
+  font-size: var(--t-caption);
   letter-spacing: 0.08em;
   color: var(--faded);
 }
@@ -1521,12 +1544,12 @@ details.fold[open] > summary::before {
 }
 .card .ct {
   font-family: var(--f-ko);
-  font-size: 17px;
+  font-size: var(--t-body);
   line-height: 1.3;
 }
 .card .cu {
   font-family: var(--f-ko);
-  font-size: 14px;
+  font-size: var(--t-ui);
   line-height: 1.5;
   color: var(--faded);
   display: -webkit-box;
@@ -1543,14 +1566,14 @@ details.fold[open] > summary::before {
   gap: 8px;
   margin: 0 0 var(--s2);
   font-family: var(--f-ui);
-  font-size: 14px;
+  font-size: var(--t-ui);
   font-weight: 400;
   letter-spacing: 0.04em;
   color: var(--faded);
 }
 .card-group .subhead .count {
   font-family: var(--f-mono);
-  font-size: 12px;
+  font-size: var(--t-caption);
 }
 
 .specimen {
@@ -1568,7 +1591,7 @@ details.fold[open] > summary::before {
   align-items: center;
   gap: 10px;
   font-family: var(--f-mono);
-  font-size: 12px;
+  font-size: var(--t-caption);
   letter-spacing: 0.1em;
   color: var(--faded);
 }
@@ -1580,7 +1603,7 @@ details.fold[open] > summary::before {
 }
 .usage {
   font-family: var(--f-ko);
-  font-size: 16.5px;
+  font-size: var(--t-body);
   max-width: 72ch;
   color: var(--ink-2);
 }
@@ -1589,12 +1612,12 @@ details.fold[open] > summary::before {
   width: 100%;
   border-collapse: collapse;
   font-family: var(--f-ko);
-  font-size: 16px;
+  font-size: var(--t-input);
 }
 .ttable caption {
   text-align: left;
   font-family: var(--f-mono);
-  font-size: 12px;
+  font-size: var(--t-caption);
   color: var(--faded);
   padding-bottom: 6px;
 }
@@ -1602,7 +1625,7 @@ details.fold[open] > summary::before {
   text-align: left;
   white-space: nowrap;
   font-family: var(--f-mono);
-  font-size: 12px;
+  font-size: var(--t-caption);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--faded);
@@ -1617,7 +1640,7 @@ details.fold[open] > summary::before {
 }
 .ttable td.rng {
   font-family: var(--f-mono);
-  font-size: 14px;
+  font-size: var(--t-ui);
   white-space: nowrap;
   width: 1%;
   color: var(--ink-2);
@@ -1626,13 +1649,13 @@ details.fold[open] > summary::before {
   min-width: min(8rem, 26vw);
   white-space: normal;
   font-family: var(--f-display-i);
-  font-size: 15px;
+  font-size: var(--t-ui-l);
 }
 .ttable td .lbl {
   display: block;
   font-family: var(--f-display-i);
   font-style: italic;
-  font-size: 15.5px;
+  font-size: var(--t-input);
   color: var(--ink);
 }
 .ttable.actions td .lbl {
@@ -1644,7 +1667,7 @@ details.fold[open] > summary::before {
 .atag {
   font-family: var(--f-ui);
   font-style: normal;
-  font-size: 12px;
+  font-size: var(--t-caption);
   letter-spacing: 0.02em;
   color: var(--faded);
   white-space: nowrap;
@@ -1675,7 +1698,7 @@ details.fold[open] > summary::before {
   display: block;
   margin-top: 3px;
   font-family: var(--f-body);
-  font-size: 15.5px;
+  font-size: var(--t-input);
   line-height: 1.55;
   color: var(--ink-2);
 }
@@ -1683,7 +1706,7 @@ details.fold[open] > summary::before {
   display: block;
   margin-top: 4px;
   font-family: var(--f-display-i);
-  font-size: 14.5px;
+  font-size: var(--t-ui);
   color: var(--slate-2);
   border-left: 2px solid var(--rule);
   padding-left: 8px;
@@ -1703,7 +1726,7 @@ details.fold[open] > summary::before {
   flex-wrap: wrap;
   gap: 4px 10px;
   margin-top: 6px;
-  font-size: 13.5px;
+  font-size: var(--t-ui);
 }
 .ttable .nexts .xref::before {
   content: '→';
@@ -1730,7 +1753,7 @@ details.fold[open] > summary::before {
   .ttable.cols-many td[data-col]::before {
     content: attr(data-col) ' · ';
     font-family: var(--f-mono);
-    font-size: 12px;
+    font-size: var(--t-caption);
     color: var(--faded);
   }
 }
@@ -1787,7 +1810,7 @@ details.fold[open] > summary::before {
 }
 .readout {
   font-family: var(--f-display-i);
-  font-size: 76px;
+  font-size: 4.75rem;
   line-height: 0.9;
   min-width: 2.2ch;
   text-align: center;
@@ -1817,12 +1840,12 @@ details.fold[open] > summary::before {
   display: grid;
   gap: 2px;
   font-family: var(--f-mono);
-  font-size: 12px;
+  font-size: var(--t-caption);
   color: var(--faded);
 }
 .readout-meta .rl {
   font-family: var(--f-ko);
-  font-size: 15.5px;
+  font-size: var(--t-input);
   color: var(--ink);
 }
 .roller .controls {
@@ -1837,7 +1860,7 @@ details.fold[open] > summary::before {
 }
 .manual label {
   font-family: var(--f-ui);
-  font-size: 13px;
+  font-size: var(--t-label);
   color: var(--faded);
   white-space: nowrap;
 }
@@ -1848,7 +1871,7 @@ details.fold[open] > summary::before {
   border: 1px solid var(--rule);
   background: var(--bone);
   font-family: var(--f-mono);
-  font-size: 16px;
+  font-size: var(--t-input);
   border-radius: var(--radius);
 }
 .history {
@@ -1858,7 +1881,7 @@ details.fold[open] > summary::before {
   display: grid;
   gap: 2px;
   font-family: var(--f-mono);
-  font-size: 12px;
+  font-size: var(--t-caption);
   color: var(--faded);
   max-height: 160px;
   overflow: auto;
@@ -1878,7 +1901,7 @@ details.fold[open] > summary::before {
 }
 .result-card .rk {
   font-family: var(--f-ko);
-  font-size: 17px;
+  font-size: var(--t-body);
 }
 .seg {
   display: inline-flex;
@@ -1892,7 +1915,7 @@ details.fold[open] > summary::before {
   min-height: 36px;
   padding: 5px 12px;
   font-family: var(--f-ui);
-  font-size: 13px;
+  font-size: var(--t-label);
   color: var(--faded);
 }
 .seg button[aria-pressed='true'] {
@@ -1904,7 +1927,7 @@ details.fold[open] > summary::before {
 
 /* ChoiceButtons: a handful of options as small flat chips (instead of a dropdown) */
 .choice-field { min-width: 0; }
-.choice-field > span { font: 13px/1.4 var(--f-ui); color: var(--ink-2); }
+.choice-field > span { font: var(--t-label)/1.4 var(--f-ui); color: var(--ink-2); }
 .choice-buttons { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .choice-buttons button {
   min-height: 40px;
@@ -1913,14 +1936,22 @@ details.fold[open] > summary::before {
   border-radius: var(--radius);
   background: var(--paper);
   color: var(--ink-2);
-  font: 13.5px/1.3 var(--f-ui);
+  font: var(--t-ui)/1.3 var(--f-ui);
   text-align: start;
   overflow-wrap: anywhere;
 }
 .choice-buttons button:hover:not(:disabled) { background: var(--bone-2); color: var(--ink); }
 .choice-buttons button[aria-pressed='true'] { border-color: var(--copper-ink); background: var(--copper-wash); color: var(--ink); font-weight: 700; }
 .choice-buttons button:disabled { cursor: default; opacity: 0.45; }
-.choice-hint { color: var(--ink-2); font: 12.5px/1.45 var(--f-ui); }
+/* Label and chips on one line, for choices that keep their default most of the time. */
+.choice-field.choice-inline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); }
+.play-main .choice-field.choice-inline { gap: var(--s1) var(--s2); }
+.play-main .choice-field.choice-inline > span { flex: 0 0 var(--row-name); color: var(--ink); font: 700 var(--t-ui)/1.4 var(--f-ui); }
+.play-main .choice-field.choice-inline > .choice-buttons { flex: 0 1 auto; max-inline-size: calc(100% - var(--row-name) - var(--s2)); }
+@container (width < 500px) {
+  .play-main .choice-field.choice-inline > .choice-buttons { max-inline-size: 100%; }
+}
+.choice-hint { color: var(--ink-2); font: var(--t-label)/1.45 var(--f-ui); }
 @media (pointer: coarse) { .choice-buttons button { min-height: 44px; } }
 
 /* free dice tray */
@@ -1935,7 +1966,7 @@ details.fold[open] > summary::before {
   border: 1px solid var(--rule);
   background: var(--bone);
   font-family: var(--f-mono);
-  font-size: 14px;
+  font-size: var(--t-ui);
   border-radius: var(--radius);
 }
 .tray button:hover {
@@ -1960,35 +1991,12 @@ details.fold[open] > summary::before {
 .checkcalc-follow-ups .btn {
   min-height: 44px;
 }
-.checkcalc-side {
-  margin: 0;
-  min-width: 0;
-  padding: var(--s1) var(--s2) var(--s2);
-  border: 1px solid var(--rule-soft);
-}
-.checkcalc-side legend {
-  padding: 0 var(--s1);
-  font: 700 14px var(--f-ui);
-}
-.checkcalc .row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: start;
-  gap: 8px;
-}
-@container (width < 310px) {
-  .checkcalc .row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .checkcalc .field:last-child {
-    grid-column: 1 / -1;
-  }
-}
 .checkcalc-note {
   margin: 0;
   color: var(--ink-2);
-  font: 13px/1.45 var(--f-ui);
+  font: var(--t-label)/1.45 var(--f-ui);
 }
+.checkcalc-growth { align-items: end; }
 .checkcalc-follow-ups {
   display: flex;
   flex-wrap: wrap;
@@ -2001,13 +2009,13 @@ details.fold[open] > summary::before {
 }
 .field label {
   font-family: var(--f-ui);
-  font-size: 12.5px;
+  font-size: var(--t-label);
   color: var(--faded);
 }
 /* Every skill check (general, scavenge, attack, survival) labels its fields the same way. */
-:is(.physical-check-form, .checkcalc-side, .survival-fields) .field > :is(span, label) {
+:is(.physical-check-form, .check-row, .survival-fields) .field > :is(span, label) {
   color: var(--ink-2);
-  font: 13px/1.4 var(--f-ui);
+  font: var(--t-label)/1.4 var(--f-ui);
 }
 .field input,
 .field select {
@@ -2017,7 +2025,7 @@ details.fold[open] > summary::before {
   background: var(--bone);
   border-radius: var(--radius);
   font-family: var(--f-mono);
-  font-size: 15px;
+  font-size: var(--t-ui-l);
   min-width: 0;
 }
 .field select {
@@ -2029,10 +2037,13 @@ details.fold[open] > summary::before {
   background: var(--bone);
   font-family: var(--f-ko);
 }
+.verdict:empty { display: none; }
+/* On the play desk the outcome and its reason read as one line when they fit. */
+.play-main .verdict:not(:empty) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s3); padding: var(--s2) var(--s3); font: var(--t-ui)/1.5 var(--f-ui); }
 .verdict b {
   font-family: var(--f-ko-display);
   font-weight: 400;
-  font-size: 20px;
+  font-size: var(--t-title);
   color: var(--oxblood-ink);
   display: block;
 }
@@ -2059,24 +2070,24 @@ details.fold[open] > summary::before {
 }
 .atlas-item .ai-n {
   font-family: var(--f-display);
-  font-size: 26px;
+  font-size: var(--t-title-l);
   color: var(--copper-ink);
   text-align: center;
   line-height: 1;
 }
 .atlas-item .ai-s {
   font-family: var(--f-ui);
-  font-size: 13px;
+  font-size: var(--t-label);
   color: var(--faded);
 }
 .atlas-item .ai-t {
   font-family: var(--f-ko-display);
-  font-size: 20px;
+  font-size: var(--t-title);
   line-height: 1.25;
 }
 .atlas-item .ai-d {
   font-family: var(--f-ko);
-  font-size: 15px;
+  font-size: var(--t-ui-l);
   color: var(--ink-2);
   margin-top: 4px;
 }
@@ -2111,7 +2122,7 @@ details.fold[open] > summary::before {
   border-left: 1px solid var(--ink);
   background: var(--paper);
   font-family: var(--f-mono);
-  font-size: 12px;
+  font-size: var(--t-caption);
   letter-spacing: 0.08em;
   color: var(--faded);
   display: grid;
@@ -2129,7 +2140,7 @@ details.fold[open] > summary::before {
 }
 .plan-svg .coord {
   font-family: var(--f-mono);
-  font-size: 15px;
+  font-size: var(--t-ui-l);
   fill: var(--faded);
   letter-spacing: 0.1em;
 }
@@ -2243,18 +2254,18 @@ details.fold[open] > summary::before {
 }
 .inspector h3 {
   font-family: var(--f-ko-display);
-  font-size: 22px;
+  font-size: var(--t-title);
 }
 .inspector .body {
   font-family: var(--f-ko);
-  font-size: 16px;
+  font-size: var(--t-input);
 }
 .need-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   font-family: var(--f-ui);
-  font-size: 12.5px;
+  font-size: var(--t-label);
 }
 .need-pill i {
   width: 10px;
@@ -2275,7 +2286,7 @@ details.fold[open] > summary::before {
   flex-wrap: wrap;
   gap: 14px;
   font-family: var(--f-ui);
-  font-size: 12.5px;
+  font-size: var(--t-label);
   color: var(--faded);
 }
 
@@ -2310,7 +2321,7 @@ details.fold[open] > summary::before {
   display: grid;
   place-items: center;
   font-family: var(--f-mono);
-  font-size: 12px;
+  font-size: var(--t-caption);
 }
 .vstep.k-check .vmark,
 .vstep.k-branch .vmark {
@@ -2331,7 +2342,7 @@ details.fold[open] > summary::before {
 }
 .vstep .vbox h3 {
   font-family: var(--f-ko-display);
-  font-size: 18.5px;
+  font-size: var(--t-title-s);
   display: flex;
   justify-content: space-between;
   gap: 8px;
@@ -2339,7 +2350,7 @@ details.fold[open] > summary::before {
 .vstep .vbox p {
   margin: 4px 0 0;
   font-family: var(--f-ko);
-  font-size: 15.5px;
+  font-size: var(--t-input);
 }
 .vstep .branches {
   display: flex;
@@ -2349,7 +2360,7 @@ details.fold[open] > summary::before {
 }
 .vstep .branches a {
   font-family: var(--f-ui);
-  font-size: 12.5px;
+  font-size: var(--t-label);
   border: 1px solid var(--rule);
   padding: 2px 8px;
   border-radius: 10px;
@@ -2361,7 +2372,7 @@ details.fold[open] > summary::before {
   flex-wrap: wrap;
   gap: 4px 12px;
   margin-top: 8px;
-  font-size: 14px;
+  font-size: var(--t-ui);
 }
 
 .view-toggle {
@@ -2411,16 +2422,16 @@ details.fold[open] > summary::before {
 .ruling .qn {
   font-family: var(--f-display);
   color: var(--oxblood-ink);
-  font-size: 18px;
+  font-size: var(--t-title-s);
 }
 .ruling .qq {
   font-family: var(--f-ko-display);
-  font-size: 20px;
+  font-size: var(--t-title);
   line-height: 1.3;
 }
 .ruling .qq .en {
   display: block;
-  font-size: 14px;
+  font-size: var(--t-ui);
   margin-top: 2px;
 }
 .ruling .qbody {
@@ -2437,7 +2448,7 @@ details.fold[open] > summary::before {
 .qbody .ans, .preview-detail .ans {
   margin: 0;
   font-family: var(--f-ko);
-  font-size: 18px;
+  font-size: var(--t-title-s);
 }
 .matrix-wrap {
   overflow-x: auto;
@@ -2445,13 +2456,13 @@ details.fold[open] > summary::before {
 .matrix {
   border-collapse: collapse;
   font-family: var(--f-ko);
-  font-size: 15px;
+  font-size: var(--t-ui-l);
   min-width: 100%;
 }
 .matrix caption {
   text-align: left;
   font-family: var(--f-mono);
-  font-size: 12px;
+  font-size: var(--t-caption);
   color: var(--faded);
   padding-bottom: 6px;
 }
@@ -2463,7 +2474,7 @@ details.fold[open] > summary::before {
 }
 .matrix thead th {
   font-family: var(--f-mono);
-  font-size: 12px;
+  font-size: var(--t-caption);
   letter-spacing: 0.06em;
   font-weight: 400;
   background: var(--bone-2);
@@ -2471,7 +2482,7 @@ details.fold[open] > summary::before {
 }
 .matrix tbody th {
   font-family: var(--f-mono);
-  font-size: 12px;
+  font-size: var(--t-caption);
   font-weight: 400;
   background: var(--bone-2);
   text-align: left;
@@ -2508,7 +2519,7 @@ details.fold[open] > summary::before {
   margin-right: -1px;
   background: var(--bone-2);
   font-family: var(--f-ko);
-  font-size: 14.5px;
+  font-size: var(--t-ui);
   cursor: pointer;
 }
 .bench-tab[aria-selected='true'] {
@@ -2560,13 +2571,13 @@ details.fold[open] > summary::before {
 }
 .pane-head .pk {
   font-family: var(--f-ui);
-  font-size: 12px;
+  font-size: var(--t-caption);
   color: var(--faded);
   letter-spacing: 0.02em;
 }
 .pane-head a {
   font-family: var(--f-ko);
-  font-size: 15.5px;
+  font-size: var(--t-input);
   text-decoration: none;
   flex: 1;
   min-width: 0;
@@ -2579,10 +2590,10 @@ details.fold[open] > summary::before {
   padding: var(--s4);
 }
 .pane-body .summary {
-  font-size: 17px;
+  font-size: var(--t-body);
 }
 .pane-body .folio-title {
-  font-size: 26px;
+  font-size: var(--t-title-l);
 }
 .dock {
   position: sticky;
@@ -2611,7 +2622,7 @@ details.fold[open] > summary::before {
   width: 100%;
   border-collapse: collapse;
   font-family: var(--f-ko);
-  font-size: 15px;
+  font-size: var(--t-ui-l);
 }
 .cov th,
 .cov td {
@@ -2622,7 +2633,7 @@ details.fold[open] > summary::before {
 }
 .cov th {
   font-family: var(--f-mono);
-  font-size: 12px;
+  font-size: var(--t-caption);
   letter-spacing: 0.1em;
   color: var(--faded);
   font-weight: 400;
@@ -2638,7 +2649,7 @@ details.fold[open] > summary::before {
   padding-top: var(--s4);
   border-top: 1px solid var(--rule);
   font-family: var(--f-ui);
-  font-size: 12.5px;
+  font-size: var(--t-label);
   color: var(--faded);
   display: grid;
   gap: 6px;
@@ -2648,11 +2659,7 @@ details.fold[open] > summary::before {
 }
 /* the play desk sits in its own offset column on ultrawide screens; keep the footer on it */
 @media (min-width: 2000px) {
-  .frame-main:has(> .play-desk) > .footer {
-    max-width: 1940px;
-    margin-inline-start: clamp(0px, calc((100vw - 2360px) / 2), 480px);
-    margin-inline-end: 0;
-  }
+  .frame-main:has(> .play-desk) > .footer { max-width: var(--play-wide-max); margin-inline: var(--play-wide-start) 0; }
 }
 
 .toast {
@@ -2665,7 +2672,7 @@ details.fold[open] > summary::before {
   color: var(--paper);
   padding: 8px 14px;
   font-family: var(--f-ui);
-  font-size: 13.5px;
+  font-size: var(--t-ui);
   border-radius: var(--radius);
 }
 @media (min-width: 768px) {
@@ -2721,7 +2728,7 @@ details.fold[open] > summary::before {
     display: none;
   }
   .wordmark-title {
-    font-size: 18px;
+    font-size: var(--t-title-s);
   }
 }
 /* oracle: roller sits right under the title until there is room for a side column */
@@ -2780,7 +2787,7 @@ details.fold[open] > summary::before {
   border: 1px solid var(--rule);
   border-left: 3px solid var(--copper);
   font-family: var(--f-ui);
-  font-size: 14px;
+  font-size: var(--t-ui);
 }
 
 .plate-sec .subhead {
@@ -2789,7 +2796,7 @@ details.fold[open] > summary::before {
   gap: 8px;
   margin: var(--s5) 0 var(--s2);
   font-family: var(--f-ui);
-  font-size: 13px;
+  font-size: var(--t-label);
   font-weight: 400;
   letter-spacing: 0.06em;
   color: var(--faded);
@@ -2799,7 +2806,7 @@ details.fold[open] > summary::before {
 }
 .plate-sec .subhead .count {
   font-family: var(--f-mono);
-  font-size: 12px;
+  font-size: var(--t-caption);
 }
 
 /* keyboard hints mean nothing on touch-only devices */
@@ -2818,7 +2825,7 @@ details.fold[open] > summary::before {
 
 /* Touch: every tappable control reaches a 44px target; desktop density is unchanged */
 @media (pointer: coarse) {
-  input[data-play-dice]:is([inputmode='numeric'], [inputmode='text']) { font-size: 16px; }
+  input[data-play-dice]:is([inputmode='numeric'], [inputmode='text']) { font-size: var(--t-input); }
   .quickterms button,
   .filterbar button,
   .seg button,
@@ -2861,7 +2868,7 @@ details.fold[open] > summary::before {
 .field-err {
   margin: 6px 0 0;
   font-family: var(--f-ui);
-  font-size: 14px;
+  font-size: var(--t-ui);
   color: var(--oxblood-ink);
 }
 /* Placeholders are hints, not data: always the UI face. Typed numbers keep the mono face; typed words use the UI face. */
@@ -2900,6 +2907,7 @@ input[aria-invalid='true'] {
 .mainnav .nav-full {
   display: none;
 }
+.mainnav a { min-inline-size: 44px; justify-content: center; text-align: center; }
 @media (min-width: 1100px) {
   .mainnav .nav-full {
     display: inline;
@@ -2928,11 +2936,20 @@ input[data-play-dice][inputmode='numeric'] { inline-size: 6.5rem !important; max
   margin: 0;
   padding: var(--s4) 0;
   color: var(--ink-2);
-  font: 14px/1.5 var(--f-ui);
+  font: var(--t-ui)/1.5 var(--f-ui);
   opacity: 0;
   animation: route-loading-show 0s linear 600ms forwards;
 }
 @keyframes route-loading-show { to { opacity: 1; } }
-.route-failed { display: grid; justify-items: start; gap: var(--s2); padding: var(--s4) 0; font: 15px/1.6 var(--f-ui); }
-.route-failed p { margin: 0; }
+.route-failed { display: grid; justify-items: start; gap: var(--s2); padding: var(--s4) 0; font: var(--t-ui-l)/1.6 var(--f-ui); }
+.route-failed p { margin: 0; max-width: 60ch; }
+.route-failed-detail { color: var(--ink-2); font: var(--t-ui)/1.5 var(--f-mono); overflow-wrap: anywhere; }
+.route-failed-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .route-loading.is-panel { min-block-size: 8rem; padding: var(--s3) 0; }
+
+/* Touch screens: links that stand alone in the header, lists and tables get a 44px hit area. */
+@media (pointer: coarse) {
+  .mainnav a { display: inline-flex; align-items: center; min-height: 44px; }
+  :is(li, dd, td, .play-refs, .rel-list, .xrefs) > .xref { min-height: 44px; align-items: center; }
+  .play-tray .play-tray-item { min-inline-size: 44px; }
+}

@@ -14,7 +14,7 @@ export function PlayFlee({ onFlee }: { onFlee: () => void }) {
         {outcome && <p className="play-combat-note">{passed
           ? '이전 장소로 물러납니다. 이곳에 돌아오면 남겨둔 적은 Health가 가득 찹니다.'
           : '길이 막혔습니다. 이 전투에서 이탈할 수 없습니다.'}</p>}
-        {passed && <button type="button" className="btn primary play-aux-action" onClick={() => {
+        {passed && <button type="button" className="btn primary play-aux-action" data-play-next="" onClick={() => {
           setOutcome(null);
           onFlee();
         }}>후퇴하고 적 편성 기록</button>}

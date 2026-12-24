@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { ErrorBoundary } from '../RouteBoundary';
 
 export const PLAY_DRAWER_ID = 'play-drawer';
 export const PLAY_DRAWER_EVENT = 'play-drawer-open';
@@ -77,8 +78,8 @@ export function PlayDrawer<T extends string>({ tabs, active, modal, onSelect, on
         </div>
       </header>
       <div className="play-drawer-body">
-        {tabs.map(({ id, content }) => (
-          <div key={id} id={drawerPaneId(id)} className="play-drawer-pane" hidden={id !== active}>{content}</div>
+        {tabs.map(({ id, label, content }) => (
+          <div key={id} id={drawerPaneId(id)} className="play-drawer-pane" hidden={id !== active}><ErrorBoundary name={`${label} 서랍`}>{content}</ErrorBoundary></div>
         ))}
       </div>
     </dialog>

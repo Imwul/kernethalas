@@ -10,6 +10,9 @@ import {
 import { roll, type RollResult } from '../lib/dice';
 import { CHARACTER_WEAPONS, usePlayCharacter, type SurvivorSnapshot } from '../lib/play-character';
 import { usePlayDraftState, usePlayRoll } from '../lib/play-draft';
+import { usePlayCampaignId } from '../lib/play-campaigns';
+import { useCarriedGear } from '../lib/play-gear-effects';
+import { readGraveyard } from '../lib/play-graveyard';
 import { Link } from '../lib/router';
 import { XRef } from './bits';
 import { JournalRoll } from './LootJournal';
@@ -99,7 +102,7 @@ const perkOf = (reward: string) => /^(.+) Perk$/.exec(reward)?.[1];
  * one step can be rolled at once, or "완전 자동" fills whatever is still empty; every result stays editable.
  */
 export function CharacterCreator({ onApplyGear, onUndoGear, onDone, doneLabel = '캐릭터 탭 보기' }: {
-  onApplyGear?: (lines: GearLine[], source: string) => Promise<boolean>;
+  onApplyGear?: (lines: GearLine[], source: string, replace?: boolean) => Promise<boolean>;
   onUndoGear?: (source: string) => Promise<boolean>;
   onDone?: () => void;
   doneLabel?: string;
@@ -111,6 +114,12 @@ export function CharacterCreator({ onApplyGear, onUndoGear, onDone, doneLabel = 
   const [weaponSkill, setWeaponSkill] = useState('');
   const [cleared, setCleared] = useState<CreationDraft | null>(null);
   const [withGear, setWithGear] = useState(true);
+  // A survivor died in this campaign and the ledger still holds gear: the new one does not inherit it (Core pp.67, 87).
+  const campaignId = usePlayCampaignId();
+  const carried = useCarriedGear();
+  const [inherits] = useState(() => !!carried?.length && readGraveyard(campaignId).length > 0);
+  const [leaveOld, setLeaveOld] = useState(true);
+  const replaceGear = inherits && leaveOld;
   const [applied, setApplied] = usePlayDraftState<(SurvivorSnapshot & { gearSource?: string }) | null>('creation-applied', null);
   const [savingGear, setSavingGear] = useState(false);
   const [gearSaved, setGearSaved] = useState(false);
@@ -368,7 +377,7 @@ export function CharacterCreator({ onApplyGear, onUndoGear, onDone, doneLabel = 
     const { character, skills: values } = creationRecord(draft);
     const previous = pc.snapshot();
     const items = withGear ? startingGear(draft) : [];
-    const gearSource = items.length && onApplyGear ? `creation:${crypto.randomUUID()}` : undefined;
+    const gearSource = (items.length || replaceGear) && onApplyGear ? `creation:${crypto.randomUUID()}` : undefined;
     commit(() => {
       pc.replace(character, values);
       setApplied(gearSource ? { ...previous, gearSource } : previous);
@@ -377,7 +386,7 @@ export function CharacterCreator({ onApplyGear, onUndoGear, onDone, doneLabel = 
     setMessage('');
     if (!gearSource || !onApplyGear) return true;
     setSavingGear(true);
-    const saved = await onApplyGear(items, gearSource).catch(() => false);
+    const saved = await onApplyGear(items, gearSource, replaceGear).catch(() => false);
     setGearSaved(saved);
     setMessage(saved ? '' : '장비 장부에 넣지 못했습니다. 장비 탭에서 직접 추가하세요.');
     setSavingGear(false);
@@ -407,6 +416,8 @@ export function CharacterCreator({ onApplyGear, onUndoGear, onDone, doneLabel = 
         {pc && <>
           {draft.start === 'gear' && onApplyGear && <label className="creator-check"><input type="checkbox" checked={withGear} disabled={!!applied}
             onChange={(event) => setWithGear(event.target.checked)} />시작 장비도 장비 장부에 넣기</label>}
+          {inherits && onApplyGear && <label className="creator-check"><input type="checkbox" checked={leaveOld} disabled={!!applied}
+            onChange={(event) => setLeaveOld(event.target.checked)} />이전 생존자의 장비는 장부에서 비우기 (규칙 · 되돌릴 수 있음)</label>}
           {!applied && <button type="button" className="btn primary" disabled={!status.summary || savingGear} onClick={() => void finish()}>
             {onDone ? doneLabel : '캐릭터 탭에 채우기'}</button>}
         </>}

@@ -168,7 +168,7 @@ export function resolveAttack(atk: CheckResult, def: CheckResult): AttackResult 
   const attackerFumble = atk.outcome === 'fumble';
   const aOk = atk.outcome === 'success' || atk.outcome === 'critical';
   const dOk = def.outcome === 'success' || def.outcome === 'critical';
-  if (!aOk && !dOk) return { outcome: 'both-failed', reason: '양쪽 실패 — 방어자 1 피해(감소 불가)', attackerFumble };
+  if (!aOk && !dOk) return { outcome: 'both-failed', reason: '방어자 1 피해 (감소 불가)', attackerFumble };
   if (atk.outcome === 'critical' && def.outcome === 'critical') {
     if (atk.read.value !== def.read.value)
       return atk.read.value > def.read.value

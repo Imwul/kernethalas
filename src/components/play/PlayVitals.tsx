@@ -24,7 +24,7 @@ export function PlayVitals() {
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [echoRoll, setEchoRoll] = useState<number | null>(null);
   if (!pc) return null;
-  const { vitals, maxBonus, room } = pc;
+  const { vitals, maxBonus, moved } = pc;
   const tracked = ROWS.some(({ key }) => vitals[key] !== undefined || vitals[`${key}Max`] !== undefined);
   const field = (id: string, label: string, shown: number | undefined, save: (score: number | undefined) => void) => (
     <input inputMode="numeric" maxLength={3} value={typed[id] ?? (shown === undefined ? '' : String(shown))} aria-label={label}
@@ -61,7 +61,7 @@ export function PlayVitals() {
           const value = vitals[key];
           const max = vitals[`${key}Max`];
           const ratio = value !== undefined && max ? Math.min(100, value / max * 100) : null;
-          const change = room.vitals?.[key] ?? 0;
+          const change = moved[key];
           return (
             <div className="play-vitals-row" key={key}>
               <span className="play-vitals-name">{label}</span>

@@ -18,7 +18,7 @@ export function PlayIntroDomain({ opening, recorded, onRecord }: {
   useEffect(() => () => { if (book) URL.revokeObjectURL(book); }, [book]);
 
   return (
-    <details className="play-explore-step">
+    <details className="play-explore-step" open={opening}>
       <summary>도입 도메인 지도와 시작 불이익</summary>
       <p className="play-explore-note">지도에 표시된 방·통로를 선택하세요. 표시된 문은 문 존재 여부 굴림을 생략하고 잠김과 함정을 확인합니다. <XRef id="first-domain-rules" /></p>
       <label className="field"><span>이 기기의 코어북 PDF</span>
@@ -38,7 +38,7 @@ export function PlayIntroDomain({ opening, recorded, onRecord }: {
         {recorded ? <p role="status">시작 불이익 기록함 · 피해 {recorded.damage} · Sanity −{recorded.sanity} · Exhaustion +1</p> : <>
           <JournalRoll die="D6" label="시작 피해" value={damage} onValue={setDamage} />
           <JournalRoll die="D4" label="시작 Sanity 손실" value={sanity} onValue={setSanity} />
-          <button className="btn primary" type="button" disabled={damage === null || sanity === null} onClick={() => {
+          <button className="btn primary" type="button" data-play-next="" disabled={damage === null || sanity === null} onClick={() => {
             if (damage !== null && sanity !== null) commit(() => onRecord({ damage, sanity }));
           }}>시작 불이익 기록 · Exhaustion +1</button>
         </>}

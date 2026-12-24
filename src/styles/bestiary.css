@@ -30,13 +30,13 @@
 .bestiary-lookup h2 {
   margin: 0;
   font-family: var(--f-ko-display);
-  font-size: 20px;
+  font-size: var(--t-title);
 }
 .bestiary-lookup-head a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  font: 14px var(--f-ui);
+  font: var(--t-ui) var(--f-ui);
   text-underline-offset: .22em;
 }
 .bestiary-lookup form {
@@ -58,7 +58,7 @@
   padding: var(--s1) clamp(6px, 2vw, 15px);
   border: 1px solid var(--rule);
   background: var(--bone);
-  font: 14px/1.3 var(--f-ui);
+  font: var(--t-ui)/1.3 var(--f-ui);
 }
 .bestiary-lookup-tables button[aria-pressed='true'] {
   border-color: var(--copper-ink);
@@ -68,7 +68,7 @@
 }
 .bestiary-lookup-hint {
   color: var(--faded);
-  font: 12px var(--f-mono);
+  font: var(--t-caption) var(--f-mono);
 }
 /* the tinted pressed state lowers the faded tone below 4.5:1 in dark mode */
 .bestiary-lookup-tables button[aria-pressed='true'] .bestiary-lookup-hint { color: var(--ink-2); }
@@ -80,7 +80,7 @@
 .bestiary-lookup-entry label {
   display: block;
   margin-bottom: var(--s1);
-  font: 13px var(--f-ui);
+  font: var(--t-label) var(--f-ui);
 }
 .bestiary-lookup-entry input {
   display: block;
@@ -90,7 +90,7 @@
   border: 1px solid var(--rule);
   border-radius: var(--radius);
   background: var(--bone);
-  font: 16px var(--f-mono);
+  font: var(--t-input) var(--f-mono);
 }
 .bestiary-lookup-entry input[aria-invalid='true'] {
   border-color: var(--oxblood);
@@ -114,7 +114,7 @@
   gap: 10px;
   margin: var(--s3) 0 var(--s4);
   font-family: var(--f-ui);
-  font-size: 14px;
+  font-size: var(--t-ui);
 }
 .bestiary-sort .choice-field { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) 10px; }
 .bestiary-sort .choice-field > span { color: var(--ink-2); }
@@ -126,14 +126,14 @@
   width: 100%;
   border-collapse: collapse;
   font-family: var(--f-ko);
-  font-size: 15px;
+  font-size: var(--t-ui-l);
   border-top: 1px solid var(--ink);
 }
 .bestiary-table thead th {
   text-align: left;
   white-space: nowrap;
   font-family: var(--f-ui);
-  font-size: 13px;
+  font-size: var(--t-label);
   font-weight: 400;
   color: var(--faded);
   padding: 8px 10px;
@@ -161,7 +161,7 @@
 }
 .bestiary-table .name a {
   font-family: var(--f-display-i);
-  font-size: 17px;
+  font-size: var(--t-body);
   color: var(--ink);
   text-decoration-color: var(--rule);
   text-underline-offset: 3px;
@@ -187,37 +187,37 @@
   min-height: 32px;
   white-space: nowrap;
   color: var(--copper-ink);
-  font: 13px/1.25 var(--f-ui);
+  font: var(--t-label)/1.25 var(--f-ui);
 }
 .bestiary-table tbody tr:hover {
   background: var(--copper-wash);
 }
 .bestiary-table .traits,
 .bestiary-table .rolls {
-  font-size: 14px;
+  font-size: var(--t-ui);
   color: var(--ink-2);
 }
 .bestiary-foot {
   margin-top: var(--s4);
   font-family: var(--f-ui);
-  font-size: 14px;
+  font-size: var(--t-ui);
   color: var(--faded);
 }
 
 /* tablet widths: keep the table, but tighten it so short values stay on one line
    and only the trait and appearance columns wrap */
 @container (min-width: 901px) and (max-width: 1180px) {
-  .bestiary-table { font-size: 14px; }
+  .bestiary-table { font-size: var(--t-ui); }
   .bestiary-table thead th { padding: 8px 6px; }
   .bestiary-table td,
   .bestiary-table tbody th { padding: 9px 6px; }
-  .bestiary-table .name a { font-size: 16px; }
+  .bestiary-table .name a { font-size: var(--t-input); }
   .bestiary-table td[data-label='유형'],
   .bestiary-table td[data-label='Armor'],
   .bestiary-table td[data-label='Health'] { white-space: nowrap; }
-  .bestiary-table td[data-label='유형'] { font-size: 13px; }
-  .bestiary-table .traits { min-width: 9em; font-size: 13px; }
-  .bestiary-table .rolls { font-size: 13px; }
+  .bestiary-table td[data-label='유형'] { font-size: var(--t-label); }
+  .bestiary-table .traits { min-width: 9em; font-size: var(--t-label); }
+  .bestiary-table .rolls { font-size: var(--t-label); }
 }
 
 /* narrow: each row becomes a card; stat cells flow as label/value pairs */
@@ -258,7 +258,7 @@
     content: attr(data-label);
     display: block;
     font-family: var(--f-ui);
-    font-size: 12px;
+    font-size: var(--t-caption);
     color: var(--faded);
   }
   .bestiary-table .n {
@@ -279,4 +279,9 @@
     grid-column: 1 / -1;
     order: 1; /* after 약점 + 등장, which share a row */
   }
+}
+
+@media (pointer: coarse) {
+  .bestiary-table .name a { display: inline-flex; align-items: center; min-height: 44px; }
+  .bestiary-table .bestiary-encounter-link { min-height: 44px; }
 }

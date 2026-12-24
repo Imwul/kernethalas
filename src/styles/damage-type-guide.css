@@ -3,7 +3,7 @@
   padding: var(--s2) var(--s3);
   border-inline-start: 2px solid var(--copper);
   background: var(--bone);
-  font: 14px/1.5 var(--f-ui);
+  font: var(--t-ui)/1.5 var(--f-ui);
   overflow-wrap: anywhere;
 }
 .damage-type-guide header { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s2); align-items: baseline; }

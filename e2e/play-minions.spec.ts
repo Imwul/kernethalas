@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { choose } from './helpers/choice';
 import { openDrawer, openPane } from './helpers/play-desk';
+import { confirmDie } from './helpers/dice';
 
 async function seed(page: Page) {
   await page.addInitScript(() => {
@@ -78,7 +79,7 @@ test('summoned Skeletons hold Aether, fight for the PC and give the Aether back 
   await typed(enemy.getByRole('region', { name: /Skeleton 1 명중 부위/ }), '직접 굴린 값', '10');
   const damage = enemy.getByRole('group', { name: /Bone Slam 피해/ });
   await damage.getByRole('textbox', { name: '직접 굴린 값' }).fill('2');
-  await damage.getByRole('button', { name: '확인', exact: true }).click();
+  await confirmDie(damage);
   await expect(enemy).toContainText('4/4 → 2');
   await enemy.getByRole('button', { name: '소환수에 피해 2 적용' }).click();
   await expect(enemy).toContainText('Skeleton 1 Health −2 적용함');

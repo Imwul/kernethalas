@@ -1,5 +1,5 @@
-.play-character { display: grid; gap: var(--s3); min-width: 0; container-type: inline-size; font: 14px/1.45 var(--f-ui); }
-.play-character-note { margin: 0; color: var(--ink-2); font-size: 13px; }
+.play-character { display: grid; gap: var(--s3); min-width: 0; container-type: inline-size; font: var(--t-ui)/1.45 var(--f-ui); }
+.play-character-note { margin: 0; color: var(--ink-2); font-size: var(--t-label); }
 .play-character-head {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr));
@@ -17,20 +17,20 @@
 .play-character-skills > .field { grid-template-columns: minmax(0, 1fr) 3rem; align-items: center; gap: var(--s1); }
 .play-character-skills input { height: 36px; padding-inline: 6px; text-align: end; }
 .play-character-skills { margin: 0; padding: var(--s2); border: 1px solid var(--rule-soft); }
-.play-character-skills > legend { padding-inline: var(--s1); font: 700 14px/1.4 var(--f-ui); }
+.play-character-skills > legend { padding-inline: var(--s1); font: 700 var(--t-ui)/1.4 var(--f-ui); }
 .play-character .field { min-width: 0; }
-.play-character .field > span { overflow: hidden; color: var(--ink-2); font: 13px/1.4 var(--f-ui); text-overflow: ellipsis; white-space: nowrap; }
+.play-character .field > span { overflow: hidden; color: var(--ink-2); font: var(--t-label)/1.4 var(--f-ui); text-overflow: ellipsis; white-space: nowrap; }
 .play-character :is(input, select) { width: 100%; min-width: 0; }
 
 .play-character-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); }
 .play-character-top > .play-character-note { flex: 1 1 14rem; }
 .play-character-replace { padding-block-start: var(--s3); border-block-start: 1px solid var(--rule-soft); }
 .play-character-name { grid-column: 1 / -1; }
-.play-character-warn { margin: 0; color: var(--oxblood-ink); font: 600 13px/1.5 var(--f-ui); }
+.play-character-warn { margin: 0; color: var(--oxblood-ink); font: 600 var(--t-label)/1.5 var(--f-ui); }
 .play-character-section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px var(--s2); }
-.play-character-section-head h3 { margin: 0; font: 700 14px/1.4 var(--f-ui); }
-.play-character-points { margin: 0; color: var(--ink-2); font: 13px/1.4 var(--f-ui); }
-.play-character-points b { color: var(--copper-ink); font: 700 15px/1 var(--f-mono); }
+.play-character-section-head h3 { margin: 0; font: 700 var(--t-ui)/1.4 var(--f-ui); }
+.play-character-points { margin: 0; color: var(--ink-2); font: var(--t-label)/1.4 var(--f-ui); }
+.play-character-points b { color: var(--copper-ink); font: 700 var(--t-ui-l)/1 var(--f-mono); }
 
 /* Character setup uses the play desk's main column and keeps the current place mounted beneath it. */
 html:has(.play-desk[data-character-workspace]) { overflow-anchor: none; }
@@ -54,7 +54,7 @@ html:has(.play-desk[data-character-workspace]) { overflow-anchor: none; }
 }
 .play-character-workspace-head h2 {
   margin: 0;
-  font: 400 clamp(23px, 3vw, 32px)/1.25 var(--f-ko-display);
+  font: 400 clamp(1.4375rem, 3vw, 2rem)/1.25 var(--f-ko-display);
 }
 .play-character-workspace-head h2:focus { outline: none; }
 :is(.play-character-workspace, .play-domain-setup) :is(.play-character-workspace-head, .play-character-workspace-actions) .btn { min-height: 44px; }
@@ -80,14 +80,14 @@ html:has(.play-desk[data-character-workspace]) { overflow-anchor: none; }
   overflow-wrap: anywhere;
 }
 .play-character-setup-choices button:hover { background: var(--copper-wash); border-color: var(--copper-ink); }
-.play-character-setup-choices strong { font: 700 16px/1.4 var(--f-ui); }
-.play-character-setup-choices span { color: var(--ink-2); font: 14px/1.5 var(--f-ui); }
+.play-character-setup-choices strong { font: 700 var(--t-input)/1.4 var(--f-ui); }
+.play-character-setup-choices span { color: var(--ink-2); font: var(--t-ui)/1.5 var(--f-ui); }
 .play-character-workspace-actions { display: flex; justify-content: flex-end; }
 
 /* XP toward the next level */
 .play-character-xp { display: grid; gap: 4px; }
-.play-character-xp p { margin: 0; color: var(--ink-2); font: 13px/1.5 var(--f-ui); }
-.play-character-xp b { color: var(--ink); font: 700 15px/1 var(--f-mono); }
+.play-character-xp p { margin: 0; color: var(--ink-2); font: var(--t-label)/1.5 var(--f-ui); }
+.play-character-xp b { color: var(--ink); font: 700 var(--t-ui-l)/1 var(--f-mono); }
 .play-character-xp-room { color: var(--faded); }
 .play-character-xp-bar,
 .play-character-goal-bar { height: 6px; background: var(--bone-2); }
@@ -113,10 +113,10 @@ html:has(.play-desk[data-character-workspace]) { overflow-anchor: none; }
   padding-block-end: 4px;
   border-block-end: 1px solid var(--rule-soft);
 }
-.play-character-tree-slot { color: var(--faded); font: 12px/1.4 var(--f-ui); }
+.play-character-tree-slot { color: var(--faded); font: var(--t-caption)/1.4 var(--f-ui); }
 .play-character-tree[data-amulet] .play-character-tree-slot { color: var(--ochre); font-weight: 700; }
-.play-character-tree-name { grid-column: 1; min-width: 0; font: 400 17px/1.2 var(--f-display-i); overflow-wrap: anywhere; }
-.play-character-tree-count { grid-column: 2; grid-row: 1 / span 2; align-self: center; color: var(--ink-2); font: 12px/1.3 var(--f-mono); white-space: nowrap; }
+.play-character-tree-name { grid-column: 1; min-width: 0; font: 400 var(--t-body)/1.2 var(--f-display-i); overflow-wrap: anywhere; }
+.play-character-tree-count { grid-column: 2; grid-row: 1 / span 2; align-self: center; color: var(--ink-2); font: var(--t-caption)/1.3 var(--f-mono); white-space: nowrap; }
 .play-character-node-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .play-character-node-more { display: inline-flex; flex-wrap: wrap; gap: var(--s3); margin-inline-start: auto; }
 .play-character-mastery-add { display: flex; flex-wrap: wrap; gap: var(--s2); }
@@ -126,11 +126,11 @@ html:has(.play-desk[data-character-workspace]) { overflow-anchor: none; }
 .play-character-goal-list { display: grid; gap: var(--s3); margin: 0; padding: 0; list-style: none; }
 .play-character-goal { display: grid; gap: 4px; }
 .play-character-goal-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s2); }
-.play-character-goal-head > span:first-child { font: 400 17px/1.25 var(--f-display-i); }
-.play-character-goal-count { color: var(--ink-2); font: 13px/1.3 var(--f-mono); }
+.play-character-goal-head > span:first-child { font: 400 var(--t-body)/1.25 var(--f-display-i); }
+.play-character-goal-count { color: var(--ink-2); font: var(--t-label)/1.3 var(--f-mono); }
 .play-character-goal-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .play-character-goal-actions .edge-toggle { grid-template-columns: 40px 4.5rem 40px; }
-.play-character-goal-actions .edge-toggle input { width: 100%; min-width: 0; border: 0; border-inline: 1px solid var(--rule-soft); text-align: center; font: 600 14px/1 var(--f-mono); }
+.play-character-goal-actions .edge-toggle input { width: 100%; min-width: 0; border: 0; border-inline: 1px solid var(--rule-soft); text-align: center; font: 600 var(--t-ui)/1 var(--f-mono); }
 
 @media (pointer: coarse) {
   .play-character :is(input, select, .btn, .linkbtn) { min-height: 44px; }
@@ -148,7 +148,7 @@ html:has(.play-desk[data-character-workspace]) { overflow-anchor: none; }
   padding-block: 4px;
   background: var(--paper);
 }
-@container play-desk (width >= 1040px) {
+@container play-desk (width >= 960px) {
   .play-character-tabs { inset-block-start: var(--play-stage-top, 0px); }
   /* docked in the side column, which scrolls on its own: the tabs stick to its top */
   .play-context .play-character-tabs { inset-block-start: 0; }
@@ -166,8 +166,8 @@ html:has(.play-desk[data-character-workspace]) { overflow-anchor: none; }
   text-align: start;
 }
 .play-character-tabs button[aria-pressed='true'] { border-color: var(--copper-ink); background: var(--copper-wash); color: var(--ink); box-shadow: inset 0 -3px 0 var(--copper); }
-.play-character-tab-label { font: 700 13px/1.3 var(--f-ui); }
-.play-character-tab-detail { overflow: hidden; color: var(--ink-2); font: 12px/1.3 var(--f-mono); text-overflow: ellipsis; white-space: nowrap; }
+.play-character-tab-label { font: 700 var(--t-label)/1.3 var(--f-ui); }
+.play-character-tab-detail { overflow: hidden; color: var(--ink-2); font: var(--t-caption)/1.3 var(--f-mono); text-overflow: ellipsis; white-space: nowrap; }
 .play-character-tabs button[data-level='good'] .play-character-tab-detail { color: var(--copper-ink); font-weight: 700; }
 .play-character-tabs button[data-level='warn'] .play-character-tab-detail { color: var(--ochre); font-weight: 700; }
 .play-character-tabs button[data-level='danger'] { border-color: var(--oxblood); }
@@ -175,18 +175,18 @@ html:has(.play-desk[data-character-workspace]) { overflow-anchor: none; }
 .play-character-section { display: grid; gap: var(--s3); min-width: 0; }
 .play-character-section[hidden] { display: none; }
 .play-character-choice { display: grid; gap: 4px; }
-.play-character-goal-auto { margin: 0; color: var(--copper-ink); font: 12.5px/1.5 var(--f-ui); }
+.play-character-goal-auto { margin: 0; color: var(--copper-ink); font: var(--t-label)/1.5 var(--f-ui); }
 .play-character-perks,
-.play-character-graveyard { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font: 13.5px/1.6 var(--f-ui); }
+.play-character-graveyard { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font: var(--t-ui)/1.6 var(--f-ui); }
 .play-character-perks li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s2); }
-.play-character-perks b { font: 400 16px/1.3 var(--f-display-i); }
+.play-character-perks b { font: 400 var(--t-input)/1.3 var(--f-display-i); }
 .play-character-death { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); justify-content: flex-end; }
 .play-character-links { display: inline-flex; flex-wrap: wrap; gap: var(--s3); }
 .play-sanity-values { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
-.play-sanity-max { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-2); font: 13px/1.4 var(--f-ui); }
-.play-sanity-max input { width: 3.25rem; height: 40px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--bone); color: var(--ink); text-align: center; font: 700 15px/1 var(--f-mono); }
+.play-sanity-max { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-2); font: var(--t-label)/1.4 var(--f-ui); }
+.play-sanity-max input { width: 3.25rem; height: 40px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--bone); color: var(--ink); text-align: center; font: 700 var(--t-ui-l)/1 var(--f-mono); }
 .play-sanity-bar > span { background: var(--slate-2); }
-.play-sanity-madness { margin: 0; color: var(--oxblood-ink); font: 13px/1.5 var(--f-ui); }
+.play-sanity-madness { margin: 0; color: var(--oxblood-ink); font: var(--t-label)/1.5 var(--f-ui); }
 
 /* Prominent card for something that needs an answer now (death, Madness, lingering damage) */
 .play-alert {
@@ -199,19 +199,21 @@ html:has(.play-desk[data-character-workspace]) { overflow-anchor: none; }
   background: var(--copper-wash);
 }
 .play-alert.is-danger { border-color: var(--oxblood); background: var(--oxblood-wash); }
-.play-alert-title { margin: 0; font: 700 14.5px/1.45 var(--f-ui); }
+.play-alert-title { margin: 0; font: 700 var(--t-ui)/1.45 var(--f-ui); }
 .play-alert.is-danger .play-alert-title { color: var(--oxblood-ink); }
 @media (pointer: coarse) {
   .play-sanity-max input { height: 44px; }
 }
-.perk-note { margin: 0; padding: 4px var(--s2); border-inline-start: 3px solid var(--copper); background: var(--copper-wash); color: var(--ink); font: 13px/1.55 var(--f-ui); }
+.perk-note { margin: 0; padding: 4px var(--s2); border-inline-start: 3px solid var(--copper); background: var(--copper-wash); color: var(--ink); font: var(--t-label)/1.55 var(--f-ui); }
 .perk-note b { font-weight: 700; }
 
 /* Lingering damage cards */
-.play-lingering-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font: 14px/1.6 var(--f-ui); }
+.play-lingering { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.play-lingering > :is(.physical-check, .check-row) { flex: 1 0 100%; }
+.play-lingering-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font: var(--t-ui)/1.6 var(--f-ui); }
 .play-lingering-list li { display: flex; align-items: center; gap: 6px; }
 .play-lingering-levels { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); }
-.play-lingering-level { display: inline-flex; align-items: center; gap: var(--s2); font: 600 14px/1.4 var(--f-ui); }
+.play-lingering-level { display: inline-flex; align-items: center; gap: var(--s2); font: 600 var(--t-ui)/1.4 var(--f-ui); }
 .play-lingering-add { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
 .play-lingering-chip { display: inline-flex; align-items: center; gap: 5px; }
 .play-alert .status-label,
@@ -221,15 +223,15 @@ html:has(.play-desk[data-character-workspace]) { overflow-anchor: none; }
 .survival-conditions label .status-icon { margin-inline-end: 2px; }
 .play-alert > .xref,
 .play-exhaustion > .xref,
-.play-character-links .xref { justify-self: start; font-size: 13.5px; }
+.play-character-links .xref { justify-self: start; font-size: var(--t-ui); }
 
 /* Checks inside an alert card share the card's left edge instead of sitting in their own inset box */
 .play-alert .physical-check,
 .play-alert .loot-roll { padding: 0; border: 0; }
-.play-alert :is(.physical-check, .loot-roll) > legend { float: left; inline-size: 100%; margin-block-end: 4px; padding: 0; color: var(--ink); font: 600 13.5px/1.4 var(--f-ui); }
+.play-alert :is(.physical-check, .loot-roll) > legend { float: left; inline-size: 100%; margin-block-end: 4px; padding: 0; color: var(--ink); font: 600 var(--t-ui)/1.4 var(--f-ui); }
 .play-alert :is(.physical-check, .loot-roll) > legend + * { clear: both; }
 
-.play-character-gear h3 { margin: 0 0 var(--s2); font: 600 14px/1.4 var(--f-ui); }
+.play-character-gear h3 { margin: 0 0 var(--s2); font: 600 var(--t-ui)/1.4 var(--f-ui); }
 .play-character-gear ul { margin: 0; padding-left: 1.1em; line-height: 1.6; }
 
 /* Health · Toughness · Aether: name | − value + | 최대 [ ] on one line, the bar and notes under it. */
@@ -242,7 +244,7 @@ html:has(.play-desk[data-character-workspace]) { overflow-anchor: none; }
   gap: 4px var(--s2);
 }
 /* Two classes: the global :lang(ko) body font would otherwise win. */
-.play-vitals .play-vitals-name { font: 700 14px/1.4 var(--f-ui); }
+.play-vitals .play-vitals-name { font: 700 var(--t-ui)/1.4 var(--f-ui); }
 .play-vitals-row > :is(.play-vitals-bar, .play-exhaustion-note) { grid-column: 1 / -1; }
 .play-vitals-bar > span { background: var(--copper-ink); }
 @container (max-width: 19rem) {
@@ -250,10 +252,19 @@ html:has(.play-desk[data-character-workspace]) { overflow-anchor: none; }
   .play-vitals-name { grid-column: 1 / -1; }
 }
 .play-character-gear { display: grid; gap: var(--s2); padding: var(--s2) var(--s3); border: 1px solid var(--rule-soft); }
-.play-character-gear h3 { margin: 0; font: 700 14px/1.4 var(--f-ui); }
+.play-character-gear h3 { margin: 0; font: 700 var(--t-ui)/1.4 var(--f-ui); }
 .play-character-gear ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.play-character-gear :is(li, p) { font: 13.5px/1.55 var(--f-ui); }
+.play-character-gear :is(li, p) { font: var(--t-ui)/1.55 var(--f-ui); }
 .play-character-gear-pick { display: grid; gap: var(--s1); }
 .play-sanity-max > span { white-space: nowrap; }
 .play-character-gear li { padding-left: var(--s3); text-indent: calc(-1 * var(--s3)); }
 .play-character-gear li::before { content: '· '; color: var(--ink-2); }
+
+/* Skill names wrap instead of being cut ("Unarmed / Fist"). */
+.play-character-skills .field > span { overflow: visible; white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }
+
+/* Skill chips in the docked sheet: a finger-high row, and five of them split 3 + 2 instead of leaving one behind. */
+@media (pointer: coarse) { .play-character .creator-filter-chips button { min-height: 44px; } }
+@container (width < 24rem) {
+  .play-character .creator-filter-chips:has(> :nth-child(5):last-child) { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; }
+}

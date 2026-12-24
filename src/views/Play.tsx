@@ -3,6 +3,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type Keyboard
 import { tableById } from '../content';
 import { creatureById, type CreatureRecord } from '../content/entries/creatures';
 import { CopyButton, XRef } from '../components/bits';
+import { ErrorBoundary } from '../components/RouteBoundary';
 import { PlayAdvancement } from '../components/play/PlayAdvancement';
 import {
   CHARACTER_SECTION_EVENT, LEVEL_UP_EVENT, USE_ABILITY_EVENT, PlayCharacter, PlayCharacterWorkspace,
@@ -18,6 +19,7 @@ import { PlayDomain } from '../components/play/PlayDomain';
 import { PlayEquipment } from '../components/play/PlayEquipment';
 import { PlayExploration, type ExplorationReport } from '../components/play/PlayExploration';
 import { ExplorationActionLinks, type ExplorationActionsHandle } from '../components/play/PlayExplorationActions';
+import { PlaySanityStrain } from '../components/play/PlaySanityStrain';
 import { PlayFocusMode } from '../components/play/PlayFocus';
 import { PlayInventory, useGearLedger } from '../components/play/PlayInventory';
 import { GearLedgerContext, PlayLedgerApply } from '../components/play/PlayLedgerApply';
@@ -34,13 +36,13 @@ import { PlayPinnedTool } from '../components/play/PlayPinnedTool';
 import { PlaySessionPanel } from '../components/play/PlaySession';
 import { PlayWrapUp, type WrapUpHandle } from '../components/play/PlayWrapUp';
 import { useKeepAwakePreference, useScreenWakeLock, wakeLockSupported } from '../lib/wake-lock';
-import { focusNextPlayAction, focusPlayRoll, PlayActionBar, PlayRollHistory, readPlaySessionPoint, usePhysicalFirst, usePlayPreference } from '../components/play/PlayWorkflow';
+import { focusNextPlayAction, focusPlayRoll, PlayActionBar, PlayRollHistory, readPlaySessionPoint, usePlayPreference } from '../components/play/PlayWorkflow';
 import { BESTIARY_CREATURE_PARAM } from '../lib/bestiary-encounter';
 import { formatCombatDamage, readCombatDamageRecords } from '../lib/combat-damage-records';
 import { carriedWeapons } from '../lib/play-weapons';
 import { creatureSpoilsTables } from '../lib/creature-combat';
 import { readEncounterLibrary, storeEncounterLibrary, type EncounterSet } from '../lib/custom-encounters';
-import type { RequiredExplorationRoll } from '../lib/exploration-follow-up';
+import { POSSESSED_LINE_ID, type RequiredExplorationRoll } from '../lib/exploration-follow-up';
 import { introEncounterCreature, nameDomainDiscoveries, newDomainProgress } from '../lib/domain-progress';
 import { PlayDraftProvider, PlayDraftScope, usePlayDraft, usePlayDraftState } from '../lib/play-draft';
 import { usePlayCampaignId } from '../lib/play-campaigns';
@@ -64,15 +66,17 @@ import { PLAY_MINIONS_SLOT, readPlayMinions, type PlayMinion } from '../lib/play
 import { hasRestoreUndo } from '../lib/site-backup';
 import { SKILL_PRESETS_SLOT } from '../lib/play-skill';
 import {
-  CharacterRoomContext, MADNESS_TIMING_SLOT, PLAY_CHARACTER_SLOT, SURVIVOR_BASELINE_SLOT, XP_TO_LEVEL,
-  currentProgress, foldRoomProgress, isPlayCharacter, madnessEffects, type MadnessTiming,
+  CharacterRoomContext, MADNESS_TIMING_SLOT, PLAY_CHARACTER_SLOT, SHEET_ORDER_SLOT, SURVIVOR_BASELINE_SLOT, XP_TO_LEVEL,
+  characterMaxBonus, currentProgress, foldRoomProgress, isPlayCharacter, madnessEffects, type MadnessTiming,
   type PlayCharacter as PlayCharacterRecord, type SurvivorBaseline,
 } from '../lib/play-character';
 import { goalCounts, roomProgress } from '../lib/character-progress';
+import { PlaySheetEffects } from '../components/play/PlaySheetEffects';
 import { startingGearToLedger, type GearLine } from '../lib/character-creation';
 import { CHARACTER_LOG_SLOT } from '../components/play/PlayExhaustion';
 import { ExhaustionHealNote } from '../components/play/ExhaustionHealNote';
 import { StatusIcon, type StatusKind } from '../components/StatusIcon';
+import { DiceTray } from '../lib/dice-tray';
 import { navigate, useLocation } from '../lib/router';
 import { SKILL_GROWTH_SLOT, usePendingSkillGrowth, useSkillCriticalHistory } from '../lib/skill-growth';
 import '../styles/play.css';
@@ -89,7 +93,10 @@ const STAGES = [
 type StageId = typeof STAGES[number]['id'];
 type DrawerId = 'character' | 'history' | 'gear' | 'ongoing' | 'pending' | 'domain' | 'save' | 'tool';
 /** Below this desk width the drawer covers the page instead of docking beside it. */
-const DOCKED_DRAWER_WIDTH = 1040;
+/** iPad Air 13" in portrait gives the desk 968px; from there the drawer sits beside the stage instead of covering it. */
+const DOCKED_DRAWER_WIDTH = 960;
+/** Matches the three-column desk in play.css. */
+const WIDE_DESK_WIDTH = 1800;
 type EncounterKind = 'encounter' | 'overseer';
 type BattleOutcome = 'victory' | 'ended' | 'fled';
 type DefeatedTarget = { creatureId: string; label: string };
@@ -107,12 +114,12 @@ type Battle = {
 const BASE_BATTLE: Battle = { kind: 'encounter', primaryId: null, creatureIds: [], outcome: null };
 const FIRST_DOMAIN = [newPlayDomain(1)];
 const ENCOUNTER_LABELS = { encounter: '전투', overseer: 'Overseer 은신처', none: '없음' } as const;
-const COMBAT_EFFECTS = new Set([1, 13, 23, 29, 35, 51, 55, 59, 61, 65, 77]);
-const REST_EFFECTS = new Set([15, 17, 19, 61]);
-const EXPLORE_EFFECTS = new Set([61, 69, 73]);
+const COMBAT_EFFECTS = new Set([1, 13, 21, 23, 29, 35, 51, 55, 59, 61, 65, 77]);
+const REST_EFFECTS = new Set([15, 17, 19, 61, 73]);
+const EXPLORE_EFFECTS = new Set([21, 55, 61, 69, 73]);
 
-/** The first domain's setup (Overseer, Influence, intro or standard) in the main column, ended by one button into exploration. */
-function PlayDomainSetup({ children, onStart }: { children: ReactNode; onStart: () => void }) {
+/** A domain's setup (Overseer, Influence, intro or standard) in the main column, ended by one button into exploration. Shown for the first domain and for each new one. */
+function PlayDomainSetup({ children, onStart, first }: { children: ReactNode; onStart: () => void; first: boolean }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
@@ -122,7 +129,7 @@ function PlayDomainSetup({ children, onStart }: { children: ReactNode; onStart: 
   return (
     <section className="play-domain-setup" aria-labelledby="play-domain-setup-title">
       <header className="play-character-workspace-head">
-        <h2 id="play-domain-setup-title" ref={heading} tabIndex={-1}>첫 도메인 설정</h2>
+        <h2 id="play-domain-setup-title" ref={heading} tabIndex={-1}>{first ? '첫 도메인 설정' : '새 도메인 설정'}</h2>
       </header>
       {children}
       <div className="play-character-workspace-actions"><button type="button" className="btn primary" onClick={onStart}>이 도메인으로 탐험 시작</button></div>
@@ -147,7 +154,8 @@ function encounterFromEvent(source: string): EncounterSeed | undefined {
 function advanceDiceFocus(event: KeyboardEvent<HTMLDivElement>) {
   const input = event.target;
   if (event.key !== 'Enter' || event.nativeEvent.isComposing || !(input instanceof HTMLInputElement)
-      || !input.matches('[data-play-dice]') || !input.form?.hasAttribute('data-play-roll')) return;
+      // A die in a card is typed in the tray, which already moves on by itself; this is for the ledgers' own fields.
+      || !input.matches('[data-play-dice]') || input.closest('[data-roll-channel]') || !input.form?.hasAttribute('data-play-roll')) return;
   const section = input.closest('.play-stage, .play-domain-body');
   if (!section) return;
   const desk = section.closest('.play-desk');
@@ -198,8 +206,11 @@ export function Play() {
   </PlayFocusMode.Provider></PlayDraftProvider>;
 }
 
+const NO_LINES: string[] = [];
+
 function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFocusMode: () => void }) {
   const draft = usePlayDraft()!;
+  const { write: writeDraft, generation: draftGeneration } = draft;
   const [keepAwake, toggleKeepAwake] = useKeepAwakePreference();
   const screenAwake = useScreenWakeLock(keepAwake);
   const campaignId = usePlayCampaignId();
@@ -207,7 +218,8 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
   const requestedCreature = search.get(BESTIARY_CREATURE_PARAM);
   const bestiaryCreature = requestedCreature && creatureById.has(requestedCreature) ? requestedCreature : null;
   const gear = useGearLedger();
-  const applyStartingGear = (lines: GearLine[], source: string) => gear.change((ledger) => startingGearToLedger(ledger, lines, source));
+  const applyStartingGear = (lines: GearLine[], source: string, replace?: boolean) =>
+    gear.change((ledger) => startingGearToLedger(ledger, lines, source, replace));
   const undoGearGrant = (source: string) => gear.change((ledger) => undoStartingGear(ledger, source));
   const applyLedgerEffect = (effect: GearEffect, reason: string) => gear.change((ledger) => applyGearEffect(ledger, effect, reason, `direct/${crypto.randomUUID()}`));
   const pendingGrowth = usePendingSkillGrowth();
@@ -218,7 +230,6 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
   const [ongoingChanges] = usePlayDraftState<PaperChange[]>(PLAY_EFFECT_CHANGES_SLOT, []);
   const ongoing = readPlayOngoing(draft.slots);
   const [timeline, setTimeline] = usePlayDraftState<PlayTimelineEntry[]>(PLAY_TIMELINE_SLOT, []);
-  const [physicalFirst, togglePhysicalFirst] = usePhysicalFirst();
   const [discovery, toggleDiscovery] = usePlayPreference('kn-play-discovery');
   const [storedSession, setSession] = usePlayDraftState<PlaySession>(PLAY_SESSION_SLOT, EMPTY_SESSION);
   const session = isPlaySession(storedSession) ? storedSession : EMPTY_SESSION;
@@ -386,7 +397,10 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
     focusStage(id, offset);
   };
   const drawerDocked = () => (desk.current?.clientWidth ?? 0) >= DOCKED_DRAWER_WIDTH;
+  /** True while the open character sheet is the one the wide desk opened on its own. */
+  const autoSheet = useRef(false);
   const openDrawer = (id: DrawerId, focus?: string) => {
+    autoSheet.current = false;
     setDrawer(id);
     requestAnimationFrame(() => {
       const target = (focus && document.getElementById(focus)) || document.getElementById(`${PLAY_DRAWER_ID}-title`);
@@ -454,13 +468,27 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
     document.addEventListener(PLAY_DRAWER_EVENT, open);
     return () => document.removeEventListener(PLAY_DRAWER_EVENT, open);
   }, []);
+  // Ultrawide desks have a column to spare: the character sheet starts open there, so the numbers stay in view.
+  useEffect(() => {
+    if ((desk.current?.clientWidth ?? 0) < WIDE_DESK_WIDTH) return;
+    setDrawer((current) => {
+      if (current === null) autoSheet.current = true;
+      return current ?? 'character';
+    });
+  }, []);
   useEffect(() => {
     const node = bar.current;
     const root = desk.current;
     if (!node || !root || typeof ResizeObserver === 'undefined') return;
     const actions = root.querySelector<HTMLElement>('.play-action-bar');
     const observer = new ResizeObserver(() => {
-      setDrawerModal(root.clientWidth < DOCKED_DRAWER_WIDTH);
+      const modal = root.clientWidth < DOCKED_DRAWER_WIDTH;
+      // The sheet the wide desk opened by itself would cover the stage once the desk gets narrow; one the player opened stays.
+      setDrawerModal(modal);
+      if (modal && autoSheet.current) {
+        autoSheet.current = false;
+        setDrawer((current) => current === 'character' ? null : current);
+      }
       root.style.setProperty('--play-bar-h', `${node.offsetHeight}px`);
       // The next-action bar is fixed to the bottom on narrow desks; sticky footers sit above it.
       if (actions) root.style.setProperty('--play-action-h', `${actions.offsetHeight}px`);
@@ -649,7 +677,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
     setBreatherTension(null);
   };
   const resetRoom = (nextDomains: PlayDomainRecord[], nextDomain: number, tension: TensionSides,
-    { discard = false, retreat }: { discard?: boolean; retreat?: RetreatedEncounter } = {}) => {
+    { discard = false, retreat, setup = false }: { discard?: boolean; retreat?: RetreatedEncounter; setup?: boolean } = {}) => {
     if (!discard && requiredMoveRolls.length) {
       closeOverlayDrawer();
       setMoveBlocked(true);
@@ -662,7 +690,10 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
     // Moving on folds this place's XP and Exhaustion into the character; clearing the place drops them.
     const carry = !discard;
     const saved = draft.slots[PLAY_CHARACTER_SLOT];
-    const character = isPlayCharacter(saved) && carry ? foldRoomProgress(saved, progress, gearMax) : saved;
+    const folded = isPlayCharacter(saved) && carry ? foldRoomProgress(saved, progress, gearMax) : saved;
+    // Event 70's curse goes on with the survivor unless a magic item was destroyed in the same place.
+    const cursed = carry && !draft.slots['explore/possession-released'] && sheet.some(({ id }) => id === POSSESSED_LINE_ID);
+    const character = cursed ? { ...(folded as PlayCharacterRecord | undefined), possessed: true } : folded;
     const light = carry ? carryPlayLight(draft.slots, sheet) : readPlayLight(draft.slots);
     const nextTimeline = carry ? archiveCurrentPlace() : timeline;
     draft.replaceRoom({ domains: nextDomains, domainId: nextDomain, roomNumber: roomNumber + 1,
@@ -675,6 +706,8 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
       // Minions last until destroyed (p.93), so they follow the PC into the next place.
       [PLAY_MINIONS_SLOT]: readPlayMinions(draft.slots),
       ...(character ? { [PLAY_CHARACTER_SLOT]: character } : {}),
+      // Every new domain starts with its Overseer and Influence (Core pp.96–98), like the first one.
+      ...(setup ? { domainSetup: true } : {}),
       ...(retreat ? {
         [RETREAT_RETURN_SLOT]: retreat.id, placeName: retreat.place, 'explore/revisit': true,
         'explore/place-choice': retreat.origin?.area ?? 'room',
@@ -703,7 +736,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
     const saved = storeDomain(true);
     if (id === 'new') {
       const addition = newPlayDomain(Math.max(...domains.map((record) => record.id)) + 1);
-      resetRoom([...saved, { ...addition, progress: newDomainProgress(String(roomNumber + 1)) }], addition.id, tensionStart);
+      resetRoom([...saved, { ...addition, progress: newDomainProgress(String(roomNumber + 1)) }], addition.id, tensionStart, { setup: true });
     } else if (saved.some((target) => target.id === id && target.progress?.mode !== 'intro')) {
       resetRoom(saved, id, carryTension);
     }
@@ -740,6 +773,8 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
     { label: '다음 긴장 주사위', value: confirmedTension ? `D${confirmedTension}` : null },
     { label: '메모', value: note.trim() },
   ].filter(({ value }) => value);
+  // In a fight the enemies have their own column, so the place facts leave them out.
+  const shownFacts = active === 'combat' ? facts.filter(({ label }) => label !== '적') : facts;
   const journal = facts.map(({ label, value }) => `${label} ${value}`).join(' / ');
   const characterLogSlot = draft.slots[CHARACTER_LOG_SLOT];
   const characterLog: PaperChange[] = Array.isArray(characterLogSlot) ? characterLogSlot.filter((item): item is PaperChange =>
@@ -782,9 +817,18 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
     darkness: (darkness !== null ? 1 : 0) + actionDarkness.length + (breatherDarkness !== null ? 1 : 0) });
   const priorSurvivor = (draft.slots[SURVIVOR_BASELINE_SLOT] as SurvivorBaseline | undefined) ?? undefined;
   const olderLines = new Set(priorSurvivor?.lineIds);
+  // Records count in the order they were made, not in the order the desk lists them. An id that is missing for a moment
+  // (a tool still reporting after a reload) keeps its place.
+  const savedOrder = (draft.slots[SHEET_ORDER_SLOT] as string[] | undefined) ?? NO_LINES;
+  const newLines = [...new Set(sheet.map(({ id }) => id))].filter((id) => !savedOrder.includes(id));
+  const newLineKey = newLines.join('\n');
+  useEffect(() => {
+    if (newLineKey) writeDraft(draftGeneration, SHEET_ORDER_SLOT, (previous: string[]) => [...previous, ...newLineKey.split('\n').filter((id) => !previous.includes(id))], NO_LINES);
+  }, [newLineKey, writeDraft, draftGeneration]);
   const progress = {
     ...roomProgress(sheet.filter(({ id }) => !olderLines.has(id)), Math.max(0, xpSpent - (priorSurvivor?.xpSpent ?? 0)), {
       xpLoss: pcMadness.xpLoss, extraSanityLoss: pcMadness.extraSanityLoss,
+      order: savedOrder,
       goals: Object.fromEntries(Object.entries(baselineGoals).map(([key, value]) => [key, Math.max(0, value - (priorSurvivor?.goals[key] ?? 0))])),
       madnessTiming: draft.slots[MADNESS_TIMING_SLOT] as MadnessTiming[] | undefined,
       exhaustionLess: wornRules.situational.exhaustionLess,
@@ -793,9 +837,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
     baseline: { lineIds: [...new Set(sheet.map(({ id }) => id))], xpSpent, goals: baselineGoals },
     priorSurvivor,
   };
-  const gearBonus = gearMaxBonus(wornRules);
-  const gearMax = { ...gearBonus, toughness: gearBonus.toughness - pcMadness.toughnessMax,
-    aether: gearBonus.aether - ongoing.abilities.reduce((total, { reserved }) => total + (reserved ?? 0), 0) };
+  const { bonus: gearMax } = characterMaxBonus(pcRecord, gearMaxBonus(wornRules), draft.slots);
   const pcSheetMax = pcRecord?.sanityMax === undefined ? undefined : pcRecord.sanityMax + gearMax.sanity;
   const pcNow = pcRecord ? currentProgress(pcRecord, progress, gearMax) : null;
   type Alert = { id: string; label: string; level: string; icon: StatusKind; onClick: () => void };
@@ -816,6 +858,11 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
       ...(pcNow.xp !== undefined && pcNow.xp >= XP_TO_LEVEL ? [{ id: 'level', label: '레벨업 가능', level: 'good', icon: 'level' as const, onClick: goToLevelUp }] : []),
     ]),
   ];
+  // What stops play until it is settled in the character panel. Madness needs a maximum to return to, or Sanity 0 would never clear.
+  const urgent = !pcNow ? null
+    : (pcNow.exhaustion ?? 0) >= 21 || pcMadness.dead || pcRecord?.rotStage === 8 ? { title: '생존자 사망', action: '사망 처리 열기' }
+      : pcNow.vitals.health === 0 ? { title: 'Health 0 · 생존자가 쓰러졌습니다', action: '사망 처리 열기' }
+        : pcNow.sanity === 0 && pcSheetMax !== undefined ? { title: 'Sanity 0 · 광기 판정이 필요합니다', action: '광기 판정 열기' } : null;
   // The running values the app tracks, always in sight; warnings above replace them when they fire.
   const vitalChip = (id: 'health' | 'toughness' | 'aether', label: string) => {
     const value = pcNow?.vitals[id];
@@ -900,12 +947,17 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
   };
   const nextLocation = () => resetRoom(storeDomain(true), domain.id, carryTension);
 
-  const stageHeading = (id: StageId) => (
-    // The stage tabs already name the stage; the heading stays for screen readers and as the focus target.
+  // The stage tabs already name the stage; the heading stays for screen readers and as the focus target.
+  const stageHeading = (id: StageId) => <>
     <h2 id={`play-${id}`} className="play-stage-heading sr-only" tabIndex={-1} ref={(node) => {
       if (node) headings.current[id] = node;
     }}>{STAGES.find((entry) => entry.id === id)?.heading}</h2>
-  );
+    {active === id && <PlaySheetEffects />}
+    {active === id && urgent && <div className="play-alert is-danger play-urgent" role="alert" data-play-urgent="">
+      <p className="play-alert-title">{urgent.title}</p>
+      <button type="button" className="btn" data-play-next="" onClick={() => openCharacterSection('state')}>{urgent.action}</button>
+    </div>}
+  </>;
 
   const activeOngoing = ongoing.conditions.length + ongoing.abilities.length;
   const characterLevel = (draft.slots[PLAY_CHARACTER_SLOT] as PlayCharacterRecord | undefined)?.level;
@@ -942,6 +994,8 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
     { id: 'tool', label: '도구', title: '고정 도구', content: <PlayPinnedTool /> },
   ];
 
+  // One check in one scope, shown on whichever stage is open.
+  const sanityStrain = <PlayDraftScope name="sanity-strain"><PlaySanityStrain /></PlayDraftScope>;
   return (
     <CharacterRoomContext.Provider value={progress}>
     <CarriedGearContext.Provider value={gear.ledger.items}>
@@ -949,7 +1003,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
     <DomainCombatContext.Provider value={domainCombat}>
     <GearEffectContext.Provider value={applyLedgerEffect}>
     <PlayDiscoveryMode.Provider value={discovery}>
-    <div className="play-desk" ref={desk} data-physical-first={physicalFirst || undefined} data-drawer={drawer ?? undefined}
+    <div className="play-desk" ref={desk} data-drawer={drawer ?? undefined} data-stage={active}
       data-character-workspace={showWorkspace || undefined}
       onKeyDownCapture={advanceDiceFocus} onFocusCapture={({ target }) => {
         if (target instanceof HTMLInputElement && target.dataset.playRollField && target.closest('.play-stage')) {
@@ -961,10 +1015,9 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
         {campaignSelector}
         <div className="play-header-actions">
           <PlayPopover className="play-view-menu" label="보기 설정" bodyLabel="보기 설정" align="end"
-            trigger={<>보기{(physicalFirst || focusMode || keepAwake || discovery) && <span className="play-tray-badge">
-              {[physicalFirst, focusMode, keepAwake, discovery].filter(Boolean).length}</span>}</>}>
+            trigger={<>보기{(focusMode || keepAwake || discovery) && <span className="play-tray-badge">
+              {[focusMode, keepAwake, discovery].filter(Boolean).length}</span>}</>}>
             <div className="play-header-toggles">
-              <button className="play-toggle" type="button" aria-pressed={physicalFirst} onClick={togglePhysicalFirst}>실물 입력 우선</button>
               <button className="play-toggle" type="button" aria-pressed={focusMode} onClick={toggleFocusMode}>집중 보기</button>
               <button className="play-toggle" type="button" aria-pressed={discovery} onClick={toggleDiscovery}>발견 모드</button>
               {wakeLockSupported() && <button className="play-toggle" type="button" aria-pressed={keepAwake}
@@ -992,7 +1045,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
         onClose={() => { setSessionEditing(false); focusSessionEntry(); }} />}
       {showCharacterWorkspace && <PlayCharacterWorkspace onboarding={needsCharacterSetup} view={characterView}
         onView={setCharacterView} onBack={backFromCharacterWorkspace} onFinish={finishCharacterWorkspace} onApplyGear={applyStartingGear} onUndoGear={undoGearGrant} />}
-      {!showCharacterWorkspace && domainSetup && <PlayDomainSetup onStart={() => {
+      {!showCharacterWorkspace && domainSetup && <PlayDomainSetup first={domains.length === 1} onStart={() => {
         setDomainSetup(false);
         selectStage('explore');
         focusStage('explore');
@@ -1031,7 +1084,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
       </div>
 
       <div className="play-layout">
-        <div className="play-main">
+        <DiceTray.Provider value={!showWorkspace}><div className="play-main">
           {requiredMoveRolls.length > 0 && (active === 'journal' || moveBlocked) && (
             <section className="play-reset play-move-warning" aria-label="이동 전에 마칠 판정" ref={moveWarning} tabIndex={-1}>
               <h3>이동 전에 마칠 판정</h3>
@@ -1046,7 +1099,9 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
           )}
           <section className="play-stage" id="play-stage-explore" aria-labelledby="play-explore" hidden={active !== 'explore'}>
             {stageHeading('explore')}
+            <ErrorBoundary name="장소 탐험 화면" resetKey={String(revision)}>
             <EffectNotice effects={effects} types={EXPLORE_EFFECTS} />
+            {active === 'explore' && sanityStrain}
             {domain.progress?.mode === 'intro' && <PlayDraftScope name="intro-domain">
               <PlayIntroDomain opening={domain.id === 1 && roomNumber === 1} recorded={introStart} onRecord={setIntroStart} />
             </PlayDraftScope>}
@@ -1080,10 +1135,13 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
                 onLeaveDomain={switchDomain} />
             </PlayDraftScope>
             <PlayLedgerApply items={exploration?.sheet ?? []} label="탐험 결과를 장비 장부에 반영" />
+            </ErrorBoundary>
           </section>
           <section className="play-stage" id="play-stage-combat" aria-labelledby="play-combat" hidden={active !== 'combat'}>
             {stageHeading('combat')}
+            <ErrorBoundary name="조우·전투 화면" resetKey={String(revision)}>
             <EffectNotice effects={effects} types={COMBAT_EFFECTS} influence={influence} />
+            {active === 'combat' && sanityStrain}
             {returnRetreat && !battles[combatId] ? <div className="play-explore-next">
               <p>{returnRetreat.place}에 들어가는 판정을 마치면 남아 있던 적과 조우할 수 있습니다.</p>
               <button type="button" className="btn primary" onClick={() => goTo('explore')}>재진입 입장 판정으로</button>
@@ -1096,6 +1154,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
                   seed={combat.seed} fled={combat.outcome === 'fled'} finished={!!combat.outcome} onFlee={flee}
                   currentOutcome={combat.outcome === 'victory' || combat.outcome === 'ended' ? combat.outcome : undefined}
                   onPreviewBattleEnd={previewBattleEnd}
+                  onWrapUp={() => goTo('wrapup')}
                   onNewEncounter={() => startCombat('encounter', `manual-${crypto.randomUUID()}`)}
                   bestiaryCreatureId={bestiaryCreature} onCloseBestiaryRequest={closeBestiaryRequest}
                   belt={gear.ledger.items.filter(({ count, location }) => location === 'belt' && count > 0)} onOpenBelt={openInventory}
@@ -1105,11 +1164,14 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
               </PlayDraftScope>
               <PlayLedgerApply items={(masterySheet[combatId] ?? []).map((item) => ({ ...item, id: `${combatId}:${item.id}` }))} label="능력에 쓴 장비를 장부에 반영" />
             </PlayDraftScope>}
+            </ErrorBoundary>
           </section>
           <section className="play-stage" id="play-stage-wrapup" aria-labelledby="play-wrapup" hidden={active !== 'wrapup'}>
             {stageHeading('wrapup')}
-            <ExhaustionHealNote />
+            <ErrorBoundary name="휴식·정리 화면" resetKey={String(revision)}>
+            <ExhaustionHealNote applied />
             <EffectNotice effects={effects} types={REST_EFFECTS} />
+            {active === 'wrapup' && sanityStrain}
             {completedBattles.length > 1 && (
               <label className="field play-wrap-battle"><span>정리할 전투</span>
                 <select value={wrapId} onChange={(event) => setWrapId(event.target.value)}>
@@ -1150,9 +1212,11 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
               }} />
             )}
             <button type="button" className="btn primary play-stage-next" data-play-next="" onClick={() => goTo('journal')}>저널 기록 보기</button>
+            </ErrorBoundary>
           </section>
           <section className="play-stage" id="play-stage-journal" aria-labelledby="play-journal" hidden={active !== 'journal'}>
             {stageHeading('journal')}
+            <ErrorBoundary name="저널 화면" resetKey={String(revision)}>
             <div className="play-journal">
               <div className="play-journal-fields">
                 <label className="field"><span>장소 이름 (선택)</span>
@@ -1209,22 +1273,24 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
                 </div>
               </> : <p className="play-empty">도구에서 굴림이나 결과를 확인하면 여기에 모입니다.</p>}
             </div>
+            </ErrorBoundary>
           </section>
         </div>
+        </DiceTray.Provider>
         <aside className="play-context" aria-label="플레이 중 참고">
           <PlayDrawer tabs={drawerTabs} active={showWorkspace ? null : drawer} modal={drawerModal} onSelect={(id) => openDrawer(id)} onClose={() => {
             const opener = drawer && document.querySelector<HTMLElement>(`.play-tray-item[aria-expanded="true"]`);
             setDrawer(null);
             requestAnimationFrame(() => (opener?.getClientRects().length ? opener : document.querySelector<HTMLElement>('.play-tray-all'))?.focus({ preventScroll: true }));
           }} />
-          <section className="play-context-facts">
+          {!(active === 'combat' && !shownFacts.length) && <section className="play-context-facts">
             <h2>이번 장소</h2>
-            {facts.length ? (
+            {shownFacts.length ? (
               <dl className="play-facts">
-                {facts.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+                {shownFacts.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
               </dl>
             ) : <p className="play-empty">확인한 장소와 결과가 여기에 표시됩니다.</p>}
-          </section>
+          </section>}
           {stage.references.length > 0 && <section className="play-context-refs">
             <h2>현재 단계의 규칙</h2>
             <div className="play-refs">{stage.references.map((id) => <XRef key={id} id={id} />)}</div>
@@ -1232,7 +1298,8 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
         </aside>
       </div>
       {/* The dice tray: the next roll any tool asks for is entered here, at the same place on every stage. */}
-      {!showWorkspace && <PlayActionBar stage={active} onHistory={goToRollHistory} />}
+      {!showWorkspace && <PlayActionBar stage={active} onHistory={goToRollHistory}
+        onPick={(field) => { lastRollField.current[active] = field; }} />}
     </div>
     </PlayDiscoveryMode.Provider>
     </GearEffectContext.Provider>

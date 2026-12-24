@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { detectTrap, skillRoll } from './helpers/skill-roll';
-import { choose } from './helpers/choice';
+import { choose, chosen } from './helpers/choice';
+import { confirmDie } from './helpers/dice';
 
 async function physicalRoll(section: Locator, name: string, value: string) {
   const input = section.getByRole('textbox', { name, exact: true });
@@ -13,7 +14,7 @@ async function enterPlace(page: Page, place: '방' | '통로', encounter: string
   const explore = page.getByRole('region', { name: '장소 탐험', exact: true });
   await explore.getByRole('button', { name: place, exact: true }).click();
   const tension = explore.getByRole('region', { name: '긴장 주사위', exact: true });
-  await tension.getByRole('combobox', { name: '긴장 주사위 크기' }).selectOption('6');
+  await choose(tension, '긴장 주사위 크기', '6');
   await physicalRoll(tension, '긴장 주사위 굴린 값', '2');
   await physicalRoll(explore.getByRole('region', { name: '조우 판정', exact: true }), '직접 굴린 값', encounter);
   return { explore, tension };
@@ -73,7 +74,7 @@ test('combat wrap-up links back to the current room with its encounter and tensi
   const combat = page.getByRole('region', { name: '조우와 전투 도구' });
   await physicalRoll(combat, 'D6 결과', '4');
   await combat.getByRole('textbox', { name: 'D20 결과', exact: true }).fill('2');
-  await combat.getByRole('button', { name: '생물 선택', exact: true }).click();
+  await confirmDie(combat, '생물 선택');
   await combat.getByRole('button', { name: '승리 후 전투 마치기', exact: true }).click();
 
   const resume = page.getByRole('group', { name: '이 장소 탐험 계속', exact: true });
@@ -88,7 +89,7 @@ test('combat wrap-up links back to the current room with its encounter and tensi
   await expect(explore.getByRole('region', { name: '이벤트', exact: true })).toHaveCount(0);
   await actions.getByRole('button', { name: '깊은 수색 시작' }).click();
   const deep = actions.getByRole('region', { name: '깊은 수색 긴장 굴림' });
-  await expect(deep.getByRole('combobox', { name: '긴장 주사위 크기' })).toHaveValue('4');
+  await expect(chosen(deep, '긴장 주사위 크기')).toHaveAttribute('data-value', '4');
   await physicalRoll(deep, '긴장 주사위 굴린 값', '3');
   await expect(actions.getByRole('region', { name: '용기 조사', exact: true })).toBeVisible();
 });

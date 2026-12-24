@@ -1,9 +1,12 @@
 import { expect, test, type Locator } from '@playwright/test';
+import { choose, chosen } from './helpers/choice';
+import { confirmDie, expectNextDie } from './helpers/dice';
+import { addSame } from './helpers/combat';
 
 async function enterRoll(panel: Locator, label: string, value: string) {
   const die = panel.getByRole('group', { name: label, exact: true });
   await die.getByRole('textbox', { name: '직접 굴린 값' }).fill(value);
-  await die.getByRole('button', { name: '확인', exact: true }).click();
+  await confirmDie(die);
 }
 
 test('play resolves handwritten loot rolls and keeps the journal while opening camp', async ({ page }) => {
@@ -42,9 +45,9 @@ test('play resolves handwritten loot rolls and keeps the journal while opening c
 
 async function enterNecropede(combat: Locator) {
   await combat.getByRole('textbox', { name: 'D6 결과', exact: true }).fill('4');
-  await combat.getByRole('button', { name: '확인', exact: true }).click();
+  await confirmDie(combat);
   await combat.getByRole('textbox', { name: 'D20 결과', exact: true }).fill('2');
-  await combat.getByRole('button', { name: '생물 선택', exact: true }).click();
+  await confirmDie(combat, '생물 선택');
   await expect(combat.getByRole('heading', { name: 'Necropede', exact: true })).toBeVisible();
 }
 
@@ -100,7 +103,7 @@ test('each defeated creature has an independent loot roll and paper change', asy
   await page.getByRole('navigation', { name: '플레이 단계' }).getByRole('button', { name: '조우·전투' }).click();
   const combat = page.getByRole('region', { name: '조우와 전투 도구' });
   await enterNecropede(combat);
-  await combat.getByRole('button', { name: '같은 생물 추가', exact: true }).click();
+  await addSame(combat);
   await combat.getByRole('button', { name: '승리 후 전투 마치기', exact: true }).click();
   // A finished fight opens on its after-fight steps; loot is the next tab.
   await page.getByRole('region', { name: '휴식과 전리품 정리' }).getByRole('button', { name: '전리품', exact: true }).click();
@@ -125,19 +128,19 @@ test('domain darkness triggers a short rest check and its result can clear that 
   const room = exploration.getByRole('button', { name: '방', exact: true });
   const entry = exploration.getByRole('region', { name: '긴장 주사위', exact: true });
   await room.click();
-  await entry.getByRole('combobox', { name: '긴장 주사위 크기' }).selectOption('4');
+  await choose(entry, '긴장 주사위 크기', '4');
   await entry.getByRole('textbox', { name: '긴장 주사위 굴린 값' }).fill('2');
-  await entry.getByRole('button', { name: '긴장 주사위 확인' }).click();
+  await confirmDie(entry, '긴장 주사위 확인');
   const darkness = exploration.getByRole('region', { name: '짙어지는 어둠', exact: true });
   await darkness.getByRole('textbox', { name: '직접 굴린 값' }).fill('15');
-  await darkness.getByRole('button', { name: '확인', exact: true }).click();
+  await confirmDie(darkness);
   await stages.getByRole('button', { name: '저널', exact: true }).click();
   await page.getByRole('button', { name: '다음 장소', exact: true }).click();
 
   await room.click();
-  await entry.getByRole('combobox', { name: '긴장 주사위 크기' }).selectOption('6');
+  await choose(entry, '긴장 주사위 크기', '6');
   await entry.getByRole('textbox', { name: '긴장 주사위 굴린 값' }).fill('3');
-  await entry.getByRole('button', { name: '긴장 주사위 확인' }).click();
+  await confirmDie(entry, '긴장 주사위 확인');
   await stages.getByRole('button', { name: '휴식·정리', exact: true }).click();
   const wrap = page.getByRole('region', { name: '휴식과 전리품 정리' });
   await wrap.getByRole('button', { name: '숨 고르기', exact: true }).click();
@@ -147,24 +150,31 @@ test('domain darkness triggers a short rest check and its result can clear that 
   await stages.getByRole('button', { name: '저널', exact: true }).click();
   await page.getByRole('button', { name: '다음 장소', exact: true }).click();
   await movement.getByRole('button', { name: '숨 고르기 · 긴장 주사위', exact: true }).click();
-  await expect(extra.getByRole('textbox', { name: '긴장 주사위 굴린 값' })).toBeFocused();
-  await expect(extra.getByRole('combobox', { name: '긴장 주사위 크기' })).toHaveValue('4');
+  await expectNextDie(extra.getByRole('textbox', { name: '긴장 주사위 굴린 값' }));
+  await expect(chosen(extra, '긴장 주사위 크기')).toHaveAttribute('data-value', '4');
   await extra.getByRole('textbox', { name: '긴장 주사위 굴린 값' }).fill('1');
-  await extra.getByRole('button', { name: '긴장 주사위 확인' }).click();
+  await confirmDie(extra, '긴장 주사위 확인');
   const followUp = extra.getByRole('region', { name: '짙어지는 어둠 후속 판정' });
   await stages.getByRole('button', { name: '저널', exact: true }).click();
   await movement.getByRole('button', { name: '숨 고르기 · 짙어지는 어둠 D100', exact: true }).click();
-  await expect(extra.getByRole('textbox', { name: '직접 굴린 값', exact: true })).toBeFocused();
+  await expectNextDie(extra.getByRole('textbox', { name: '직접 굴린 값', exact: true }));
   await enterRoll(extra, '짙어지는 어둠 D100', '67');
   await stages.getByRole('button', { name: '저널', exact: true }).click();
   await movement.getByRole('button', { name: '숨 고르기 · 광원 감소 D4', exact: true }).click();
-  await expect(followUp.getByRole('textbox', { name: '직접 굴린 값', exact: true })).toBeFocused();
+  await expectNextDie(followUp.getByRole('textbox', { name: '직접 굴린 값', exact: true }));
   await enterRoll(followUp, '광원 감소 D4', '3');
   await expect(followUp.getByRole('list', { name: '종이 시트에 반영할 결과' })).toContainText('광원 −3');
   await enterRoll(extra, '짙어지는 어둠 D100', '33');
   await expect(extra.getByRole('group', { name: '짙어지는 어둠 D100' })).toContainText('짙어지는 어둠으로 생긴 다른 효과를 모두 해제한다');
   await expect(followUp.getByRole('group', { name: '광원 감소 D4' })).toHaveCount(0);
   await expect(followUp.getByLabel('해제한 어둠 효과 수')).toHaveValue('1');
+  await stages.getByRole('button', { name: '저널', exact: true }).click();
+  // Core p.92: the Sanity part of this result waits for a Resolve check.
+  await movement.getByRole('button', { name: '숨 고르기 · Resolve D100', exact: true }).click();
+  const resolve = followUp.getByRole('group', { name: 'Resolve 판정' });
+  await resolve.getByRole('textbox', { name: 'Resolve 수치' }).fill('40');
+  await resolve.getByRole('textbox', { name: '직접 굴린 D100' }).fill('71');
+  await confirmDie(resolve, '판정');
   await stages.getByRole('button', { name: '저널', exact: true }).click();
   await expect(movement).toHaveCount(0);
   const journal = page.getByRole('region', { name: '이번 장소 기록' });

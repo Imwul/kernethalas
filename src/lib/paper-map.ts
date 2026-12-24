@@ -25,7 +25,16 @@ export interface PaperMapLocation {
   tile?: PaperMapTile;
   doors?: PaperMapDoorReport[];
   clues?: PaperMapClue[];
+  /** Searches already made here: Scavenge and the deep search are once per room (p.116). */
+  searched?: RoomSearches;
+  /** An event that stays with the room: 40, 60 and 71 apply on every entry, 40 and 55 allow more Scavenge checks (pp.108–112). */
+  event?: number;
 }
+
+export type RoomSearches = { scavenge: number; deep: boolean };
+export const LASTING_EVENTS: readonly number[] = [40, 55, 60, 71];
+export const REPEATING_EVENTS: readonly number[] = [40, 60, 71];
+export const scavengeAllowance = (event: number | undefined) => event === 40 ? 2 : event === 55 ? 3 : 1;
 
 export function paperMapKey(paperId: string) {
   return paperId.trim().toLowerCase();

@@ -3,8 +3,8 @@ import {
   CREATION_SKILLS, EMPTY_CREATION, PERSONAL_GOALS, RECOMMENDED_GOAL, STARTING_WEAPONS, allotmentComplete, allotmentErrors, autoCreate,
   creationRecord, fillAllotment, goalTarget, skillScores, startingArmor, startingGear, startingGearToLedger, stepStatus,
 } from '../src/lib/character-creation';
-import { exhaustionBand, exhaustionChange, goalCounts, roomProgress, sanityChange, xpGain } from '../src/lib/character-progress';
-import { abilityPoints, currentProgress, foldRoomProgress, isPlayCharacter, madnessEffects } from '../src/lib/play-character';
+import { exhaustionBand, exhaustionChange, goalCounts, roomProgress, sanityChange, woundsText, xpGain } from '../src/lib/character-progress';
+import { abilityPoints, carryInFor, currentProgress, foldRoomProgress, isPlayCharacter, madnessEffects } from '../src/lib/play-character';
 import { conditionsInText } from '../src/lib/play-effects';
 import { masteryCatalog } from '../src/content/entries/masteries';
 import { MASTERY_BRIEFS } from '../src/content/mastery-briefs';
@@ -119,6 +119,60 @@ describe('character progress', () => {
     expect(foldRoomProgress(character, room)).toMatchObject({ xp: 0, exhaustion: 15 });
     expect(exhaustionBand(15).short).toBe('Wounds 회복 절반');
     expect(exhaustionBand(21).short).toBe('사망');
+  });
+
+  test('recovery past a limit is lost when it is recorded, not saved up for a later loss', () => {
+    const pc = { exhaustion: 0, sanity: 10, sanityMax: 10, vitals: { health: 9, healthMax: 10, toughness: 20, toughnessMax: 20 } };
+    const lines = [{ id: 'trap', text: 'Exhaustion +5 · Toughness −6 · Health −0 · Sanity −2' }, { id: 'rest', text: 'Exhaustion −2 · Toughness +4 · Health +3 · Sanity +1' }];
+    // The desk lists the trap first, but the rest was recorded before it.
+    const room = roomProgress(lines, 0, { order: ['rest', 'trap'] });
+    const now = currentProgress(pc, room);
+    expect(now).toMatchObject({ exhaustion: 5, sanity: 8, vitals: { health: 10, toughness: 14 } });
+    expect(now.moved).toMatchObject({ health: 1, toughness: -6 });
+    expect(foldRoomProgress(pc, room)).toMatchObject({ exhaustion: 5, sanity: 8, vitals: { health: 10, toughness: 14 } });
+    // Without an order the lines count as they are listed.
+    expect(currentProgress(pc, roomProgress(lines))).toMatchObject({ exhaustion: 3, sanity: 9, vitals: { toughness: 18 } });
+    // More damage than Health is not a debt the next recovery has to pay back.
+    expect(currentProgress(pc, roomProgress([{ id: 'a', text: 'Toughness −20 · Health −30' }, { id: 'b', text: 'Health +7' }])).vitals.health).toBe(7);
+  });
+
+  test('a value set by hand shows as typed whatever the place has recorded', () => {
+    const pc = { exhaustion: 0, sanity: 10, sanityMax: 10, vitals: { health: 9, healthMax: 10, toughness: 20, toughnessMax: 20 } };
+    const room = roomProgress([{ id: 'a', text: 'Toughness +3 · Sanity +4 · Exhaustion −2' }, { id: 'b', text: 'Toughness −6 · Sanity −3 · Exhaustion +5' }]);
+    const bonus = { health: 0, toughness: 0, aether: 0, sanity: 0 };
+    for (const shown of [0, 1, 7, 14, 17, 20]) {
+      const vitals = { ...pc.vitals, toughness: carryInFor(pc, room, bonus, 'toughness', shown) };
+      expect(currentProgress({ ...pc, vitals }, room).vitals.toughness).toBe(shown);
+    }
+    for (const shown of [0, 2, 5, 9]) {
+      expect(currentProgress({ ...pc, exhaustion: carryInFor(pc, room, bonus, 'exhaustion', shown) }, room).exhaustion).toBe(shown);
+      expect(currentProgress({ ...pc, sanity: carryInFor(pc, room, bonus, 'sanity', shown) }, room).sanity).toBe(shown);
+    }
+  });
+
+  test('Wounds heal Toughness first, then Health', () => {
+    const pc = (toughness: number, health: number) => ({ vitals: { health, healthMax: 10, toughness, toughnessMax: 20 } });
+    const heal = roomProgress([{ id: 'potion', text: 'Wounds +8 (Heal 물약)' }]);
+    expect(currentProgress(pc(5, 4), heal).vitals).toMatchObject({ toughness: 13, health: 4 });
+    expect(currentProgress(pc(17, 4), heal).vitals).toMatchObject({ toughness: 20, health: 9 });
+    expect(currentProgress(pc(20, 9), heal).vitals).toMatchObject({ toughness: 20, health: 10 });
+    expect(woundsText(5, true, 'Ring')).toBe('Wounds +3 (Ring · Exhaustion으로 5의 절반)');
+    expect(woundsText(5, false)).toBe('Wounds +5');
+  });
+
+  test('temporary points count from the moment they are gained', () => {
+    const pc = { sanity: 5, sanityMax: 10, vitals: { toughness: 20, toughnessMax: 20 } };
+    const hit = { id: 'hit', text: 'Toughness −6 · Health −0 · Sanity −2' };
+    const potion = { id: 'temp-1', text: '임시 Toughness +5 · 임시 Sanity +10 (물약)' };
+    expect(currentProgress(pc, roomProgress([hit, potion]))).toMatchObject({ sanity: 3, vitals: { toughness: 14, tempToughness: 5, tempSanity: 10 } });
+    expect(currentProgress(pc, roomProgress([potion, hit]))).toMatchObject({ sanity: 5, vitals: { toughness: 19, tempToughness: 0, tempSanity: 8 } });
+    // Core p.13: what is left of them ends with a rest.
+    const breather = { id: 'breather:exhaustion', text: 'Exhaustion −2 (숨 고르기)' };
+    expect(currentProgress(pc, roomProgress([potion, breather])).vitals).toMatchObject({ tempToughness: 0, tempSanity: 0 });
+    expect(currentProgress(pc, roomProgress([breather, potion])).vitals).toMatchObject({ tempToughness: 5, tempSanity: 10 });
+    expect(currentProgress(pc, roomProgress([potion, { id: 'camp:health', text: 'Health +1 (야영)' }])).vitals).toMatchObject({ tempToughness: 0, tempSanity: 0 });
+    // Older saves added an item's points to the record itself, so their line does not count again.
+    expect(currentProgress(pc, roomProgress([{ ...potion, id: 'item-1' }])).vitals).toMatchObject({ tempToughness: 0, tempSanity: 0 });
   });
 
   test('ability points count base and Amulet tiers', () => {

@@ -55,7 +55,7 @@ function ForgivingDeathForm({ onForgiven }: { onForgiven: (done: ForgivenDeath) 
     const lineId = `forgiving-${crypto.randomUUID()}`;
     commit(() => {
       pc.update(forgivingRecord(character, losses));
-      if (nextSanity !== undefined) pc.setSanity(nextSanity);
+      if (nextSanity !== undefined) pc.setScore('sanity', nextSanity);
       if (nextHealth !== undefined) pc.setVital('health', nextHealth);
       if (toughnessMax !== undefined) pc.setVital('toughness', toughnessMax);
       play.write(play.generation, CHARACTER_LOG_SLOT, (previous: PaperChange[]) => [...previous, { id: lineId, text }], []);

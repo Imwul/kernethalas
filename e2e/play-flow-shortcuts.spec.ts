@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { choose } from './helpers/choice';
+import { confirmDie } from './helpers/dice';
+import { takeSide, turnPane } from './helpers/combat';
 
 async function seed(page: Page, presets: Record<string, number>) {
   await page.addInitScript((skills) => {
@@ -32,9 +34,8 @@ test('the PC attack takes damage, Speed and traits from the carried weapon', asy
   // A Quick weapon in the ledger turns on Initiative +10.
   await expect(combat.getByRole('checkbox', { name: 'Quick 무기 +10' })).toBeChecked();
   const card = combat.getByRole('region', { name: '전투 카드' });
-  await card.getByRole('button', { name: 'PC 공격', exact: true }).click();
-  const line = card.locator('#' + await card.getByRole('button', { name: 'PC 공격', exact: true }).getAttribute('aria-controls'))
-    .locator('.creature-attack-line');
+  await takeSide(combat, 'PC 공격');
+  const line = turnPane(card).locator('.creature-attack-line');
   await expect(line).toHaveText('공격 Great Sword · D6+2 Slashing · Two-Handed +2');
   const attack = card.getByRole('region', { name: '공격 판정 해석기' });
   await expect(attack.getByRole('textbox', { name: '공격자 수치' })).toHaveValue('55');
@@ -45,13 +46,13 @@ test('the PC attack takes damage, Speed and traits from the carried weapon', asy
   await expect(attack.getByRole('textbox', { name: '공격자 수치' })).toHaveValue('40');
   await expect(attack.getByRole('textbox', { name: '방어자 수치' })).toHaveValue('45');
   await expect(attack).toContainText('CS 50 − Mace Speed 5');
-  await expect(attack.getByLabel('공격자 계산 수치')).toHaveText('공격자 기본 40 · 공격 기본 +10 · Mace Simple +10 = 60');
+  await expect(attack.getByLabel('공격자 계산 수치')).toHaveText('기본 40 · 공격 기본 +10 · Mace Simple +10 = 60');
   await choose(attack, '방어 방식', 'automatic');
   const damage = card.getByRole('region', { name: '피해 계산기', exact: true });
   await expect(damage.getByRole('combobox', { name: '피해 유형' })).toHaveValue('Bludgeoning');
   await damage.getByRole('group', { name: /Mace 피해/ }).getByRole('textbox', { name: '직접 굴린 값' }).fill('5');
-  await damage.getByRole('group', { name: /Mace 피해/ }).getByRole('button', { name: '확인', exact: true }).click();
-  await expect(damage.getByRole('textbox', { name: '선택 주사위' })).toHaveValue('5');
+  await confirmDie(damage.getByRole('group', { name: /Mace 피해/ }));
+  await expect(damage.getByRole('group', { name: /Mace 피해/ }).getByRole('status').locator('.readout')).toHaveText('5');
 });
 
 test('an Initiative roll waits for the Perception score and the tray says which', async ({ page }) => {
@@ -76,11 +77,11 @@ test('the journal marks every paper-sheet line with one tap', async ({ page }) =
   const wrap = page.getByRole('region', { name: '휴식과 전리품 정리' });
   const recovery = wrap.getByRole('group', { name: '전투 후 Toughness 회복 D4', exact: true });
   await recovery.getByRole('textbox', { name: '직접 굴린 값', exact: true }).fill('3');
-  await recovery.getByRole('button', { name: '확인', exact: true }).click();
+  await confirmDie(recovery);
   await wrap.getByRole('button', { name: '전리품', exact: true }).click();
   const loot = wrap.getByRole('group', { name: '자원 D10', exact: true });
   await loot.getByRole('textbox', { name: '직접 굴린 값', exact: true }).fill('7');
-  await loot.getByRole('button', { name: '확인', exact: true }).click();
+  await confirmDie(loot);
   await page.getByRole('navigation', { name: '플레이 단계' }).getByRole('button', { name: '저널', exact: true }).click();
   const sheet = page.getByRole('group', { name: '종이 시트에 반영' });
   const boxes = sheet.getByRole('checkbox');

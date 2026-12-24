@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef } from 'react';
 import { EdgeToggle } from '../EdgeToggle';
 import { entryById } from '../../content';
 import { d100FromValue, resolveCheck, type CheckResult, type Edge } from '../../lib/dice';
+import { healingText } from '../../lib/character-progress';
 import { encounterInteger } from '../../lib/encounter-start';
 import { pcCheckModifiers } from '../../lib/play-check-modifiers';
 import { usePlayDraftState, usePlayRoll } from '../../lib/play-draft';
@@ -114,10 +115,11 @@ function TreatmentTool({ healedHere, onRecord }: { healedHere: boolean; onRecord
   const fumble = result?.outcome === 'fumble';
   const needsRecovery = success && (purpose === 'heal' || critical);
   const canTreat = purpose !== 'heal' || !healedHere;
+  const half = !!pc?.halfHealing;
   const fumbleDamage = damage[0] !== null && damage[1] !== null ? damage[0] + damage[1] : null;
   const parts = [
     ...(success && purpose !== 'heal' ? [TREATMENTS[purpose]] : []),
-    ...(needsRecovery && recovery !== null ? [`Toughness +${recovery}`] : []),
+    ...(needsRecovery && recovery !== null ? [healingText('Toughness', recovery, half)] : []),
     ...(fumble && fumbleDamage !== null ? [`Bludgeoning 피해 ${fumbleDamage}`] : []),
   ];
   const resetDice = (next: Pick<TreatmentDraft, 'purpose' | 'check'>) => setDraft({ ...EMPTY_TREATMENT, ...next });
@@ -136,7 +138,7 @@ function TreatmentTool({ healedHere, onRecord }: { healedHere: boolean; onRecord
   return (
     <section className="survival-card" aria-label="지속 피해와 붕대 처치">
       <h3>지속 피해와 붕대 처치</h3>
-      <ExhaustionHealNote />
+      <ExhaustionHealNote applied />
       <fieldset className="survival-conditions">
         <legend>전투 후 남은 상태</legend>
         {CONDITIONS.map(({ id, label }) => (
@@ -163,7 +165,7 @@ function TreatmentTool({ healedHere, onRecord }: { healedHere: boolean; onRecord
       </label>
       <CheckInputs label="Medicine" value={check} result={result} rules={rules} onChange={(next) => resetDice({ purpose, check: next })} />
       {needsRecovery && <JournalRoll die={critical ? 'D10' : 'D4'} label="붕대 회복" value={recovery}
-        onValue={(value) => setDraft({ ...draft, recovery: value })} resultText={recovery === null ? undefined : `Toughness +${recovery}`} />}
+        onValue={(value) => setDraft({ ...draft, recovery: value })} resultText={recovery === null ? undefined : healingText('Toughness', recovery, half)} />}
       {fumble && (
         <div className="survival-fields" aria-label="대실패 피해">
           <JournalRoll die="D6" label="Bludgeoning 피해 첫 번째" value={damage[0]} onValue={(value) => setDraft({ ...draft, damage: [value, damage[1]] })} />

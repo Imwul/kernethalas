@@ -82,7 +82,7 @@ export function PlayCharacterWorkspace({ onboarding, view, onView, onBack, onFin
   onView: (view: CharacterWorkspaceView) => void;
   onBack: () => void;
   onFinish: () => void;
-  onApplyGear: (lines: GearLine[], source: string) => Promise<boolean>;
+  onApplyGear: (lines: GearLine[], source: string, replace?: boolean) => Promise<boolean>;
   onUndoGear: (source: string) => Promise<boolean>;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -240,7 +240,7 @@ function CharacterTabs({ section, onSection }: { section: CharacterSection; onSe
   );
   return (
     <div className="play-character-tabs" role="group" aria-label="캐릭터 항목">
-      {tab('sheet', '기본', <>{character.level ? `Lv ${character.level}` : 'Lv —'}{levelUp ? ' · 레벨업' : xp !== undefined ? ` · XP ${xp}` : ''}</>, levelUp ? 'good' : undefined)}
+      {tab('sheet', '기본', <>{character.level ? `Lv ${character.level}` : 'Lv —'}{levelUp ? ' · 레벨업' : ''}</>, levelUp ? 'good' : undefined)}
       {tab('state', '상태', <><StatusIcon kind="exhaustion" size={12} />{exhaustion ?? '—'} <StatusIcon kind="sanity" size={12} />{sanity ?? '—'}</>, stateLevel)}
       {tab('mastery', 'Mastery', points.left === undefined ? `AP ${points.used}` : points.left > 0 ? `AP ${points.left} 남음` : `AP ${points.used}/${points.total}`,
         points.left !== undefined && points.left > 0 ? 'good' : undefined)}
@@ -485,7 +485,7 @@ function GearEffectList() {
   const { bonuses, advantages, sanityMax, maxima, unassigned } = pc.gearRules;
   const lines = [
     ...gearEffectLines(pc.gear),
-    ...bonuses.map(({ skill, value, source }) => `${source} · ${skill} +${value} (판정에 자동 반영)`),
+    ...bonuses.map(({ skill, value, source }) => `${source} · ${skill} ${value < 0 ? '−' : '+'}${Math.abs(value)} (판정에 자동 반영)`),
     ...advantages.map(({ skill, source }) => `${source} · ${skill} 유리 (판정에 자동 반영)`),
     ...(sanityMax ? [`착용 장비 · 최대 Sanity ${sanityMax > 0 ? '+' : '−'}${Math.abs(sanityMax)}`] : []),
     ...(['health', 'toughness', 'aether'] as const).flatMap((key) => maxima[key]
@@ -505,7 +505,7 @@ function GearEffectList() {
           }}>{skill}</button>)}
         </div>
       </div>)}
-      <p className="play-exhaustion-note">마법 아이템 속성은 장부에서 착용 칸에 둔 것만 적용합니다.</p>
+      <p className="play-exhaustion-note">방어구와 마법 아이템은 장부에서 착용 칸에 둔 것만 적용합니다. 기술 수치에는 방어구 보정을 빼고 적으세요.</p>
     </section>
   );
 }
@@ -523,6 +523,16 @@ function DeathCheck({ onCreate }: { onCreate: () => void }) {
   const [forgiving, setForgiving] = useState(false);
   const [forgiven, setForgiven] = useState<ForgivenDeath | null>(null);
   const [buried, setBuried] = useState<{ entry: FallenSurvivor; survivor: SurvivorSnapshot } | null>(null);
+  // The tray's undo also takes back a recorded death or Forgiving Death: drop the grave and the card with it.
+  const unburied = !!buried && (pc?.character.level !== undefined || !!pc?.character.masteries?.length);
+  useEffect(() => {
+    if (!unburied || !buried) return;
+    if (pc?.character.name === buried.survivor.character.name && pc?.character.level === buried.survivor.character.level) {
+      storeGraveyard(readGraveyard(campaignId).filter(({ id }) => id !== buried.entry.id), campaignId);
+      document.dispatchEvent(new Event(GRAVEYARD_EVENT));
+    }
+    setBuried(null);
+  }, [unburied, buried, campaignId, pc?.character.name, pc?.character.level]);
   if (!pc || !play) return null;
   const { character } = pc;
   // Health 0 ends the survivor unless an Echo of Resurgence can still answer it (shown with Health above).
@@ -547,13 +557,16 @@ function DeathCheck({ onCreate }: { onCreate: () => void }) {
       places: Number(play.slots.roomNumber) || 1, domains: Array.isArray(play.slots.domains) ? play.slots.domains.length : 1,
       date: new Date().toISOString().slice(0, 10),
     };
-    storeGraveyard([entry, ...readGraveyard(campaignId)], campaignId);
+    // Recording the same death again (after an undo) replaces its line instead of adding a second grave.
+    const same = (other: FallenSurvivor) => other.name === entry.name && other.level === entry.level
+      && other.places === entry.places && other.domains === entry.domains && other.date === entry.date;
+    storeGraveyard([entry, ...readGraveyard(campaignId).filter((other) => !same(other))], campaignId);
     document.dispatchEvent(new Event(GRAVEYARD_EVENT));
     setBuried({ entry, survivor: pc.snapshot() });
     setManual(false);
     commit(() => pc.replace({}));
   };
-  if (buried) {
+  if (buried && !unburied) {
     return (
       <div className="play-alert" role="status">
         <p className="play-alert-title">{buried.entry.name} · 레벨 {buried.entry.level} · {buried.entry.cause}로 사망 기록</p>
@@ -566,11 +579,11 @@ function DeathCheck({ onCreate }: { onCreate: () => void }) {
             setBuried(null);
           }}>되돌리기</button>
         </div>
-        <p className="play-exhaustion-note">장비 장부는 그대로 남아 있습니다.</p>
+        <p className="play-exhaustion-note">새 생존자는 시작 장비만 갖고 시작합니다. 만들기 마지막 단계에서 이전 장비를 장부에서 비웁니다.</p>
       </div>
     );
   }
-  if (forgiven) {
+  if (forgiven && (play.slots[CHARACTER_LOG_SLOT] as PaperChange[] | undefined)?.some(({ id }) => id === forgiven.lineId)) {
     return (
       <div className="play-alert" role="status">
         <p className="play-alert-title">관대한 죽음 적용{character.name ? ` · ${character.name}` : ''} · 계속 탐험합니다</p>

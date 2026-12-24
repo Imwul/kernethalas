@@ -24,10 +24,10 @@
 .play-clue-source-changed {
   margin: 0;
   color: var(--copper-ink);
-  font: 700 13px/1.45 var(--f-ui);
+  font: 700 var(--t-label)/1.45 var(--f-ui);
 }
 .play-clue-meta, .play-clue-actions { display: flex; min-width: 0; flex-wrap: wrap; gap: var(--s1) var(--s2); }
-.play-clue-meta { color: var(--ink-2); font: 13px/1.45 var(--f-ui); overflow-wrap: anywhere; }
+.play-clue-meta { color: var(--ink-2); font: var(--t-label)/1.45 var(--f-ui); overflow-wrap: anywhere; }
 .play-clue-meta strong { color: var(--ink); }
 .play-clue-meta [data-hypothesis] { color: var(--copper-ink); }
 .play-clue-form { max-width: 34rem; }
@@ -40,7 +40,7 @@
   border: 1px solid var(--rule);
   background: var(--bone);
   color: var(--ink);
-  font: 16px/1.5 var(--f-ui);
+  font: var(--t-input)/1.5 var(--f-ui);
   resize: vertical;
 }
 .play-paper-map .linkbtn { min-height: 44px; }

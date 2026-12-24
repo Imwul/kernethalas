@@ -62,7 +62,7 @@ test('correcting an invalid result or rolling from the fixed dock keeps the view
   const before = await page.evaluate(() => window.scrollY);
   expect(before).toBeGreaterThan(100);
   await type(page, '101');
-  await expect(dock(page).getByRole('status')).toContainText('굴림 범위와 주사위 개수');
+  await expect(dock(page).getByRole('status')).toContainText('1에서 100 사이의 정수');
   await expect(entry(page)).toBeFocused();
   await expect(entry(page)).toHaveValue('101');
   expect(await scrollAfterRoll(page)).toBe(before);

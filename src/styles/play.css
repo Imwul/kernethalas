@@ -13,7 +13,7 @@
   gap: var(--s2) var(--s3);
   padding-bottom: var(--s3);
 }
-.play-header h1 { margin: 0 var(--s2) 0 0; font: 400 clamp(28px, 4vw, 38px)/1.15 var(--f-ko-display); }
+.play-header h1 { margin: 0 var(--s2) 0 0; font: 400 clamp(1.75rem, 4vw, 2.375rem)/1.15 var(--f-ko-display); }
 .play-header .btn, .play-reset .btn, .play-stage-next { min-height: 44px; }
 .play-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .play-header > .play-header-actions { margin-inline-start: auto; }
@@ -30,10 +30,10 @@
   border: 1px solid var(--rule);
   background: var(--paper);
   color: var(--ink-2);
-  font: 600 14px/1.3 var(--f-ui);
+  font: 600 var(--t-ui)/1.3 var(--f-ui);
   cursor: pointer;
 }
-.play-popover-trigger::after { content: '▾'; content: '▾' / ''; flex: none; color: var(--copper-ink); font-size: 12px; }
+.play-popover-trigger::after { content: '▾'; content: '▾' / ''; flex: none; color: var(--copper-ink); font-size: var(--t-caption); }
 .play-popover-trigger:hover { color: var(--ink); }
 .play-popover-trigger[aria-expanded='true'] { border-color: var(--copper-ink); background: var(--copper-wash); color: var(--ink); }
 .play-popover-trigger[aria-expanded='true']::after { content: '▴'; content: '▴' / ''; }
@@ -54,7 +54,7 @@
 .play-popover[data-align='end'] .play-popover-body { inset-inline: auto 0; }
 .play-popover-body[hidden] { display: none; }
 .play-view-menu .play-header-toggles { display: grid; inline-size: 100%; }
-.play-more-menu .play-popover-trigger { justify-content: center; min-inline-size: 44px; padding-inline: var(--s2); font-size: 18px; letter-spacing: 0; }
+.play-more-menu .play-popover-trigger { justify-content: center; min-inline-size: 44px; padding-inline: var(--s2); font-size: var(--t-title-s); letter-spacing: 0; }
 .play-more-menu .play-popover-trigger::after { content: none; }
 .play-more-menu .play-popover-body { min-inline-size: 12rem; padding: 0; }
 .play-menu-item {
@@ -66,7 +66,7 @@
   border: 0;
   background: transparent;
   color: var(--oxblood-ink);
-  font: 14px/1.3 var(--f-ui);
+  font: var(--t-ui)/1.3 var(--f-ui);
   text-align: start;
   cursor: pointer;
 }
@@ -117,7 +117,7 @@
   border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--ink-2);
-  font: 14px/1.3 var(--f-ui);
+  font: var(--t-ui)/1.3 var(--f-ui);
   cursor: pointer;
 }
 .play-nav button:hover, .play-tray button:hover { color: var(--ink); background: var(--bone-2); }
@@ -132,8 +132,8 @@
 .play-tray { display: flex; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
 /* Drawer buttons open side ledgers, unlike the stage tabs: a divider, a small "장부" label and a lighter, smaller face set them apart. */
 .play-tray { border-inline-start: 1px solid var(--rule); padding-inline-start: var(--s2); }
-.play-tray-label { align-self: center; padding-inline: 0 var(--s1); color: var(--faded); font: 12px/1 var(--f-ui); }
-.play-tray button { padding-inline: var(--s2); font-size: 13px; color: var(--ink-2); }
+.play-tray-label { align-self: center; padding-inline: 0 var(--s1); color: var(--faded); font: var(--t-caption)/1 var(--f-ui); }
+.play-tray button { padding-inline: var(--s2); font-size: var(--t-label); color: var(--ink-2); }
 .play-tray .play-tray-all { display: none; }
 .play-tray-badge, .play-strip-badge {
   min-inline-size: 1.5em;
@@ -141,7 +141,7 @@
   border: 1px solid var(--rule-soft);
   background: var(--paper);
   color: var(--copper-ink);
-  font: 600 12px/1.45 var(--f-mono);
+  font: 600 var(--t-caption)/1.45 var(--f-mono);
   text-align: center;
 }
 .play-tray-flag { inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--oxblood-ink); }
@@ -152,28 +152,28 @@
   /* warnings take their own row under the stage tabs instead of squeezing them */
   .play-bar > .play-alerts { flex: 1 0 100%; order: 3; margin-inline-start: 0; padding: 4px 0; border-block-start: 1px solid var(--rule-soft); }
   .play-nav { flex: 1 1 auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .play-nav button { padding-inline: 2px; font-size: 13px; }
+  .play-nav button { padding-inline: 2px; font-size: var(--t-label); }
   .play-tray { flex: none; padding-inline-start: 0; }
   .play-tray-label { display: none; }
   .play-tray .play-tray-item { display: none; }
-  .play-tray .play-tray-all { display: inline-flex; min-inline-size: 44px; padding-inline: var(--s2); font-size: 13px; }
+  .play-tray .play-tray-all { display: inline-flex; min-inline-size: 44px; padding-inline: var(--s2); font-size: var(--t-label); }
 }
 
 details.play-domain { margin-block: 0 var(--s3); }
 .play-domain > summary { min-height: 44px; flex-wrap: wrap; }
 .play-domain > summary span { min-width: 0; overflow-wrap: anywhere; }
-.play-domain > summary span + span { color: var(--ink-2); font: 13px/1.4 var(--f-ui); }
+.play-domain > summary span + span { color: var(--ink-2); font: var(--t-label)/1.4 var(--f-ui); }
 .play-domain-body { display: grid; min-width: 0; gap: var(--s3); padding: 0 var(--s3) var(--s3); }
 .play-domain-fields, .play-domain-rolls { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s2); }
 .play-domain-rolls { align-items: start; }
 .play-domain-rolls > * { flex: 1 1 min(100%, 16rem); min-width: 0; }
 .play-domain-fields .field { flex: 0 1 18rem; min-width: 0; }
 .play-domain-body :is(input, select, button) { min-height: 44px; }
-.play-domain-effects h3 { margin-block-end: var(--s1); font: 700 14px/1.4 var(--f-ui); }
+.play-domain-effects h3 { margin-block-end: var(--s1); font: 700 var(--t-ui)/1.4 var(--f-ui); }
 .play-domain-effects ul, .play-effect-note ul { margin: 0; padding: 0; list-style: none; }
 .play-domain-effects li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding-block: var(--s1); border-top: 1px solid var(--rule-soft); }
 .play-domain-effects li p { margin: 0; flex: 1 1 min(100%, 16rem); }
-.play-effect-note { border-inline-start: 2px solid var(--copper); background: var(--paper); padding: var(--s2); font: 14px/1.5 var(--f-ui); }
+.play-effect-note { border-inline-start: 2px solid var(--copper); background: var(--paper); padding: var(--s2); font: var(--t-ui)/1.5 var(--f-ui); }
 .play-effect-note p, .play-condition { margin: 0; }
 .play-effect-note li + li, .play-effect-note p + ul { margin-top: var(--s1); }
 .play-wrap-battle { max-width: 28rem; }
@@ -181,7 +181,7 @@ details.play-domain { margin-block: 0 var(--s3); }
 /* Folds inside grid stacks already get the grid gap; their own top margin doubles it. */
 .play-stage > details.fold, .play-exploration > details.fold { margin-top: 0; }
 .play-reentries { display: grid; gap: var(--s2); min-width: 0; }
-.play-reentries h3 { margin: 0; font: 700 14px/1.4 var(--f-ui); }
+.play-reentries h3 { margin: 0; font: 700 var(--t-ui)/1.4 var(--f-ui); }
 .play-reentries ul { display: grid; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
 .play-reentries li {
   display: flex;
@@ -194,7 +194,7 @@ details.play-domain { margin-block: 0 var(--s3); }
   background: var(--paper);
 }
 .play-reentries li > div { flex: 1 1 min(100%, 10rem); min-width: 0; overflow-wrap: anywhere; }
-.play-reentries li p { margin: var(--s1) 0 0; color: var(--ink-2); font: 14px/1.4 var(--f-ui); }
+.play-reentries li p { margin: var(--s1) 0 0; color: var(--ink-2); font: var(--t-ui)/1.4 var(--f-ui); }
 .play-reentries .btn { min-height: 44px; }
 .play-reset {
   display: flex;
@@ -206,9 +206,9 @@ details.play-domain { margin-block: 0 var(--s3); }
   border: 1px solid var(--rule);
   background: var(--paper);
 }
-.play-reset p { margin: 0; font: 14px/1.45 var(--f-ui); }
+.play-reset p { margin: 0; font: var(--t-ui)/1.45 var(--f-ui); }
 .play-move-warning { display: grid; min-inline-size: 0; border-inline-start: 3px solid var(--copper); }
-.play-move-warning h3 { margin: 0; font: 600 15px/1.4 var(--f-ui); }
+.play-move-warning h3 { margin: 0; font: 600 var(--t-ui-l)/1.4 var(--f-ui); }
 .play-move-warning .btn { max-inline-size: 100%; overflow-wrap: anywhere; }
 .play-layout { display: grid; align-items: start; gap: var(--s4); min-width: 0; }
 .play-main, .play-context, .play-stage { min-width: 0; }
@@ -222,7 +222,7 @@ details.play-domain { margin-block: 0 var(--s3); }
 .play-stage-heading {
   margin: 0;
   scroll-margin-block-start: calc(var(--play-stage-top) + var(--s2));
-  font: 400 23px/1.3 var(--f-ko-display);
+  font: 400 var(--t-title-l)/1.3 var(--f-ko-display);
 }
 .play-stage-heading:focus { outline: none; }
 .play-stage-next { justify-self: start; }
@@ -235,14 +235,14 @@ details.play-domain { margin-block: 0 var(--s3); }
 }
 .play-context > section > h2, .play-journal h3 {
   margin: 0 0 var(--s2);
-  font: 700 14px/1.4 var(--f-ui);
+  font: 700 var(--t-ui)/1.4 var(--f-ui);
 }
-.play-facts { margin: 0; font: 14px/1.5 var(--f-ui); }
+.play-facts { margin: 0; font: var(--t-ui)/1.5 var(--f-ui); }
 .play-facts > div { padding-block: var(--s1); border-top: 1px solid var(--rule-soft); }
 .play-facts dt, .play-empty { color: var(--ink-2); }
 .play-facts dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
 .play-refs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); column-gap: var(--s2); }
-.play-refs .xref { min-height: 44px; align-items: center; font: 15px/1.4 var(--f-ui); }
+.play-refs .xref { min-height: 44px; align-items: center; font: var(--t-ui-l)/1.4 var(--f-ui); }
 .play-journal {
   display: grid;
   gap: var(--s3);
@@ -264,7 +264,7 @@ details.play-domain { margin-block: 0 var(--s3); }
   padding: var(--s2);
   border: 1px solid var(--rule);
   background: var(--bone);
-  font: 16px/1.5 var(--f-ui);
+  font: var(--t-input)/1.5 var(--f-ui);
   resize: vertical;
 }
 .play-journal-output { padding-top: var(--s2); border-top: 1px solid var(--rule-soft); }
@@ -283,32 +283,29 @@ details.play-domain { margin-block: 0 var(--s3); }
   background: var(--paper);
 }
 .play-journal-advance .btn { min-height: 44px; }
-.play-journal-advance .play-carry { margin: 0; font: 14px/1.45 var(--f-ui); color: var(--ink-2); }
+.play-journal-advance .play-carry { margin: 0; font: var(--t-ui)/1.45 var(--f-ui); color: var(--ink-2); }
 .play-carry-warn { color: var(--oxblood-ink); }
-/* Below 1040px the next-action bar is fixed to the bottom, so the footer sits just above it. */
-@container play-desk (width < 1040px) {
+/* Below 960px the next-action bar is fixed to the bottom, so the footer sits just above it. */
+@container play-desk (width < 960px) {
   .play-journal-advance { inset-block-end: var(--play-action-h, 5.25rem); }
 }
 .play-sheet { min-width: 0; margin: 0; border: 1px solid var(--rule); padding: var(--s1) var(--s2); }
-.play-sheet legend { padding-inline: var(--s1); font: 700 14px/1.4 var(--f-ui); }
+.play-sheet legend { padding-inline: var(--s1); font: 700 var(--t-ui)/1.4 var(--f-ui); }
 .play-sheet-all.btn { min-height: 40px; margin-block: var(--s1); }
 .play-sheet label { display: flex; align-items: center; gap: var(--s2); min-height: 44px; padding-block: var(--s1); overflow-wrap: anywhere; }
 .play-sheet label + label { border-top: 1px solid var(--rule-soft); }
 .play-sheet input { flex: none; inline-size: 17px; block-size: 17px; }
 .play-desk input[data-play-dice] { scroll-margin-block: calc(var(--play-stage-top) + var(--s2)) 72px; }
 .play-desk :is(.field > span, .field > label, .play-sheet label, .play-facts dd) { word-break: keep-all; overflow-wrap: anywhere; }
-.play-empty { margin: 0; font: 14px/1.45 var(--f-ui); }
+.play-empty { margin: 0; font: var(--t-ui)/1.45 var(--f-ui); }
 
 @media (min-width: 2000px) {
-  .play-desk {
-    max-width: 1940px;
-    margin-inline-start: clamp(0px, calc((100vw - 2360px) / 2), 480px);
-    margin-inline-end: 0;
-  }
+  /* Starts at a fixed offset and leaves the right edge free: the reference panel opens there without moving the desk. */
+  .play-desk { max-width: var(--play-wide-max); margin-inline: var(--play-wide-start) 0; }
 }
 
 /* Wide desks keep the context column (and the drawer docked in it) beside the stage. */
-@container play-desk (width >= 1040px) {
+@container play-desk (width >= 960px) {
   .play-layout { grid-template-columns: minmax(0, 1fr) 20rem; }
   .play-context {
     position: sticky;
@@ -320,11 +317,56 @@ details.play-domain { margin-block: 0 var(--s3); }
   }
   .play-desk[data-drawer] .play-context > :is(.play-context-facts, .play-context-refs) { display: none; }
 }
-@container play-desk (width >= 1040px) {
+@container play-desk (width >= 960px) {
   /* an open drawer (character sheet, ledgers) is a form, so its column gets wider while it is docked */
   .play-desk[data-drawer] .play-layout { grid-template-columns: minmax(0, 1fr) 24rem; }
 }
 @container play-desk (width >= 1260px) {
   .play-layout { grid-template-columns: minmax(0, 1fr) minmax(22rem, 28%); gap: var(--s5); }
   .play-desk[data-drawer] .play-layout { grid-template-columns: minmax(0, 1fr) minmax(26rem, 36%); }
+}
+
+/*
+ * The stage has two columns of its own. In a fight, and on an upright tablet everywhere, the context column makes room
+ * for them: its facts and rule links move under the stage unless a drawer is docked there.
+ */
+@container play-desk (960px <= width < 1800px) {
+  .play-desk[data-stage='combat']:not([data-drawer]) .play-layout { grid-template-columns: minmax(0, 1fr); }
+  .play-desk[data-stage='combat']:not([data-drawer]) .play-context {
+    position: static;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    max-height: none;
+    overflow: visible;
+  }
+  .play-desk[data-stage='combat']:not([data-drawer]) .play-facts { display: flex; flex-wrap: wrap; gap: 0 var(--s5); }
+}
+@container play-desk (960px <= width < 1100px) {
+  .play-desk:not([data-drawer]) .play-layout { grid-template-columns: minmax(0, 1fr); }
+  .play-desk:not([data-drawer]) .play-context {
+    position: static;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    max-height: none;
+    overflow: visible;
+  }
+  .play-desk:not([data-drawer]) .play-facts { display: flex; flex-wrap: wrap; gap: 0 var(--s5); }
+}
+
+/*
+ * Ultrawide desks: the stage keeps a readable width, the open drawer (the character sheet by default) stays in its
+ * own column, and the place facts and rule links stay in a third one instead of hiding behind the drawer.
+ */
+@container play-desk (width >= 1800px) {
+  .play-layout { grid-template-columns: minmax(0, 1fr) minmax(20rem, 24rem); gap: var(--s6); }
+  .play-desk[data-drawer] .play-layout { grid-template-columns: minmax(0, 1fr) minmax(46rem, 52rem); }
+  .play-desk[data-drawer] .play-context {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+    align-items: start;
+    align-content: start;
+    gap: var(--s3) var(--s5);
+  }
+  .play-desk[data-drawer] .play-context > .play-drawer { grid-column: 1; grid-row: 1 / span 3; }
+  .play-desk[data-drawer] .play-context > :is(.play-context-facts, .play-context-refs) { display: block; grid-column: 2; }
 }

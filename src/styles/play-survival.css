@@ -14,7 +14,7 @@
 
 .survival-card h3 {
   margin: 0;
-  font: 400 1.15rem/1.35 var(--f-ko-display);
+  font: 400 var(--t-title-s)/1.35 var(--f-ko-display);
 }
 
 .survival-nav,
@@ -52,13 +52,13 @@
 
 .survival-card :is(.field input, .field select) { inline-size: 100%; }
 .survival-conditions { margin: 0; padding: 0; border: 0; }
-.survival-conditions legend { font: 700 14px/1.4 var(--f-ui); padding: 0; }
+.survival-conditions legend { font: 700 var(--t-ui)/1.4 var(--f-ui); padding: 0; }
 .survival-conditions label {
   display: flex;
   align-items: center;
   gap: var(--s1);
   min-block-size: 44px;
-  font: 14px/1.4 var(--f-ui);
+  font: var(--t-ui)/1.4 var(--f-ui);
 }
 .survival-conditions input { flex: none; }
 
@@ -76,7 +76,7 @@
 .survival-card :is(.survival-preview, .survival-actions, .field-err, .loot-roll-result),
 .survival-notice,
 .survival-records {
-  font: 14px/1.5 var(--f-ui);
+  font: var(--t-ui)/1.5 var(--f-ui);
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
@@ -94,5 +94,5 @@
   min-height: 44px;
   padding-block: 4px;
   border-bottom: 1px solid var(--rule-soft);
-  font: 14px/1.4 var(--f-ui);
+  font: var(--t-ui)/1.4 var(--f-ui);
 }

@@ -8,7 +8,7 @@
   width: 100%;
   min-width: 0;
   border-collapse: collapse;
-  font-size: 0.94rem;
+  font-size: var(--t-ui-l);
 }
 
 .combat-matrix .matrix caption {
@@ -78,6 +78,6 @@
 @media (max-width: 460px) {
   .combat-matrix .matrix :is(th, td button) {
     padding: 6px;
-    font-size: 0.875rem;
+    font-size: var(--t-ui);
   }
 }

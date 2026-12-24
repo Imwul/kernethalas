@@ -1,6 +1,7 @@
 import { RETREAT_AMBUSH_ID, RETREAT_BATTLE_ID } from './play-domain';
 
 import { isCombatDamageSlot } from './combat-damage-records';
+import { NEW_ROUND, type RoundTurns } from './enemy-turns';
 
 export type PlaySlots = Record<string, unknown>;
 export type SlotValue = [unknown] | [];
@@ -81,8 +82,11 @@ export function appendPlayRoll(history: PlayRollEntry[], entry: PlayRollEntry) {
   return [...history, entry].slice(-PLAY_HISTORY_LIMIT);
 }
 
+/** Whose turn it is in a fight. Every action writes it, so sharing it does not make one roll depend on another. */
+const isTurnSlot = (slot: string) => slot.endsWith('/enemy-turns');
+
 function auxiliary(slot: string) {
-  return SHARED_LISTS.has(slot) || slot.split('/').at(-1)?.startsWith('oracle-history:');
+  return SHARED_LISTS.has(slot) || isTurnSlot(slot) || slot.split('/').at(-1)?.startsWith('oracle-history:');
 }
 
 function battleParents(id: string) {
@@ -179,6 +183,25 @@ function restoreList(current: SlotValue, before: SlotValue, after: SlotValue): S
   return [next];
 }
 
+/** Takes one action back out of the turn record: that enemy's turn and the Reactions against it, not what others did since. */
+function restoreTurns(current: SlotValue, before: SlotValue, after: SlotValue, { scope, changes }: PlayRollEntry): SlotValue | null {
+  if (!current.length || !after.length) return null;
+  const same = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
+  const [now, was, became] = [current[0], before[0] ?? {}, after[0]] as Record<string, RoundTurns | undefined>[];
+  const revision = changes.find(({ slot }) => slot === `${scope}creature-action-revision`)?.after[0];
+  const next = { ...now };
+  for (const [fight, done] of Object.entries(became)) {
+    const state = now[fight];
+    const start = was[fight] ?? NEW_ROUND;
+    if (!state || !done || same(start, done)) continue;
+    if (same(state.acted, done.acted) && state.pcDone === done.pcDone) { next[fight] = start; continue; }
+    const acted = { ...state.acted };
+    for (const [id, count] of Object.entries(done.acted)) if (count !== (start.acted[id] ?? 0) && acted[id]) acted[id] -= 1;
+    next[fight] = { ...state, acted, reactions: state.reactions.filter((key) => !key.startsWith(`${scope}action-follow-up-${revision}/`)) };
+  }
+  return [next];
+}
+
 export function planRollCorrection(slots: PlaySlots, history: PlayRollEntry[], id: string) {
   const index = history.findIndex((entry) => entry.id === id);
   if (index < 0) return null;
@@ -218,7 +241,8 @@ export function planRollCorrection(slots: PlaySlots, history: PlayRollEntry[], i
     for (const { slot, before, after } of entry.changes) {
       const current = getSlot(next, slot);
       const restore = sameSlot(current, after) ? before
-        : SHARED_LISTS.has(slot) ? restoreList(current, before, after) : null;
+        : isTurnSlot(slot) ? restoreTurns(current, before, after, entry)
+          : SHARED_LISTS.has(slot) ? restoreList(current, before, after) : null;
       if (restore) {
         if (restore.length) next[slot] = restore[0];
         else delete next[slot];

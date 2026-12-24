@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
+import { useDiceTray } from './dice-tray';
 import { campaignStorageKey, PLAY_ROOM_STORAGE_KEY, usePlayCampaignId } from './play-campaigns';
 import {
   appendPlayRoll, getSlot, planRollCorrection, PLAY_ROLL_INPUT_LIMIT, playRollRequirements, playRollStage, readPlayRollHistory, safePlaySlot, sameSlot,
@@ -271,7 +272,10 @@ export function usePlayRollInput(key: string, empty: '' | null = ''):
 
 export function usePlayRollField(key: string, label: string, dice: string, completed: boolean, allowZero = false) {
   const scope = useContext(Scope);
+  const tray = useDiceTray();
   return {
+    // Beside a dice tray the field is only the channel the tray writes through (components/ui/DiceSlot).
+    tabIndex: tray ? -1 : undefined,
     'data-play-dice': '',
     'data-play-roll-field': `${scope}${key}`,
     'data-play-roll-label': label,
@@ -279,6 +283,11 @@ export function usePlayRollField(key: string, label: string, dice: string, compl
     'data-play-roll-pending': completed ? undefined : '',
     'data-play-roll-zero': allowZero ? '' : undefined,
   };
+}
+
+/** A die that takes effect as it is typed, without a confirm step (an attack's or Initiative's D100): the tray makes it undoable. */
+export function useLiveRollField(...field: Parameters<typeof usePlayRollField>) {
+  return { ...usePlayRollField(...field), 'data-play-roll-live': '' };
 }
 
 export function useClearPlayDraftScope() {

@@ -1,5 +1,5 @@
 .edge-field { min-width: 0; }
-.edge-label { color: var(--ink-2); font: 13px/1.4 var(--f-ui); }
+.edge-label { color: var(--ink-2); font: var(--t-label)/1.4 var(--f-ui); }
 .edge-toggle {
   display: inline-grid;
   grid-template-columns: 40px minmax(2.75em, auto) 40px;
@@ -17,7 +17,7 @@
   border: 0;
   background: none;
   color: var(--ink-2);
-  font: 600 20px/1 var(--f-ui);
+  font: 600 var(--t-title)/1 var(--f-ui);
   cursor: pointer;
 }
 .edge-btn:hover { background: var(--bone); color: var(--ink); }
@@ -31,7 +31,7 @@
   place-items: center;
   padding-inline: 6px;
   color: var(--faded);
-  font: 13px/1.2 var(--f-ui);
+  font: var(--t-label)/1.2 var(--f-ui);
   white-space: nowrap;
 }
 .edge-toggle[data-edge='advantage'] .edge-state { color: var(--copper-ink); font-weight: 700; }

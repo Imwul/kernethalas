@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { openPane } from './helpers/play-desk';
 import { choose } from './helpers/choice';
+import { addSame } from './helpers/combat';
 
 test('a physical tie roll assigns the extra opponent, and a Dodge roll records and restores a retreat', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
@@ -17,7 +18,7 @@ test('a physical tie roll assigns the extra opponent, and a Dodge roll records a
   const creatureRoll = combat.getByRole('textbox', { name: 'D20 결과' });
   await creatureRoll.fill('2');
   await creatureRoll.press('Enter');
-  for (let index = 0; index < 4; index += 1) await combat.getByRole('button', { name: '같은 생물 추가' }).click();
+  for (let index = 0; index < 4; index += 1) await addSame(combat);
 
   await openPane(combat, '적 배분');
   const allocation = combat.getByRole('region', { name: '전투 대상 배분' });

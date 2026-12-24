@@ -4,16 +4,18 @@ import { d100FromValue, resolveCheck, rollDie, type CheckOutcome, type CheckResu
 import { readOracleValue } from '../lib/oracle';
 import { pcCheckModifiers } from '../lib/play-check-modifiers';
 import { usePlayCharacter } from '../lib/play-character';
-import { usePlayDraft, usePlayDraftState, usePlayRoll, usePlayRollField } from '../lib/play-draft';
+import { usePlayDraft, usePlayDraftScope, usePlayDraftState, usePlayRoll, usePlayRollField } from '../lib/play-draft';
 import type { PlayRollDetails } from '../lib/play-roll-history';
 import { formatSkillBreakdown, skillBreakdown, type SkillModifier } from '../lib/play-skill';
 import { isSkillDouble, skillCriticalEffect } from '../lib/skill-criticals';
 import { GROWTH_SKILLS, isGrowthSkill, useRecordSkillCritical } from '../lib/skill-growth';
 import { XRef } from './bits';
-import { PlayDieHint, PlayZeroKey } from './play/PlayDieHints';
 import { SkillAdjustments } from './play/SkillAdjustments';
 import '../styles/physical-skill-roll.css';
 import { RollButton } from './RollButton';
+import { CheckRow } from './ui/CheckRow';
+import { DiceSlot } from './ui/DiceSlot';
+import { useDiceTray } from '../lib/dice-tray';
 
 const DIFFICULTY = [30, 20, 10, 0, 0, -10, -20, -30];
 const OUTCOMES = { critical: '대성공', success: '성공', failure: '실패', fumble: '대실패' } as const;
@@ -72,13 +74,16 @@ export function PhysicalSkillRoll({ label, skill, modifier = 0, randomDifficulty
   const perk = skill === 'Reason' && own?.hasPerk('Scholar') ? 'Scholar'
     : skill === 'Thievery' && /함정|trap/i.test(label) && own?.hasPerk('Trap Buster') ? 'Trap Buster' : undefined;
   const weapon = draft.weapon ?? confirmed?.inputs.weapon ?? own?.character.weapon;
-  const rules = pcCheckModifiers(own, chooseWeapon ? weapon ?? skill : skill, perk);
+  const fighting = usePlayDraftScope().startsWith('combat/');
+  const rules = pcCheckModifiers(own, chooseWeapon ? weapon ?? skill : skill, perk, undefined, fighting);
   const inputs = { ...EMPTY,
     ...(chooseWeapon && own?.character.weapon ? { weapon: own.character.weapon } : {}),
     skill: initialSkill, ...confirmed?.inputs, edge: rules.edge, roll: '', ...draft };
   // Until the player types here, an empty value falls back to the Character tab.
   if (!inputs.skill && draft.skill === undefined && !confirmed && own) inputs.skill = own.skill(chooseWeapon ? inputs.weapon : skill);
   const difficultyDie = readOracleValue(inputs.difficulty.trim(), 8);
+  // The tray asks for the D8 first, so the D100 never waits on a die nobody named.
+  const difficultyField = usePlayRollField(`${slot}:difficulty`, `${label} 난이도`, 'D8', !randomDifficulty || difficultyDie !== null || !!confirmed && !draft.roll);
   const difficulty = randomDifficulty && difficultyDie !== null ? DIFFICULTY[difficultyDie - 1] ?? 0 : 0;
   const fixed = [{ label: '규칙 보정', value: modifier }, { label: '난이도 D8', value: difficulty }, ...rules.fixed];
   const breakdown = skillBreakdown(inputs.skill, inputs.modifiers, fixed);
@@ -104,44 +109,49 @@ export function PhysicalSkillRoll({ label, skill, modifier = 0, randomDifficulty
   };
 
   const result = confirmed?.result;
+  const tray = useDiceTray();
   if (readOnly && !result) return null;
-  return (
-    <fieldset className="physical-check">
-      <legend>{label}</legend>
+  const dieField = <div className="field"><label htmlFor={`${id}-roll`}>직접 굴린 D100</label>
+    <input id={`${id}-roll`} value={inputs.roll} inputMode="numeric" maxLength={8} {...field} placeholder="1–100" aria-invalid={invalid || undefined}
+      onChange={(event) => update({ roll: event.target.value })} />
+  </div>;
+  const rollActions = <>
+    <button type="submit" className="btn ghost">판정</button>
+    {!existingRoll && <RollButton onClick={() => apply(rollDie(100), 'app')}>D100 굴리기</RollButton>}
+  </>;
+  const body = <>
       {!readOnly && <form className="physical-check-form" data-play-roll noValidate onSubmit={(event) => {
         event.preventDefault();
+        // Enter in the difficulty box moves on to the D100, which is not an error yet.
+        if (randomDifficulty && difficultyDie !== null && !inputs.roll.trim()) return;
         apply(readOracleValue(inputs.roll.trim(), 100), 'manual');
       }}>
         <label className="field"><span>{skill} 수치</span>
           <input value={inputs.skill} inputMode="text" maxLength={64} placeholder="예: 45" onChange={(event) => update({ skill: event.target.value })} />
         </label>
-        {randomDifficulty && <div className="field"><label htmlFor={`${id}-difficulty`}>난이도 D8</label>
-          <PlayDieHint dice="D8" sides={8} />
-          <input id={`${id}-difficulty`} value={inputs.difficulty} inputMode="numeric" maxLength={8} placeholder="1–8" onChange={(event) => update({ difficulty: event.target.value })} />
-        </div>}
+        {randomDifficulty && <DiceSlot field={difficultyField} value={difficultyDie === null ? undefined : difficultyDie}>
+          <div className="field"><label htmlFor={`${id}-difficulty`}>난이도 D8</label>
+            <input id={`${id}-difficulty`} value={inputs.difficulty} {...difficultyField} inputMode="numeric" maxLength={8} placeholder="1–8" onChange={(event) => update({ difficulty: event.target.value })} />
+          </div>
+        </DiceSlot>}
         <EdgeToggle value={inputs.edge} onChange={(edge) => update({ edge })} />
         {rules.notes.length > 0 && <p className="physical-check-exhausted">{rules.notes.join(' / ')}</p>}
-        <div className="field"><label htmlFor={`${id}-roll`}>직접 굴린 D100</label><PlayDieHint dice="D100" sides={100} />
-          <input id={`${id}-roll`} value={inputs.roll} inputMode="numeric" maxLength={8} {...field} placeholder="1–100" aria-invalid={invalid || undefined}
-            onChange={(event) => update({ roll: event.target.value })} />
-        </div>
+        {tray ? <DiceSlot field={field}>{dieField}{rollActions}</DiceSlot> : dieField}
         {chooseWeapon && <label className="field physical-check-weapon"><span>사용한 무기 Skill</span>
           <select value={inputs.weapon ?? ''} onChange={(event) => update({ weapon: event.target.value })}>
             <option value="">성장 기록용 선택</option>
             {WEAPON_SKILLS.map((name) => <option key={name}>{name}</option>)}
           </select>
         </label>}
-        <div className="physical-check-actions">
-          <PlayZeroKey onInput={() => update({ roll: '00' })} />
-          <button type="submit" className="btn ghost">판정</button>
-          {!existingRoll && <RollButton onClick={() => apply(rollDie(100), 'app')}>D100 굴리기</RollButton>}
+        {(!tray || onClear && confirmed) && <div className="physical-check-actions">
+          {!tray && rollActions}
           {onClear && confirmed && <button type="button" className="btn ghost" onClick={() => commitRoll(() => {
             setConfirmed(null);
             setDraft({});
             setInvalid(false);
             onClear();
           })}>판정 지우기</button>}
-        </div>
+        </div>}
         {context !== 'npc' && !existingRoll && <SkillAdjustments skill={chooseWeapon ? inputs.weapon : skill} base={inputs.skill}
           onBase={(value) => update({ skill: value })} modifiers={inputs.modifiers ?? []} fixed={fixed}
           onModifiers={(modifiers) => update({ modifiers })} />}
@@ -154,6 +164,8 @@ export function PhysicalSkillRoll({ label, skill, modifier = 0, randomDifficulty
         {context !== 'npc' && <SkillCriticalDetails skill={skill} outcome={result.outcome}
           growthSkill={existingRoll ? '' : confirmed.inputs.weapon || skill} showEffect={context === 'skill'} />}
       </div>}
-    </fieldset>
-  );
+  </>;
+  // On the play desk the check is one line, with its result right under it.
+  return tray ? <CheckRow name={label} label={label} note={label.includes(skill) ? undefined : skill}>{body}</CheckRow>
+    : <fieldset className="physical-check"><legend>{label}</legend>{body}</fieldset>;
 }

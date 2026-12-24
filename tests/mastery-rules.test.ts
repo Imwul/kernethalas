@@ -53,7 +53,8 @@ describe('out-of-combat damage to the PC', () => {
     expect(pcDamageText('Piercing 피해 7', pcDamageSplit(7, { vitals: { toughness: 2 }, mastery }, 0, 'Piercing')))
       .toBe('Piercing 피해 7 · Bastion · 저항 → 4 · Toughness −2 · Health −2');
     expect(pcDamageText('Fire 피해 6', pcDamageSplit(6, { vitals: { toughness: 2 }, mastery }, 0, 'Fire')))
-      .toBe('Fire 피해 6 · Fireheart · 회복 · Health +6');
+      .toBe('Fire 피해 6 · Fireheart · 회복 · Wounds +6');
+    expect(pcDamageSplit(5, { vitals: { toughness: 2 }, mastery, halfHealing: true }, 0, 'Fire')?.healed).toBe(3);
     expect(pcDamageText('Fire 피해 6', pcDamageSplit(6, { vitals: { toughness: 2 }, gear: { phoenixGloves: true } }, 0, 'Fire')))
       .toBe('Fire 피해 6 · Gloves of the Blazing Phoenix · 저항 → 3 · Toughness −2 · Health −1');
   });
@@ -71,7 +72,7 @@ describe('sheet changes from Masteries', () => {
 
   it('counts temporary Toughness gained in the place before Toughness', () => {
     const room = roomProgress([{ id: 'a', text: "임시 Toughness +1 (Conqueror's Vitality)" }, { id: 'b', text: 'Toughness −2 · Health −0' }]);
-    expect(room.vitals).toMatchObject({ toughness: -2, tempToughness: 1 });
+    expect(room.vitals).toMatchObject({ toughness: -2 });
     const now = currentVitals({ vitals: { toughness: 5, toughnessMax: 10, health: 8 } }, { ...NO_ROOM_PROGRESS, ...room });
     expect(now).toMatchObject({ toughness: 4, tempToughness: 0 });
   });

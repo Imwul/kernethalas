@@ -14,7 +14,7 @@
 .play-timeline > summary > :last-child:not(:first-child),
 .play-timeline-position {
   color: var(--ink-2);
-  font: 13px/1.45 var(--f-ui);
+  font: var(--t-label)/1.45 var(--f-ui);
 }
 .play-timeline-body,
 .play-timeline-entry-body,

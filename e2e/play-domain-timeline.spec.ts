@@ -71,6 +71,7 @@ test('domain timeline archives the journal and copies only unchecked portions', 
   const domain = page.getByRole('region', { name: '도메인 효과' });
   await domain.getByRole('button', { name: '새 도메인', exact: true }).click();
   await domain.getByRole('button', { name: 'D8로 새 도메인 시작', exact: true }).click();
+  await page.getByRole('button', { name: '이 도메인으로 탐험 시작', exact: true }).click();
   await openDrawer(page, '도메인');
   await page.getByText('탐험 연대기', { exact: true }).click();
   await expect(timeline).toContainText('다음 장소로 이동하면 여기에 기록이 남습니다.');

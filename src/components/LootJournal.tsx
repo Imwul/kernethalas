@@ -5,11 +5,12 @@ import { journalPropertyText, journalRarity, journalRow, journalRowName, potionG
 import { automaticRollSides, readOracleValue, rollTable } from '../lib/oracle';
 import { PlayDraftScope, useClearPlayDraftScope, usePlayDraftState, usePlayRoll, usePlayRollField, usePlayRollInput } from '../lib/play-draft';
 import type { PlayRollDetails } from '../lib/play-roll-history';
-import { gearCount, type GearEffect } from '../lib/play-inventory';
+import { gearFound, type GearEffect } from '../lib/play-inventory';
 import { useGearEffects } from '../lib/play-gear-effects';
 import { CopyButton, XRef } from './bits';
 import { PhysicalSkillRoll, skillCheckSucceeded } from './PhysicalSkillRoll';
-import { PlayDieHint, PlayZeroKey } from './play/PlayDieHints';
+import { DiceSlot } from './ui/DiceSlot';
+import { RollGroup } from './ui/RollGroup';
 import { TogglePanel } from './TogglePanel';
 import '../styles/loot-journal.css';
 import { RollButton } from './RollButton';
@@ -54,16 +55,16 @@ export function JournalRoll({ label, value, onValue, resultText, breakdown, fiel
     setInvalid(false);
   };
   return (
-    <fieldset className="loot-roll">
-      <legend>{label ?? table?.ko} {dice}</legend>
+    <RollGroup className="loot-roll" name={action} dice={dice}>
       <form className="loot-roll-form" data-play-roll noValidate onSubmit={(event) => {
         event.preventDefault();
         const roll = readOracleValue(typed.trim(), sides);
         if (roll === null) setInvalid(true);
         else commit(roll, 'manual');
       }}>
+        <DiceSlot field={field}>
         <div className="field">
-          <label htmlFor={id}>직접 굴린 값</label><PlayDieHint dice={dice} sides={sides} />
+          <label htmlFor={id}>직접 굴린 값</label>
           <input id={id} inputMode="numeric" {...field} data-play-roll-legacy-field={legacyField} autoComplete="off" value={typed}
             placeholder={sides === 100 ? '1–100' : `1–${sides}`}
             aria-invalid={invalid || undefined} aria-describedby={invalid ? `${id}-error` : undefined} onChange={(event) => {
@@ -71,7 +72,6 @@ export function JournalRoll({ label, value, onValue, resultText, breakdown, fiel
               setInvalid(false);
             }} />
         </div>
-        {sides === 100 && <PlayZeroKey onInput={() => { setTyped('00'); setInvalid(false); }} />}
         <button type="submit" className="btn ghost">확인</button>
         {canRoll && (
           <RollButton onClick={() => {
@@ -80,6 +80,7 @@ export function JournalRoll({ label, value, onValue, resultText, breakdown, fiel
           }}>{dice} 굴리기</RollButton>
         )}
         {invalid && <p id={`${id}-error`} className="field-err" role="alert">1–{sides}{sides === 100 && ' 또는 00'}을 입력하세요.</p>}
+        </DiceSlot>
       </form>
       {value !== null && (
         <div className="loot-roll-result" role="status">
@@ -87,7 +88,7 @@ export function JournalRoll({ label, value, onValue, resultText, breakdown, fiel
           <span>{resultText ?? row?.ko}</span>
         </div>
       )}
-    </fieldset>
+    </RollGroup>
   );
 }
 
@@ -292,7 +293,7 @@ function MagicItemJournal({ onJournalChange }: { onJournalChange?: JournalResult
       rarity && propertySlots.some(({ complete }) => !complete) ? '속성 확인 중' : '',
       note,
     ].filter(Boolean).join(' · '));
-  useEffect(() => { onJournalChange?.(text || '', text && itemName ? gearCount(text, 1) : undefined); }, [onJournalChange, text, itemName]);
+  useEffect(() => { onJournalChange?.(text || '', text && itemName ? gearFound(text) : undefined); }, [onJournalChange, text, itemName]);
 
   return (
     <section className="loot-journal" aria-label="마법 아이템 기록">

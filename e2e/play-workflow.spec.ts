@@ -1,5 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { openDrawer, openPane, setViewOption } from './helpers/play-desk';
+import { choiceGroup } from './helpers/choice';
+import { openDrawer, openPane } from './helpers/play-desk';
+import { diceTray, expectNextDie } from './helpers/dice';
 
 async function inputRoll(scope: Locator, label: string, value: string) {
   const field = scope.getByRole('textbox', { name: label, exact: true });
@@ -7,39 +9,43 @@ async function inputRoll(scope: Locator, label: string, value: string) {
   await field.press('Enter');
 }
 
-test('mobile action bar focuses the next physical roll and the 00 shortcut persists', async ({ page }) => {
+test('the mobile tray offers 00 for a D100, and a card keeps only the result', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto('/play');
   const shape = page.getByRole('region', { name: '방·통로 모양', exact: true });
-  const bar = page.getByRole('region', { name: '다음 행동 바로가기' });
-  const input = shape.getByRole('textbox', { name: '직접 굴린 값', exact: true });
-
-  await expect(shape.getByRole('button', { name: 'D100에 00 입력' })).toBeHidden();
-  const preferred = await setViewOption(page, '실물 입력 우선', true);
-  await expect(shape.getByText('D100 · 1–100 · 00 허용', { exact: true })).toBeVisible();
-  const roll = shape.getByRole('button', { name: '굴리기', exact: true });
-  const [fieldBounds, rollBounds] = await Promise.all([input.boundingBox(), roll.boundingBox()]);
-  expect(fieldBounds!.width).toBeGreaterThanOrEqual(100);
-  expect(fieldBounds!.y).toBeLessThan(rollBounds!.y);
-
-  const next = bar.getByRole('button', { name: '다음 행동', exact: true });
-  await expect(next).toHaveAccessibleDescription(/모양.*D100/);
-  await next.click();
-  await expect(input).toBeFocused();
-  await shape.getByRole('button', { name: 'D100에 00 입력' }).click();
-  await expect(input).toHaveValue('00');
-  await expect(shape.getByRole('img')).toHaveCount(0);
-  await shape.getByRole('button', { name: '확인', exact: true }).click();
+  const bar = diceTray(page);
+  await expect(bar.locator('#play-jump-roll-target')).toContainText(/모양/);
+  // The card's own field and buttons are only the channel the tray writes through.
+  await expect(shape.getByRole('button', { name: '굴리기', exact: true })).not.toBeInViewport({ ratio: 0.1 });
+  await expect(shape.locator('.dice-slot')).toHaveAttribute('data-state', 'next');
+  await bar.getByRole('button', { name: '00으로 입력' }).click();
   await expect(shape.getByRole('img', { name: /100번 방 모양/ })).toBeVisible();
   await expect(bar.getByRole('button', { name: '직전 굴림 되돌리기' })).toBeEnabled();
   await page.reload();
-  await page.getByRole('button', { name: '보기 설정', exact: true }).click();
-  await expect(preferred).toHaveAttribute('aria-pressed', 'true');
-  await page.keyboard.press('Escape');
   await expect(shape.getByRole('img', { name: /100번 방 모양/ })).toBeVisible();
   await bar.getByRole('button', { name: '직전 굴림 되돌리기' }).click();
   await expect(shape.getByRole('img')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('pressing a finished die points the tray at it for a correction, then the tray moves on', async ({ page }) => {
+  await page.goto('/play');
+  const explore = page.getByRole('region', { name: '장소 탐험', exact: true });
+  const shape = explore.getByRole('region', { name: '방·통로 모양', exact: true });
+  const bar = diceTray(page);
+  const waiting = bar.locator('#play-jump-roll-target');
+  const entry = bar.getByRole('textbox', { name: '다음 굴림 결과 입력' });
+  const type = async (value: string) => { await entry.fill(value); await entry.press('Enter'); };
+  await type('29');
+  await expect(shape.getByRole('img', { name: /29번 방 모양/ })).toBeVisible();
+  await expect(waiting).not.toContainText('모양');
+  const next = await waiting.textContent();
+  await shape.locator('.dice-slot-face').click();
+  await expect(waiting).toContainText('모양');
+  await expect(entry).toBeFocused();
+  await type('30');
+  await expect(shape.getByRole('img', { name: /30번 방 모양/ })).toBeVisible();
+  await expect(waiting).toHaveText(next!);
 });
 
 test('native keyboard focus scrolls a control clear of the fixed action bar', async ({ page, browserName }) => {
@@ -49,12 +55,13 @@ test('native keyboard focus scrolls a control clear of the fixed action bar', as
   await explore.getByRole('button', { name: '방', exact: true }).click();
   const tension = explore.getByRole('region', { name: '긴장 주사위', exact: true });
   const bar = page.getByRole('region', { name: '다음 행동 바로가기' });
-  const selector = tension.getByRole('combobox', { name: '긴장 주사위 크기' });
+  const sizes = choiceGroup(tension, '긴장 주사위 크기').getByRole('button');
+  const selector = sizes.nth(1);
   const [selectBounds, barBounds] = await Promise.all([selector.boundingBox(), bar.boundingBox()]);
   await page.evaluate(({ top, barTop }) => window.scrollBy(0, top - barTop - 8), {
     top: selectBounds!.y, barTop: barBounds!.y,
   });
-  await tension.getByRole('button', { name: 'D4 굴리기', exact: true }).evaluate((button) => button.focus({ preventScroll: true }));
+  await sizes.first().evaluate((button) => button.focus({ preventScroll: true }));
   await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
   await expect(selector).toBeFocused();
   await expect.poll(async () => {
@@ -80,7 +87,7 @@ test('Enter keeps the inline roll in view when the next field is offscreen', asy
     expect(await page.evaluate(() => window.scrollY)).toBe(before);
     await expect(field).toBeFocused();
     await next.click();
-    await expect(page.locator('input[data-play-roll-label="은신처 소모 주사위"]')).toBeFocused();
+    await expectNextDie(page.locator('input[data-play-roll-label="은신처 소모 주사위"]'));
   } finally {
     await page.close();
   }
@@ -108,7 +115,7 @@ test('rewinding an earlier event previews dependent rolls and preserves an indep
   await expect(preview).not.toContainText('방 묘사');
   await preview.getByRole('button', { name: '이 굴림부터 다시 입력' }).click();
 
-  await expect(roller('이벤트').getByRole('textbox', { name: '직접 굴린 값', exact: true })).toBeFocused();
+  await expectNextDie(roller('이벤트').getByRole('textbox', { name: '직접 굴린 값', exact: true }));
   await expect(explore.getByRole('group', { name: 'Exhaustion 감소 D4', exact: true })).toHaveCount(0);
   await expect(roller('방 환경 묘사 굴림').getByRole('status')).toContainText('유령 같은 불꽃');
   // the finished encounter check stays folded to its one-line result
@@ -134,5 +141,5 @@ test('a correction opens the camp pane even if another wrap-up tool was selected
   const history = page.getByRole('region', { name: '이번 장소 굴림 이력' });
   await history.getByRole('button', { name: '야영 판정 D20 18 수정 미리보기' }).click();
   await history.getByRole('button', { name: '이 굴림부터 다시 입력' }).click();
-  await expect(camp.getByRole('textbox', { name: '직접 굴린 D20', exact: true })).toBeFocused();
+  await expectNextDie(camp.getByRole('textbox', { name: '직접 굴린 D20', exact: true }));
 });

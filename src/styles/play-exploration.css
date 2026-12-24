@@ -15,8 +15,9 @@
 }
 
 .play-explore-options { gap: var(--s2) var(--s4); }
-.play-explore-choice > span { color: var(--ink-2); font: 13px/1.4 var(--f-ui); }
+.play-explore-choice > span { color: var(--ink-2); font: var(--t-label)/1.4 var(--f-ui); }
 .play-explore-choice .seg { flex-wrap: wrap; }
+.play-explore-choice .seg button { min-width: 44px; justify-content: center; }
 .play-explore-choice .seg button,
 .play-explore-next .btn,
 .play-explore-links .xref { min-height: 44px; align-items: center; }
@@ -27,17 +28,17 @@
   background: var(--paper);
 }
 .play-explore-context p, .play-explore-next p { margin: 0; }
-.play-explore-note { margin: 0; color: var(--ink-2); font: 14px/1.45 var(--f-ui); }
+.play-explore-note { margin: 0; color: var(--ink-2); font: var(--t-ui)/1.45 var(--f-ui); }
 .play-explore-context p > span { color: var(--ink-2); }
 .play-explore-lair {
   min-height: 44px;
   display: inline-flex;
   align-items: center;
   gap: var(--s1);
-  font: 14px/1.4 var(--f-ui);
+  font: var(--t-ui)/1.4 var(--f-ui);
 }
 .play-explore-step { display: grid; min-width: 0; gap: var(--s2); }
-.play-explore-step h3 { margin: 0; font: 18px/1.35 var(--f-ko-display); }
+.play-explore-step h3 { margin: 0; font: var(--t-title-s)/1.35 var(--f-ko-display); }
 .play-explore-step .tension-tool {
   padding: var(--s3);
   border: 1px solid var(--rule);
@@ -97,7 +98,7 @@
   border: 1px solid var(--rule);
   background: var(--bone);
   color: var(--ink);
-  font: 16px/1.5 var(--f-ui);
+  font: var(--t-input)/1.5 var(--f-ui);
   resize: vertical;
 }
 .play-paper-map-tags {
@@ -109,7 +110,7 @@
   margin: 0;
   padding: 0;
   border: 0;
-  font: 14px/1.4 var(--f-ui);
+  font: var(--t-ui)/1.4 var(--f-ui);
 }
 .play-paper-map-tags > label {
   display: inline-flex;
@@ -120,7 +121,7 @@
 
 .play-return-places > summary { flex-wrap: wrap; gap: var(--s1) var(--s2); }
 .play-return-places > summary > :last-child,
-.play-return-place-name > span { color: var(--ink-2); font: 13px/1.45 var(--f-ui); }
+.play-return-place-name > span { color: var(--ink-2); font: var(--t-label)/1.45 var(--f-ui); }
 .play-return-filters { display: flex; flex-wrap: wrap; justify-self: start; max-width: 100%; }
 .play-return-filters button { min-height: 44px; }
 .play-return-list,
@@ -147,7 +148,7 @@
 .play-return-tags > li {
   padding: 2px var(--s1);
   border: 1px solid var(--rule-soft);
-  font: 13px/1.4 var(--f-ui);
+  font: var(--t-label)/1.4 var(--f-ui);
   color: var(--ink-2);
 }
 .play-return-note { margin: 0; white-space: pre-line; }
@@ -176,7 +177,7 @@
   padding: 0;
   list-style: none;
   color: var(--ink-2);
-  font: 13px/1.45 var(--f-ui);
+  font: var(--t-label)/1.45 var(--f-ui);
   overflow-wrap: anywhere;
 }
 .play-map-door-reports li { display: flex; flex-wrap: wrap; gap: 2px var(--s2); }
@@ -187,11 +188,80 @@
 .play-scavenge-attempts > .seg { flex-wrap: wrap; }
 .play-scavenge-attempts > .seg button { min-height: 44px; }
 
-.play-entry-dice {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-  align-items: start;
-  gap: var(--s4) var(--s3);
-  min-width: 0;
+/*
+ * Two columns once a place is known, the same way a fight is laid out: what is in front of the player on the left,
+ * the entry steps in the order they are rolled on the right. Before that there is only the shape roll.
+ */
+.play-exploration { container: play-exploration / inline-size; }
+.play-explore-grid { display: grid; align-items: start; gap: var(--s4); min-width: 0; }
+/* The map and the description each open a pane of their own, but their buttons read as one row. */
+.play-explore-place { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s1); min-width: 0; }
+.play-explore-place > :is(.play-paper-map, .play-explore-description) { display: contents; }
+.play-explore-place > :not(.play-paper-map, .play-explore-description),
+.play-explore-place > * > :not(.play-strip) { flex: 1 0 100%; min-width: 0; }
+@container play-exploration (width >= 820px) {
+  .play-explore-grid:has(> .play-explore-entry) { grid-template-columns: clamp(16rem, 32%, 24rem) minmax(0, 1fr); }
 }
-.play-entry-dice > .play-explore-lair { grid-column: 1 / -1; }
+
+/* One sheet for the entry steps: every step is a row that starts with its name, so the dice line up below each other. */
+.play-explore-entry {
+  container-type: inline-size;
+  display: grid;
+  min-width: 0;
+  padding: 0 var(--s3);
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--copper);
+  background: var(--paper);
+}
+.play-explore-entry > *,
+.play-entry-dice > * { padding-block: var(--s2); }
+.play-explore-entry > * + *,
+.play-entry-dice > * + * { border-block-start: 1px solid var(--rule-soft); }
+.play-explore-entry > .play-entry-dice { padding-block: 0; }
+.play-entry-dice { display: grid; min-width: 0; }
+.play-explore-entry > :is(.play-alert, .exploration-follow-up) { margin-block: var(--s2); padding: var(--s2); border: 1px solid var(--rule-soft); border-inline-start: 2px solid var(--copper); }
+.play-explore-entry > .play-explore-context { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s1) var(--s3); background: none; border-inline-start: 0; padding-inline: 0; }
+.play-explore-entry > .play-explore-context > p { font-weight: 700; }
+.play-explore-entry > .play-explore-context > .play-light { margin: 0; }
+.play-explore-entry > .play-explore-context > .play-light:has(> [aria-expanded='true']) { flex: 1 0 100%; }
+.play-explore-entry > .play-entry-light { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); margin: 0; }
+.play-explore-entry > .play-entry-light > p { margin: 0; }
+.play-explore-entry > .play-entry-light > :not(.choice-field) { flex: 1 0 100%; }
+
+.play-explore-entry .play-explore-step:has(> h3) {
+  display: grid;
+  grid-template-columns: var(--row-name) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s1) var(--s2);
+}
+.play-explore-entry .play-explore-step > h3 { color: var(--ink); font: 700 var(--t-ui)/20px var(--f-ui); overflow-wrap: anywhere; }
+.play-explore-entry .play-explore-step > h3 { margin: 0; padding-block-start: 12px; }
+.play-explore-entry .play-explore-step > h3 ~ * { grid-column: 2; min-width: 0; }
+.play-explore-entry .play-explore-step > .play-explore-actions { display: contents; }
+.play-explore-entry .play-explore-step > .play-explore-actions > .play-strip { grid-column: 2; }
+.play-explore-entry .play-explore-step > .play-explore-actions > :not(.play-strip) { grid-column: 1 / -1; }
+
+/* No frames inside the sheet: a roll's own box, its result box and the finished line all sit flat on the row. */
+.play-explore-entry :is(.oracle-instrument, .tension-tool) { padding: 0; border: 0; background: none; gap: var(--s2); }
+.play-main .play-exploration .oracle-result:not(:empty) { padding: 0; border: 0; background: none; }
+.play-explore-entry .tension-result:not(:empty) { align-items: center; margin: 0; padding: 0; border: 0; background: none; }
+.play-explore-entry .play-finished-step.btn { align-items: center; padding-inline: 0; border: 0; background: none; box-shadow: none; }
+
+/* The marks for a lair or exit found on the map share the die's row. */
+.play-explore-entry .play-domain-progress { grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+.play-explore-entry .play-domain-progress > :not(.play-explore-step, .play-strip) { grid-column: 1 / -1; }
+.play-explore-entry .play-domain-progress > .play-strip:first-child { grid-column: 1 / -1; }
+
+/* Five actions need the whole sheet to stay on one row. */
+@container (width < 660px) {
+  .play-explore-entry .play-explore-step:has(> h3 + .play-explore-actions) { grid-template-columns: minmax(0, 1fr); }
+  .play-explore-entry .play-explore-step:has(> h3 + .play-explore-actions) > h3 { padding: 0; }
+  .play-explore-entry .play-explore-step > .play-explore-actions > .play-strip { grid-column: 1; }
+}
+@container (width < 500px) {
+  .play-explore-entry .play-explore-step:has(> h3) { grid-template-columns: minmax(0, 1fr); }
+  .play-explore-entry .play-explore-step > h3 { padding: 0; }
+  .play-explore-entry .play-explore-step > h3 ~ *,
+  .play-explore-entry .play-explore-step > .play-explore-actions > .play-strip { grid-column: 1; }
+  .play-explore-entry .play-domain-progress { grid-template-columns: minmax(0, 1fr); }
+}

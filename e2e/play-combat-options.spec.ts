@@ -1,6 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openDrawer } from './helpers/play-desk';
 import { choiceGroup, choose, chosen } from './helpers/choice';
+import { takeSide } from './helpers/combat';
+import { expectNextDie } from './helpers/dice';
 
 async function go(page: Page, stage: string) {
   await page.getByRole('navigation', { name: '플레이 단계' }).getByRole('button', { name: stage, exact: true }).click();
@@ -26,7 +28,7 @@ test('only real D100 rolls appear for undefended and automatic physical hits', a
   await page.setViewportSize({ width: 320, height: 800 });
   const combat = await selectCreature(page, 'Necropede');
   const card = combat.getByRole('region', { name: '전투 카드' });
-  await card.getByRole('button', { name: 'PC 공격', exact: true }).click();
+  await takeSide(combat, 'PC 공격');
   const attack = card.getByRole('region', { name: '공격 판정 해석기' });
   const verdict = attack.getByRole('status', { name: '공격 판정 결과' });
   await choose(attack, '방어 방식', 'unopposed');
@@ -83,7 +85,7 @@ test('area saves stay separate and apply full or rounded half damage to named ta
   await choose(card, '피해 주사위', 'individual');
   await roll(pc, '직접 굴린 값', '5');
   await roll(ally, '직접 굴린 값', '6');
-  await card.getByRole('button', { name: 'PC 공격', exact: true }).click();
+  await takeSide(combat, 'PC 공격');
   await openDrawer(page, '이력');
   const history = page.getByRole('region', { name: '이번 장소 굴림 이력' });
   await history.getByRole('button', { name: /Spellward 판정 · PC D100 19 수정 미리보기/ }).click();
@@ -91,7 +93,7 @@ test('area saves stay separate and apply full or rounded half damage to named ta
   await expect(preview).toContainText('Arcane 피해 · PC D8 5 다시 확인');
   await expect(preview).not.toContainText('Arcane 피해 · 동료');
   await preview.getByRole('button', { name: '이 굴림부터 다시 입력' }).click();
-  await expect(pc.getByRole('textbox', { name: '직접 굴린 D100' })).toBeFocused();
+  await expectNextDie(pc.getByRole('textbox', { name: '직접 굴린 D100' }));
   await expect(ally).toContainText('Arcane 피해 6');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });

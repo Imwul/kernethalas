@@ -1,3 +1,4 @@
+import { armorStats } from './armor';
 import { tableById } from '../content';
 import { CARRY_TYPES, type CarryType } from './play-equipment';
 import { campaignStorageKey } from './play-campaigns';
@@ -22,7 +23,9 @@ export interface GearItem {
 
 export type GearEffect =
   /** itemId pins the row when several items share the name (e.g. the Belt's potion, not the one in the pack). */
-  | { kind: 'count'; name: string; amount: number; weight?: GearWeight; itemId?: string }
+  | { kind: 'count'; name: string; amount: number; weight?: GearWeight; itemId?: string;
+    /** Found as loot: armor and shields start one Integrity stage below their maximum (Core p.83). */
+    found?: boolean }
   | { kind: 'integrity'; itemId: string; before: Integrity; after: Integrity }
   | { kind: 'rename'; itemId: string; before: string; after: string };
 
@@ -61,7 +64,16 @@ const catalogWeights = new Map(tableById.get('t-common-gear')?.rows.flatMap(({ l
 }));
 export const gearWeight = (name: string): GearWeight => catalogWeights.get(gearKey(name))
   ?? (Object.hasOwn(DEFAULT_WEIGHT, gearKey(name)) ? DEFAULT_WEIGHT[gearKey(name)]! : 'normal');
+/** Looted armor: one stage down the dice chain from the Integrity in its table (Core p.83); D4 armor stays at D4. */
+export function lootIntegrity(name: string): { integrity?: Integrity } {
+  const max = armorStats(name)?.integrity;
+  const index = ARMOR_DICE.findIndex((die) => die === max);
+  return index < 0 ? {} : { integrity: ARMOR_DICE[Math.min(index + 1, ARMOR_DICE.length - 1)] };
+}
+
 export const gearCount = (name: string, amount: number): GearEffect => ({ kind: 'count', name, amount, weight: gearWeight(name) });
+/** One item found as loot (looted armor starts worn, see lootIntegrity). */
+export const gearFound = (name: string): GearEffect => ({ kind: 'count', name, amount: 1, weight: gearWeight(name), found: true });
 export const showIntegrity = (die: Integrity) => die === 'broken' ? '파괴' : die;
 
 const QUICK_CONSUMABLES = new Set(['광원', '횃불', '붕대', '식량', '자물쇠 따개', '물약',
@@ -195,8 +207,9 @@ export function applyGearEffect(ledger: GearLedger, effect: GearEffect, reason: 
   }
   const count = (current?.count ?? 0) + effect.amount + (accounted?.ids.length ?? 0);
   if (!Number.isSafeInteger(count) || count < 0) return { error: '현재 수량으로 반영할 수 없습니다. 장부의 수량을 확인하세요.' };
-  const item = current ? { ...current, count } : {
+  const item: GearItem = current ? { ...current, count } : {
     id: crypto.randomUUID(), name: effect.name, count, location: defaultGearLocation(effect.name), weight: effect.weight ?? gearWeight(effect.name),
+    ...(effect.found ? lootIntegrity(effect.name) : {}),
   };
   return saveGearItem(ledger, item, reason, source, accounted?.ids);
 }
@@ -219,7 +232,9 @@ export function undoStartingGear(ledger: GearLedger, source: string): LedgerResu
   if (laterEntries.some((entry) => grantedItems.has(entry.next.id) && !entry.source?.startsWith(prefix))) return { error };
   let items = ledger.items;
   for (const entry of granted.slice().reverse()) {
-    if (!sameGearItem(items.find(({ id }) => id === entry.next.id), entry.next)) {
+    // Gear left with a dead survivor is gone from the list rather than kept at 0.
+    const now = items.find(({ id }) => id === entry.next.id);
+    if (now || entry.next.count > 0 ? !sameGearItem(now, entry.next) : false) {
       return { error };
     }
     items = replaceItem(items, entry.old, entry.next.id);

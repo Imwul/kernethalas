@@ -1,23 +1,33 @@
-import { Component, lazy, type ComponentType, type ReactNode } from 'react';
+import { Component, lazy, type ComponentType, type ErrorInfo, type ReactNode } from 'react';
+import { CopyButton } from './bits';
 
-const RELOAD_KEY = 'kn-chunk-reload';
+/** One marker per page, so another page's code arriving does not clear it and start the reload over and over. */
+const RELOAD_KEY = 'kn-chunk-reload:';
+
+/** A page's code did not arrive (offline, or an old tab after a deploy); everything else a boundary catches is a bug here. */
+class PageLoadError extends Error {
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause });
+  }
+}
 
 /**
  * Loads a page's code on first visit. After a deploy, a tab still running the old build can ask for a file that is
  * gone; the page then reloads once to pick up the new build instead of failing.
  */
-function loadOnce<T>(load: () => Promise<T>): Promise<T> {
+function loadOnce<T>(load: () => Promise<T>, name: string): Promise<T> {
+  const key = RELOAD_KEY + name;
   // Storage can be off (private modes); then the error shows instead of a reload that could repeat.
   const storage = (() => { try { return sessionStorage; } catch { return null; } })();
   return load().then((module) => {
-    try { storage?.removeItem(RELOAD_KEY); } catch { /* nothing to clear */ }
+    try { storage?.removeItem(key); } catch { /* nothing to clear */ }
     return module;
   }, (error: unknown) => {
     try {
-      if (!storage || storage.getItem(RELOAD_KEY)) throw error;
-      storage.setItem(RELOAD_KEY, '1');
+      if (!storage || storage.getItem(key)) throw new PageLoadError(error);
+      storage.setItem(key, '1');
     } catch {
-      throw error;
+      throw new PageLoadError(error);
     }
     location.reload();
     return new Promise<T>(() => {});
@@ -29,7 +39,7 @@ type AnyComponent = ComponentType<any>;
 
 /** A named export of a lazily loaded module as a lazy component. */
 export function lazyView<M extends Record<K, AnyComponent>, K extends keyof M>(load: () => Promise<M>, name: K) {
-  return lazy(() => loadOnce(load).then((module) => ({ default: module[name] })));
+  return lazy(() => loadOnce(load, String(name)).then((module) => ({ default: module[name] })));
 }
 
 /** Shown in place of a page while its code loads; it appears only if loading takes a moment. */
@@ -37,24 +47,54 @@ export function RouteLoading() {
   return <p className="route-loading" role="status">페이지를 불러오는 중…</p>;
 }
 
-/** If a page's code cannot load (offline before it was ever cached), say so and offer to try again. */
-export class RouteBoundary extends Component<{ path: string; children: ReactNode }, { failed: string | null }> {
-  state = { failed: null as string | null };
+type Failure = { error: Error; where: string };
 
-  static getDerivedStateFromError() {
-    return { failed: 'failed' };
+/**
+ * Keeps a failure where it happened, and says which kind it is. Code that could not load asks for a connection.
+ * A bug says so, leaves the rest of the app working, and hands over the message to report.
+ */
+export class ErrorBoundary extends Component<{
+  /** What this part is called on screen. */
+  name: string;
+  /** A change (another page, another creature) means there is something new to try. */
+  resetKey?: string | null;
+  children: ReactNode;
+}, { failure: Failure | null }> {
+  state = { failure: null as Failure | null };
+
+  static getDerivedStateFromError(error: unknown) {
+    return { failure: { error: error instanceof Error ? error : new Error(String(error)), where: '' } };
   }
 
-  componentDidUpdate(previous: { path: string }) {
-    if (previous.path !== this.props.path && this.state.failed) this.setState({ failed: null });
+  componentDidCatch(_error: unknown, info: ErrorInfo) {
+    const where = info.componentStack?.trim().split('\n').slice(0, 4).map((line) => line.trim()).join('\n') ?? '';
+    this.setState(({ failure }) => failure && { failure: { ...failure, where } });
+  }
+
+  componentDidUpdate(previous: { resetKey?: string | null }) {
+    if (previous.resetKey !== this.props.resetKey && this.state.failure) this.setState({ failure: null });
   }
 
   render() {
-    if (!this.state.failed) return this.props.children;
+    const { failure } = this.state;
+    const { name } = this.props;
+    if (!failure) return this.props.children;
+    if (failure.error instanceof PageLoadError) return (
+      <div className="route-failed" role="alert">
+        <p>{name}의 파일을 받지 못했습니다. 연결을 확인한 뒤 다시 불러오세요.</p>
+        <button type="button" className="btn" onClick={() => location.reload()}>다시 불러오기</button>
+      </div>
+    );
     return (
       <div className="route-failed" role="alert">
-        <p>이 페이지를 불러오지 못했습니다. 연결을 확인한 뒤 다시 시도하세요.</p>
-        <button type="button" className="btn" onClick={() => location.reload()}>다시 불러오기</button>
+        <p><strong>{name}에서 오류가 났습니다.</strong> 연결 문제가 아니라 사이트의 버그입니다. 지금까지의 기록은 이 기기에 그대로 있습니다.</p>
+        <p>직전 굴림 뒤에 생겼다면 그 굴림을 되돌린 다음 다시 열어 보세요.</p>
+        <p className="route-failed-detail" lang="en">{failure.error.message}</p>
+        <div className="route-failed-actions">
+          <button type="button" className="btn" onClick={() => this.setState({ failure: null })}>다시 열기</button>
+          <button type="button" className="btn ghost" onClick={() => location.reload()}>페이지 새로 고침</button>
+          <CopyButton label="오류 내용 복사" text={`${name} · ${location.pathname}\n${failure.error.name}: ${failure.error.message}\n${failure.where}`} />
+        </div>
       </div>
     );
   }

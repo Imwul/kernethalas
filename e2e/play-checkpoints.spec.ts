@@ -116,7 +116,7 @@ test('an imported checkpoint previews the difference and opens a separate campai
   const stage = (name: string) => stages.getByRole('button', { name, exact: true });
   const place = page.getByRole('textbox', { name: '장소 이름 (선택)', exact: true });
   const explore = page.getByRole('region', { name: '장소 탐험', exact: true });
-  const light = explore.getByRole('region', { name: '입장할 때 쓸 광원', exact: true });
+  const light = explore.locator('.play-explore-entry');
   const setLight = async (amount: string) => {
     await openPane(light, '광원 기록');
     await light.getByRole('textbox', { name: '현재 광원 잔량', exact: true }).fill(amount);

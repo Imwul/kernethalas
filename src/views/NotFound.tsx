@@ -11,7 +11,7 @@ export function NotFound() {
     .replace(/-/g, ' ');
   return (
     <div className="empty" style={{ marginTop: 40 }}>
-      <p className="ko-display" style={{ fontSize: 24, margin: 0 }}>
+      <p className="ko-display" style={{ fontSize: 'var(--t-title-l)', margin: 0 }}>
         페이지를 찾을 수 없습니다
       </p>
       <p>주소가 바뀌었거나 수록되지 않은 항목입니다.</p>

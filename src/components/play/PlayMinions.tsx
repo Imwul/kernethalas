@@ -17,13 +17,14 @@ import { ChoiceButtons } from '../ChoiceButtons';
 import { CreatureActionResolution } from '../CreatureActionResolution';
 import { NpcExchange } from '../NpcExchange';
 import { PhysicalDiceRoll } from '../PhysicalDiceRoll';
+import { woundsText } from '../../lib/character-progress';
 import { ExhaustionHealNote } from './ExhaustionHealNote';
 import '../../styles/play-minions.css';
 
 const NO_CHANGES: PaperChange[] = [];
 
 /** Health meter of one Minion: a bar plus small −/+ steps for damage the desk did not compute. */
-function MinionRow({ minion, onAct }: { minion: FieldedMinion; onAct?: () => void }) {
+function MinionRow({ minion, acting, onAct }: { minion: FieldedMinion; acting?: boolean; onAct?: () => void }) {
   const roster = usePlayMinions();
   const commit = usePlayRoll();
   const pc = usePlayCharacter();
@@ -36,6 +37,7 @@ function MinionRow({ minion, onAct }: { minion: FieldedMinion; onAct?: () => voi
   const step = (delta: number) => commit(() => delta < 0 ? roster.damage(minion.id, -delta) : roster.heal(minion.id, delta),
     playAction(`${minion.label} Health ${delta > 0 ? '+' : '−'}${Math.abs(delta)}`));
   // Gravecaller “Necrotic Vitality” (p.38): a Standard Action sacrifices an Undead Minion for D4 Wounds or 1 Sanity.
+  const healed = wounds && woundsText(wounds.total, !!pc?.halfHealing);
   const sacrifice = (text: string) => commit(() => {
     roster.destroy(minion.id, '희생');
     play?.write(play.generation, CHARACTER_LOG_SLOT, (previous: PaperChange[]) =>
@@ -56,19 +58,19 @@ function MinionRow({ minion, onAct }: { minion: FieldedMinion; onAct?: () => voi
           disabled={minion.damage === 0} onClick={() => step(1)}><span>+</span></button>
       </div>
       <div className="minion-actions">
-        {onAct && <button type="button" className="btn ghost" onClick={onAct}>행동</button>}
+        {onAct && <button type="button" className="btn ghost minion-act" aria-pressed={!!acting} onClick={onAct}>행동</button>}
         {vitality && <button type="button" className="btn ghost" aria-expanded={sacrificing} onClick={() => setSacrificing(!sacrificing)}>희생</button>}
         <button type="button" className="btn ghost" onClick={() => roster.destroy(minion.id, minion.hold ? '해제' : '파괴')}>
           {minion.hold ? '해제·파괴' : '명부에서 빼기'}</button>
       </div>
       {vitality && sacrificing && <div className="minion-sacrifice">
         <p className="mastery-note">Necrotic Vitality · 표준 행동으로 이 언데드 소환수를 희생해 Wounds D4 또는 Sanity 1을 회복합니다.</p>
-        <ExhaustionHealNote />
+        <ExhaustionHealNote applied />
         <PhysicalDiceRoll label={`${minion.label} 희생 Wounds`} dice="D4" value={wounds} onValue={setWounds}
-          resultText={({ total }) => `Health +${total}`} />
+          resultText={() => healed ?? ''} />
         <div className="minion-actions">
-          <button type="button" className="btn ghost" disabled={!wounds} onClick={() => wounds && sacrifice(`Health +${wounds.total}`)}>
-            Wounds {wounds ? `+${wounds.total}` : 'D4'}로 희생</button>
+          <button type="button" className="btn ghost" disabled={!healed} onClick={() => healed && sacrifice(healed)}>
+            {healed ?? 'Wounds D4'}로 희생</button>
           <button type="button" className="btn ghost" onClick={() => sacrifice('Sanity +1')}>Sanity +1로 희생</button>
         </div>
       </div>}
@@ -77,8 +79,14 @@ function MinionRow({ minion, onAct }: { minion: FieldedMinion; onAct?: () => voi
 }
 
 /** The roster: every Minion with its Health, kept from place to place until destroyed. */
-export function PlayMinionRoster({ onAct, heading = true }: { onAct?: (minionId: string) => void; heading?: boolean }) {
+export function PlayMinionRoster({ actorId, onAct, heading = true }: {
+  /** The Minion whose turn is open under the roster. */
+  actorId?: string;
+  onAct?: (minionId: string) => void;
+  heading?: boolean;
+}) {
   const roster = usePlayMinions();
+  const actor = roster.alive.find(({ id }) => id === actorId) ?? roster.alive[0];
   const commit = usePlayRoll();
   if (!roster.minions.length) return null;
   const hurt = roster.minions.some(({ damage }) => damage > 0);
@@ -87,7 +95,7 @@ export function PlayMinionRoster({ onAct, heading = true }: { onAct?: (minionId:
       {heading && <h3>소환수 <span className="minion-count">{roster.minions.length}</span></h3>}
       <ul className="minion-list">
         {roster.minions.map((minion) => <PlayDraftScope name={`minion-row-${minion.id}`} key={minion.id}>
-          <MinionRow minion={minion} onAct={onAct && (minion.health ?? 1) > 0 ? () => onAct(minion.id) : undefined} />
+          <MinionRow minion={minion} acting={minion.id === actor?.id} onAct={onAct && (minion.health ?? 1) > 0 ? () => onAct(minion.id) : undefined} />
         </PlayDraftScope>)}
       </ul>
       {hurt && <div className="minion-actions">
@@ -110,20 +118,18 @@ function enemyDefender(target: EnemyTarget, level: number | null): NpcDefender {
  * A Minion's turn (Core p.93): it acts in the PC's turn like any creature. Its action roll decides how;
  * Physical actions are attacks against the enemy's Combat Skill, Magical ones are resisted with Magic Resistance.
  */
-export function PlayMinionTurn({ targets, selectedId, actorId, onActor }: {
+export function PlayMinionTurn({ targets, selectedId, actorId }: {
   /** Enemies still fighting, the selected one first. */
   targets: EnemyTarget[];
   selectedId?: string;
+  /** Picked with 행동 on its roster row. */
   actorId: string;
-  onActor: (id: string) => void;
 }) {
   const roster = usePlayMinions();
   const actor = roster.alive.find(({ id }) => id === actorId) ?? roster.alive[0];
   if (!actor) return <p className="play-combat-note">행동할 수 있는 소환수가 없습니다.</p>;
   return (
     <section className="minion-turn" aria-label="소환수 행동">
-      {roster.alive.length > 1 && <ChoiceButtons label="행동할 소환수" value={actor.id} onChange={onActor}
-        options={roster.alive.map(({ id, label }) => ({ value: id, label }))} />}
       <PlayDraftScope name={`minion-${actor.id}`} key={actor.id}>
         <MinionAction actor={actor} targets={targets} selectedId={selectedId} level={roster.level} necrolord={roster.necrolord} />
       </PlayDraftScope>
@@ -156,12 +162,14 @@ function MinionAction({ actor, targets, selectedId, level, necrolord }: {
   const area = !!rule?.targetScope;
   return (
     <>
-      <dl className="creature-combat-meta minion-meta">
-        <div><dt>Combat Skill</dt><dd>{actor.stats.combatSkill ?? actor.creature.combatSkill}</dd></div>
-        <div><dt>Magic Resistance</dt><dd>{actor.stats.magicResistance ?? actor.creature.magicResistance}</dd></div>
-        <div><dt>Health</dt><dd>{actor.health ?? '?'}{actor.max !== null && `/${actor.max}`}</dd></div>
-      </dl>
-      {targets.length > 1 && <ChoiceButtons label="공격할 적" value={target?.id ?? ''} onChange={(id) => {
+      <div className="minion-turn-head">
+        <h4><span lang="en">{actor.label}</span> 행동</h4>
+        <dl>
+          <div><dt>Combat Skill</dt><dd>{actor.stats.combatSkill ?? actor.creature.combatSkill}</dd></div>
+          <div><dt>Magic Resistance</dt><dd>{actor.stats.magicResistance ?? actor.creature.magicResistance}</dd></div>
+        </dl>
+      </div>
+      {targets.length > 1 && <ChoiceButtons className="choice-inline" label="공격할 적" value={target?.id ?? ''} onChange={(id) => {
         clear(scope);
         setRevision((value) => value + 1);
         setTargetId(id);
@@ -174,7 +182,7 @@ function MinionAction({ actor, targets, selectedId, level, necrolord }: {
       }} compact collapseTableBeforeRoll rollLabel={`${table.dice} 굴리기`} />
       {action && target && <PlayDraftScope name={scope} key={scope}>
         {attack && <section className="creature-enemy-attack" aria-label="소환수 공격">
-          {attacks.length > 1 && <ChoiceButtons label="공격 방식" value={Math.min(attackChoice, attacks.length - 1)} onChange={setAttackChoice}
+          {attacks.length > 1 && <ChoiceButtons className="choice-inline" label="공격 방식" value={Math.min(attackChoice, attacks.length - 1)} onChange={setAttackChoice}
             options={attacks.map((option, index) => ({ value: index, label: option.when ?? option.name }))} />}
           <p className="creature-attack-line"><span>공격</span> <b lang="en">{attack.name}</b> · {minionAttackText(attack)} → <span lang="en">{target.label}</span></p>
           <PlayDraftScope name={`minion-attack-${attackChoice}-${target.id}`} key={`${attackChoice}-${target.id}`}>

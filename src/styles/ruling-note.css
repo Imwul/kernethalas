@@ -12,7 +12,7 @@ section.ruling-note {
   margin: 0;
   padding: var(--s1) var(--s2);
   border-inline-start: 2px solid var(--copper);
-  font: 14px/1.5 var(--f-ui);
+  font: var(--t-ui)/1.5 var(--f-ui);
 }
 .ruling-note-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--s2); min-inline-size: 0; }
 .ruling-note-label { flex: none; color: var(--ink-2); font-weight: 700; }
@@ -24,7 +24,7 @@ section.ruling-note {
   min-inline-size: 0;
   gap: var(--s2);
   color: var(--ink-2);
-  font: 700 14px/1.5 var(--f-ui);
+  font: 700 var(--t-ui)/1.5 var(--f-ui);
   letter-spacing: normal;
 }
 .ruling-note.fold > summary::before { flex: none; color: var(--copper-ink); }
@@ -46,7 +46,7 @@ section.ruling-note > .ruling-note-form { padding-block: var(--s1); }
 .ruling-note :is(input, textarea) { inline-size: 100%; min-inline-size: 0; }
 .ruling-note :is(p, ul) { margin: 0; }
 .ruling-note-text { max-inline-size: 72ch; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
-.ruling-note-status { color: var(--ink-2); font: 14px/1.5 var(--f-ui); overflow-wrap: anywhere; }
+.ruling-note-status { color: var(--ink-2); font: var(--t-ui)/1.5 var(--f-ui); overflow-wrap: anywhere; }
 .ruling-notes-index.fold { margin-block-end: var(--s3); }
 .ruling-notes-results { list-style: none; padding: 0; }
 .ruling-notes-results li { min-inline-size: 0; padding-block: var(--s1) var(--s2); border-block-start: 1px solid var(--rule-soft); }

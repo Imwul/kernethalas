@@ -25,7 +25,17 @@ export const CORRUPTING_TRAIT = `${DOMAIN_TRAIT}한 번에 5 이상 피해를 �
 export const vitalDice = (creature: Pick<CreatureRecord, 'traits'>) =>
   creature.traits.map((trait) => /^Domain: Health \+(\d+)D6 \(Vital/.exec(trait)?.[1]).find(Boolean);
 
-const DARKNESS_TYPES: Record<number, string> = { 23: 'Astral', 35: 'Plant', 51: 'Demon', 59: 'Undead' };
+const DARKNESS_TYPES: Record<number, string> = { 1: 'Animal', 13: 'Elemental', 23: 'Astral', 35: 'Plant', 51: 'Demon', 59: 'Undead', 65: 'Humanoid', 77: 'Construct' };
+
+/**
+ * What this domain's active Growing Darkness does to the PC (pp.120–122): Spellward −5 (21–22), every damage +1 (55–56),
+ * an Endurance check after each Sanity loss (61–62) and Demanding non-combat Skill checks (73–74). The first two add up
+ * when rolled again; the last two are either on or off.
+ */
+export function pcDarkness(rows: readonly number[]) {
+  const count = (row: number) => rows.filter((active) => active === row).length;
+  return { spellward: 5 * count(21), damage: count(55), sanityStrain: rows.includes(61), dull: rows.includes(73) };
+}
 
 const plus = (value: string, amount: number) => /^\d+$/.test(value.trim()) ? String(Number(value) + amount) : value;
 
@@ -76,6 +86,13 @@ export function fieldedCreature(creature: CreatureRecord, domain: DomainCombat |
   }
   if (!notes.length && traits.length === creature.traits.length) return creature;
   return { ...creature, combatSkill, magicResistance, mind, traits: [...traits, ...notes] };
+}
+
+/** Pack (p.132): +5 Combat Skill for each other living Pack creature of the same kind in the room. */
+export const packBonus = (creature: Pick<CreatureRecord, 'traits'>, others: number) => creature.traits.includes('Pack') ? 5 * others : 0;
+export function withPack(creature: CreatureRecord, others: number): CreatureRecord {
+  const bonus = packBonus(creature, others);
+  return bonus ? { ...creature, combatSkill: plus(creature.combatSkill, bonus) } : creature;
 }
 
 export const domainNotes = (creature: Pick<CreatureRecord, 'traits'>) =>

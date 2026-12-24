@@ -1,10 +1,10 @@
+import { DiceSlot } from '../ui/DiceSlot';
 import { useId, useState } from 'react';
 import { readOracleValue } from '../../lib/oracle';
 import { usePlayDraftState, usePlayRoll, usePlayRollField, usePlayRollInput } from '../../lib/play-draft';
 import { targetAllocation } from '../../lib/target-allocation';
 import { usePlayMinions } from '../../lib/use-play-minions';
 import { XRef } from '../bits';
-import { PlayDieHint } from './PlayDieHints';
 
 function memberCount(value: string, minimum: number) {
   return /^\d+$/.test(value) && Number(value) >= minimum && Number(value) <= 20 ? Number(value) : null;
@@ -70,13 +70,14 @@ export function PlayTargetAllocation({ targets }: { targets: { id: string; label
                 <p className="play-combat-note">남은 적 {allocation.remaining}마리의 상대를 후보 중에서 정합니다.</p>
                 <ol>{allocation.candidates.map(({ id: memberId, name }) => <li key={memberId}>{name}</li>)}</ol>
                 <form className="play-aux-form" data-play-roll noValidate onSubmit={(event) => { event.preventDefault(); assignExtra(); }}>
+                  <DiceSlot field={diceField}>
                   <div className="field"><label htmlFor={id}>후보 선택 D{allocation.sides}</label>
-                    <PlayDieHint dice={dice} sides={allocation.sides} />
                     <input id={id} inputMode="numeric" {...diceField} value={value} placeholder={`1–${allocation.sides}`}
                       aria-invalid={!!error || undefined} aria-describedby={error ? `${id}-error` : undefined}
                       onChange={(event) => { setValue(event.target.value); setError(''); }} />
                   </div>
                   <button type="submit" className="btn ghost">배분 확인</button>
+                  </DiceSlot>
                   {error && <p id={`${id}-error`} role="alert" className="field-err">{error}</p>}
                 </form>
               </div>

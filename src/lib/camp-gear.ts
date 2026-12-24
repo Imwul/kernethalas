@@ -1,4 +1,5 @@
 import { tableById } from '../content';
+import { armorStats } from './armor';
 import { ARMOR_DICE, type GearItem, type Integrity } from './play-inventory';
 
 /**
@@ -28,6 +29,18 @@ export function unattunedMagicItems(items: readonly GearItem[]) {
   });
 }
 
+const RELICS = new Set((tableById.get('t-relics')?.rows ?? []).flatMap(({ label }) => label ? [label.toLowerCase()] : []));
+const RARITIES = new Set((tableById.get('t-item-rarity')?.rows ?? []).flatMap(({ label }) => label ? [label] : []));
+
+/** Magic items the ledger holds: anything with a rarity, still unattuned or identified, and relics. */
+export function magicGear(items: readonly GearItem[]) {
+  return items.filter(({ name, count }) => {
+    const parts = name.split(' · ').map((part) => part.trim());
+    return count > 0 && (parts.some((part) => RARITIES.has(part) || part === UNATTUNED || part === '감정함')
+      || RELICS.has(parts[0].toLowerCase()) || unattunedPropertiesTable(name) !== null);
+  });
+}
+
 /** The ledger name once the rarity and properties are known: "미조율" is replaced, or they are added after the item name. */
 export function attunedName(name: string, details: readonly string[]) {
   const parts = name.split(' · ');
@@ -36,43 +49,35 @@ export function attunedName(name: string, details: readonly string[]) {
   return [...parts.slice(0, index), ...details, ...parts.slice(index + 1)].join(' · ');
 }
 
-const ARMOR_STATS = [
-  { table: 't-armor-torso', piece: '' },
-  { table: 't-armor-limbs', piece: 'Vambraces' },
-  { table: 't-armor-limbs', piece: 'Greaves' },
-  { table: 't-helmets', piece: 'Helmet' },
-  { table: 't-shields', piece: 'Shield' },
-] as const;
-
 const isArmorDie = (value: unknown): value is ArmorDie => ARMOR_DICE.some((die) => die === value);
 
 /** The Integrity a piece of armor starts with, read from the armor tables by its ledger name. */
 export function baseIntegrity(name: string): ArmorDie | null {
-  const key = name.split(' · ')[0].trim().toLowerCase();
-  for (const { table, piece } of ARMOR_STATS) {
-    for (const row of tableById.get(table)?.rows ?? []) {
-      if (!row.label) continue;
-      const full = (piece ? `${row.label} ${piece}` : row.label).toLowerCase();
-      const value = row.cols?.int;
-      if ((key === full || key.endsWith(` ${full}`)) && isArmorDie(value)) return value;
-    }
-  }
-  return null;
+  const value = armorStats(name)?.integrity;
+  return isArmorDie(value) ? value : null;
 }
 
 const rank = (die: Integrity) => die === 'broken' ? ARMOR_DICE.length : ARMOR_DICE.indexOf(die);
 
-/** Gear with Integrity that is broken or below the Integrity it started with. */
+/**
+ * Gear a Repair can fix. Armor below the Integrity it started with qualifies; armor that failed at D4 is beyond
+ * repair and discarded (Core p.83). A broken item that is not in the armor tables (a weapon) can still be repaired (p.125).
+ */
 export function repairableGear(items: readonly GearItem[]) {
   return items.flatMap((item) => {
     if (!item.integrity) return [];
     const base = baseIntegrity(item.name);
-    const worn = item.integrity === 'broken' || (base !== null && rank(item.integrity) > rank(base));
+    const worn = base === null ? item.integrity === 'broken' : item.integrity !== 'broken' && rank(item.integrity) > rank(base);
     return worn ? [{ item, base }] : [];
   });
 }
 
-/** The repaired Integrity choices: up from the current die (a broken item can go back to any die). */
-export function repairTargets(current: Integrity): ArmorDie[] {
-  return ARMOR_DICE.filter((die) => rank(die) < rank(current));
+/**
+ * The Integrity a Repair leaves: one die up the chain, never above the piece's initial die (Core p.83). Gear without
+ * a table entry has no known maximum, so the player picks the die.
+ */
+export function repairTargets(current: Integrity, base?: ArmorDie | null): ArmorDie[] {
+  if (!base) return ARMOR_DICE.filter((die) => rank(die) < rank(current));
+  if (current === 'broken' || rank(current) <= rank(base)) return [];
+  return [ARMOR_DICE[rank(current) - 1]];
 }

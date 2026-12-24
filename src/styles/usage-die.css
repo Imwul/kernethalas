@@ -10,7 +10,7 @@
 
 .usage-die h3 {
   margin: 0;
-  font: 700 16px/1.4 var(--f-ko);
+  font: 700 var(--t-input)/1.4 var(--f-ko);
 }
 
 .usage-die-inputs {
@@ -26,7 +26,7 @@
 
 .usage-die-current {
   align-self: center;
-  font: 14px/1.45 var(--f-ui);
+  font: var(--t-ui)/1.45 var(--f-ui);
 }
 
 .usage-die-inputs .btn,
@@ -59,7 +59,7 @@
 .usage-die-readout {
   justify-items: center;
   color: var(--copper-ink);
-  font: 13px/1.3 var(--f-mono);
+  font: var(--t-label)/1.3 var(--f-mono);
 }
 
 .usage-die-readout .readout {
@@ -69,15 +69,29 @@
 .usage-die-effect {
   justify-items: start;
   align-content: center;
-  font: 14px/1.45 var(--f-ui);
+  font: var(--t-ui)/1.45 var(--f-ui);
 }
 
 .usage-die-effect strong {
   color: var(--ink);
-  font: 700 16px/1.4 var(--f-ko);
+  font: 700 var(--t-input)/1.4 var(--f-ko);
 }
 
 .usage-die-effect .xref {
   align-items: center;
   min-height: 44px;
 }
+
+/* On the play desk: name, current die, roll and what it did, on one line without a frame. */
+.play-main .usage-die { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); padding: 0; border: 0; background: none; }
+.play-main .usage-die > h3:not(.sr-only) { flex: 0 0 var(--row-name); font: 700 var(--t-ui)/1.4 var(--f-ui); }
+.play-main .usage-die-inputs { display: flex; flex-wrap: wrap; align-items: center; }
+.play-main .usage-die-inputs[hidden] { display: none; }
+.play-main .usage-die-inputs .choice-field.choice-inline > span { flex: 0 0 auto; color: var(--ink-2); font: var(--t-label)/1.4 var(--f-ui); }
+.play-main .usage-die-inputs .choice-field { flex: 0 1 auto; max-inline-size: 100%; }
+.play-main .usage-die-inputs .choice-field > .choice-buttons { flex: 0 0 auto; max-inline-size: 100%; }
+.play-main .usage-die-result:not(:empty) { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s3); min-block-size: 44px; padding: 0; border: 0; background: none; }
+.play-main .usage-die-readout { display: flex; flex-direction: row-reverse; align-items: baseline; gap: var(--s2); color: var(--ink); font: var(--t-ui)/1.45 var(--f-ui); }
+.play-main .usage-die-readout .readout { font-size: var(--t-title-l); }
+.play-main .usage-die-effect { grid-auto-flow: column; justify-content: start; align-items: baseline; gap: 0 var(--s2); }
+.play-main .usage-die-effect strong { font: 700 var(--t-ui)/1.45 var(--f-ui); }

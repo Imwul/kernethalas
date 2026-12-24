@@ -57,7 +57,7 @@
   border: 0;
   outline: 0;
   background: transparent;
-  font-size: 16px;
+  font-size: var(--t-input);
 }
 
 .oracle-filters {
@@ -71,12 +71,12 @@
   background: var(--paper);
   border: 1px solid var(--rule);
   padding-inline: var(--s2);
-  font: 15px var(--f-ui);
+  font: var(--t-ui-l) var(--f-ui);
 }
 
 .oracle-filters .seg button,
 .oracle-instrument .seg button {
-  font-size: 14px;
+  font-size: var(--t-ui);
 }
 
 .oracle-filters > button[aria-pressed='true'] {
@@ -89,11 +89,11 @@
 .oracle-count {
   margin-left: auto;
   color: var(--faded);
-  font: 14px var(--f-ui);
+  font: var(--t-ui) var(--f-ui);
 }
 
 .oracle-group h2 {
-  font: 21px var(--f-ko-display);
+  font: var(--t-title) var(--f-ko-display);
   color: var(--copper-ink);
   margin: var(--s2) 0;
 }
@@ -120,7 +120,7 @@
   place-items: center;
   background: var(--copper-wash);
   color: var(--copper-ink);
-  font: 700 14px var(--f-mono);
+  font: 700 var(--t-ui) var(--f-mono);
 }
 
 .oracle-ledger-entry {
@@ -133,7 +133,7 @@
 }
 
 .oracle-ledger-entry strong {
-  font: 19px/1.35 var(--f-ko-display);
+  font: var(--t-title-s)/1.35 var(--f-ko-display);
 }
 
 .oracle-ledger-entry:hover strong {
@@ -143,12 +143,12 @@
 
 .oracle-ledger-en {
   color: var(--faded);
-  font: italic 15px/1.25 var(--f-display-i);
+  font: italic var(--t-ui-l)/1.25 var(--f-display-i);
 }
 
 .oracle-ledger-usage {
   color: var(--ink-2);
-  font: 14px/1.55 var(--f-ko);
+  font: var(--t-ui)/1.55 var(--f-ko);
 }
 
 .oracle-ledger-actions {
@@ -203,7 +203,7 @@
   display: flex;
   align-items: center;
   color: var(--copper-ink);
-  font: 14px var(--f-ui);
+  font: var(--t-ui) var(--f-ui);
   text-underline-offset: 3px;
 }
 
@@ -299,7 +299,7 @@
     content: attr(data-col);
     display: block;
     color: var(--faded);
-    font: 13px/1.4 var(--f-ui);
+    font: var(--t-label)/1.4 var(--f-ui);
   }
 }
 
@@ -315,6 +315,7 @@
   padding: var(--s4);
 }
 
+.oracle-instrument-entry { display: grid; min-width: 0; gap: var(--s3); }
 .oracle-instrument-top,
 .oracle-instrument-actions,
 .oracle-result-actions {
@@ -334,7 +335,7 @@
   align-items: center;
   gap: var(--s1) var(--s2);
   color: var(--ink-2);
-  font: 14px/1.45 var(--f-ui);
+  font: var(--t-ui)/1.45 var(--f-ui);
 }
 
 .oracle-encounter-place .seg {
@@ -345,17 +346,17 @@
   display: grid;
   gap: 2px;
   color: var(--copper-ink);
-  font: 700 22px/1 var(--f-mono);
+  font: 700 var(--t-title)/1 var(--f-mono);
 }
 
 .oracle-dice-spec span + span {
   color: var(--faded);
-  font: 13px/1 var(--f-mono);
+  font: var(--t-label)/1 var(--f-mono);
 }
 
 .oracle-roll-availability {
   color: var(--ochre);
-  font: 15px/1.5 var(--f-ui);
+  font: var(--t-ui-l)/1.5 var(--f-ui);
   margin: 0;
 }
 
@@ -372,7 +373,7 @@
 }
 
 .oracle-manual.manual label {
-  font-size: 14px;
+  font-size: var(--t-ui);
 }
 
 .oracle-manual .field-err {
@@ -390,7 +391,7 @@
   padding: var(--s3);
 }
 
-.oracle-result[data-idle='true'] {
+.oracle-result[data-idle='true'], .oracle-result:empty {
   display: none;
 }
 
@@ -398,7 +399,7 @@
   grid-column: 1 / -1;
   color: var(--faded);
   margin: 0;
-  font: 15px/1.5 var(--f-ui);
+  font: var(--t-ui-l)/1.5 var(--f-ui);
 }
 
 .oracle-result-value {
@@ -410,7 +411,7 @@
   padding-inline-end: var(--s3);
   border-inline-end: 1px solid var(--rule);
   color: var(--copper-ink);
-  font: 12px/1.3 var(--f-mono);
+  font: var(--t-caption)/1.3 var(--f-mono);
   text-align: center;
 }
 
@@ -425,7 +426,7 @@
 }
 
 .oracle-result-text {
-  font: 16px/1.5 var(--f-ko);
+  font: var(--t-input)/1.5 var(--f-ko);
   max-width: 68ch;
 }
 
@@ -453,7 +454,7 @@
 .oracle-result-label {
   display: block;
   color: var(--slate-2);
-  font: italic 16px/1.3 var(--f-display-i);
+  font: italic var(--t-input)/1.3 var(--f-display-i);
 }
 
 .oracle-result-text p + .oracle-result-label {
@@ -462,7 +463,7 @@
 
 .oracle-result-text dl {
   margin: var(--s2) 0 0;
-  font: 14px/1.5 var(--f-ui);
+  font: var(--t-ui)/1.5 var(--f-ui);
 }
 
 .oracle-result-text dl div {
@@ -481,7 +482,7 @@
 
 .oracle-follow-on {
   color: var(--faded);
-  font: 14px/1.4 var(--f-ui);
+  font: var(--t-ui)/1.4 var(--f-ui);
 }
 
 .oracle-follow-on ul {
@@ -504,7 +505,7 @@
   align-items: center;
   min-height: 44px;
   color: var(--copper-ink);
-  font-size: 15px;
+  font-size: var(--t-ui-l);
 }
 
 .oracle-roll-history summary,
@@ -516,7 +517,7 @@
   padding-block: var(--s2);
   list-style: none;
   cursor: pointer;
-  font: 600 14px/1.45 var(--f-ui);
+  font: 600 var(--t-ui)/1.45 var(--f-ui);
   color: var(--ink-2);
 }
 .oracle-roll-history summary::-webkit-details-marker,
@@ -526,7 +527,7 @@
   content: '+';
   flex: none;
   width: 14px;
-  font: 400 14px var(--f-mono);
+  font: 400 var(--t-ui) var(--f-mono);
   color: var(--copper-ink);
 }
 .oracle-roll-history[open] > summary::before,
@@ -584,7 +585,7 @@
   }
 
   .oracle-manual .field-err {
-    font-size: 14px;
+    font-size: var(--t-ui);
   }
 
   .oracle-roll-history summary,

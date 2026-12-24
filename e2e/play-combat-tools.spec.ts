@@ -1,6 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { openPane } from './helpers/play-desk';
 import { choose } from './helpers/choice';
+import { addSame, openLineup } from './helpers/combat';
 
 async function selectCreature(combat: Locator, name: string) {
   await choose(combat, '조우 방식', 'search');
@@ -14,11 +15,12 @@ test('compares one damage type across the current lineup and remembers the selec
   await page.getByRole('button', { name: '조우·전투', exact: true }).click();
   const combat = page.getByRole('region', { name: '조우와 전투 도구' });
   await selectCreature(combat, 'Umbra Fiend');
-  await combat.getByRole('button', { name: '같은 생물 추가' }).click();
+  await addSame(combat);
+  await openLineup(combat);
   await combat.getByRole('button', { name: '다른 생물 추가' }).click();
   await combat.getByRole('searchbox', { name: '추가할 생물 이름' }).fill('Infernal Tormentor');
   await combat.getByRole('button', { name: 'Infernal Tormentor', exact: true }).click();
-  await combat.getByRole('button', { name: '같은 생물 추가' }).click();
+  await addSame(combat);
   await openPane(combat, '피해 비교');
 
   const panel = combat.getByRole('region', { name: '조우 피해 유형 비교' });

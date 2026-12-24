@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { choose } from './helpers/choice';
+import { confirmDie } from './helpers/dice';
 
 async function openEquipment(page: Page) {
   const panels = page.getByRole('region', { name: '소지칸 검산' });
@@ -49,11 +50,11 @@ test('merchant confirms catalog purchases, rarity sales, and negotiated prices i
   await exploration.getByRole('button', { name: '방', exact: true }).click();
   const tension = exploration.getByRole('region', { name: '긴장 주사위', exact: true });
   await tension.getByRole('textbox', { name: '긴장 주사위 굴린 값' }).fill('5');
-  await tension.getByRole('button', { name: '긴장 주사위 확인' }).click();
+  await confirmDie(tension, '긴장 주사위 확인');
   for (const [label, roll] of [['조우 판정', '9'], ['이벤트', '25']]) {
     const panel = exploration.getByRole('region', { name: label, exact: true });
     await panel.getByRole('textbox', { name: '직접 굴린 값', exact: true }).fill(roll);
-    await panel.getByRole('button', { name: '확인', exact: true }).click();
+    await confirmDie(panel);
   }
   await exploration.getByRole('button', { name: '상인 거래로', exact: true }).click();
   const merchant = page.getByRole('region', { name: '상인 거래' });

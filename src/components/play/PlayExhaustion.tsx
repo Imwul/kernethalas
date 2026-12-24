@@ -53,7 +53,7 @@ export function PlayExhaustion() {
   const value = pc.exhaustion;
   const band = value === undefined ? undefined : exhaustionBand(value);
   const next = band && EXHAUSTION_BANDS[EXHAUSTION_BANDS.indexOf(band) + 1];
-  const setCurrent = (score: number) => pc.update({ exhaustion: Math.max(0, Math.min(99, score)) - room.exhaustion });
+  const setCurrent = (score: number | undefined) => pc.setScore('exhaustion', score);
   const record = (change: Omit<PaperChange, 'id'>) =>
     commit(() => setLog((previous) => [...previous, { id: `exhaustion-${crypto.randomUUID()}`, ...change }]));
   const amountText = (amount: number) => `Exhaustion ${direction}${amount}${reason.trim() ? ` (${reason.trim()})` : ''}`;
@@ -76,7 +76,7 @@ export function PlayExhaustion() {
             placeholder="0" onBlur={() => setTyped(null)} onChange={(event) => {
               setTyped(event.target.value);
               const raw = event.target.value.trim();
-              if (!raw) pc.update({ exhaustion: undefined });
+              if (!raw) setCurrent(undefined);
               else if (/^\d{1,2}$/.test(raw)) setCurrent(Number(raw));
             }} />
           <button type="button" className="edge-btn" aria-label="Exhaustion 1 올리기 (종이 값 맞추기)" onClick={() => setCurrent((value ?? 0) + 1)}>+</button>

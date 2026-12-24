@@ -24,7 +24,7 @@ test('discovery shows defenses and actual action details but suppresses future O
   await page.goto('/play');
   await setViewOption(page, '발견 모드', true);
   const { card } = await selectOverseer(page, 'Dreadlord');
-  const defenses = card.getByRole('region', { name: '피해 반응과 상태 면역' });
+  const defenses = page.getByRole('region', { name: '적 정보' }).getByRole('region', { name: '피해 반응과 상태 면역' });
   const action = card.getByRole('region', { name: '표 굴리기', exact: true });
   await expect(defenses).toContainText('취약 ×2');
   await expect(defenses).toContainText('Holy');
@@ -54,7 +54,7 @@ test('discovery shows defenses and actual action details but suppresses future O
   await expect(summon.getByRole('checkbox')).toHaveCount(2);
   await expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 
-  await card.getByRole('link', { name: '도감 전체 보기', exact: true }).click();
+  await page.getByRole('region', { name: '적 정보' }).getByRole('link', { name: '도감 전체 보기', exact: true }).click();
   const reference = page.getByRole('dialog', { name: 'Dreadlord' });
   await expect(reference.getByRole('region', { name: '처치 보상', exact: true })).toBeVisible();
   await button(reference, '전체 표').click();

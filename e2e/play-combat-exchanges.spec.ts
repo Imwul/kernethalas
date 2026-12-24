@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openPane } from './helpers/play-desk';
-import { choose } from './helpers/choice';
+import { choose, chosen } from './helpers/choice';
+import { addSame, openLineup, takeSide } from './helpers/combat';
 
 async function go(page: Page, stage: string) {
   await page.getByRole('navigation', { name: '플레이 단계' }).getByRole('button', { name: stage, exact: true }).click();
@@ -13,6 +14,7 @@ async function selectCreature(combat: Locator, name: string) {
 }
 
 async function addCreature(combat: Locator, name: string) {
+  await openLineup(combat);
   await combat.getByRole('button', { name: '다른 생물 추가' }).click();
   await combat.getByRole('searchbox', { name: '추가할 생물 이름' }).fill(name);
   await combat.getByRole('button', { name, exact: true }).last().click();
@@ -31,7 +33,7 @@ test('an attack needs no confirmation and keeps skills while new dice start the 
   const combat = page.getByRole('region', { name: '조우와 전투 도구' });
   await selectCreature(combat, 'Necropede');
   const card = combat.getByRole('region', { name: '전투 카드' });
-  await card.getByRole('button', { name: 'PC 공격', exact: true }).click();
+  await takeSide(combat, 'PC 공격');
   const attack = card.getByRole('region', { name: '공격 판정 해석기' });
   const input = (name: string) => attack.getByRole('textbox', { name, exact: true });
   const result = attack.getByRole('status', { name: '공격 판정 결과' });
@@ -49,7 +51,7 @@ test('an attack needs no confirmation and keeps skills while new dice start the 
   await expect(attack.getByRole('group', { name: '적 방어 동작 D10', exact: true })).toHaveCount(0);
   await expect(card.getByRole('region', { name: '적 명중 부위' })).toBeVisible();
 
-  await combat.getByRole('button', { name: '같은 생물 추가' }).click();
+  await addSame(combat);
   await expect(input('공격자 D100')).toHaveCount(0);
   await page.reload();
   await go(page, '조우·전투');
@@ -65,7 +67,7 @@ test('changing the attack dice clears its hit location, and the same dice bring 
   const combat = page.getByRole('region', { name: '조우와 전투 도구' });
   await selectCreature(combat, 'Necropede');
   const card = combat.getByRole('region', { name: '전투 카드' });
-  await card.getByRole('button', { name: 'PC 공격', exact: true }).click();
+  await takeSide(combat, 'PC 공격');
   const attack = card.getByRole('region', { name: '공격 판정 해석기' });
   const attacker = attack.getByRole('textbox', { name: '공격자 D100', exact: true });
   await attack.getByRole('textbox', { name: '공격자 수치' }).fill('61');
@@ -76,7 +78,7 @@ test('changing the attack dice clears its hit location, and the same dice bring 
   await expect(location.getByRole('status')).toContainText('머리');
 
   await attacker.fill('14');
-  await expect(location.getByRole('status')).not.toContainText('머리');
+  await expect(location.getByRole('status')).toHaveCount(0);
   await attacker.fill('13');
   await expect(location.getByRole('status')).toContainText('머리');
 });
@@ -87,16 +89,17 @@ test('marked defeats drive creature spoils and unmarked targets can still be fou
   await go(page, '조우·전투');
   const combat = page.getByRole('region', { name: '조우와 전투 도구' });
   await selectCreature(combat, 'Necropede');
-  await combat.getByRole('button', { name: '같은 생물 추가' }).click();
-  const first = combat.getByRole('combobox', { name: 'Necropede 1 상태', exact: true });
-  const second = combat.getByRole('combobox', { name: 'Necropede 2 상태', exact: true });
+  await addSame(combat);
   const victory = combat.getByRole('button', { name: '승리 후 전투 마치기' });
-  await first.selectOption('defeated');
+  const target = (name: string) => combat.getByRole('group', { name: '전투 대상', exact: true }).getByRole('button', { name: new RegExp(`^${name}`) });
+  await target('Necropede 1').click();
+  await choose(combat, 'Necropede 1 상태', 'defeated');
   await expect(victory).toBeDisabled();
   await page.reload();
-  await expect(first).toHaveValue('defeated');
-  await expect(second).toHaveValue('');
-  await second.selectOption('left');
+  await expect(target('Necropede 1')).toContainText('처치');
+  await target('Necropede 2').click();
+  await expect(chosen(combat, 'Necropede 2 상태')).toHaveAttribute('data-value', 'active');
+  await choose(combat, 'Necropede 2 상태', 'left');
   await victory.click();
   // A finished fight opens on its after-fight steps; loot is the next tab.
   await page.getByRole('region', { name: '휴식과 전리품 정리' }).getByRole('button', { name: '전리품', exact: true }).click();
@@ -104,9 +107,9 @@ test('marked defeats drive creature spoils and unmarked targets can still be fou
   await expect(loot.getByRole('region', { name: 'Necropede 1 처치 보상' })).toBeVisible();
   await expect(loot.getByRole('region', { name: 'Necropede 2 처치 보상' })).toHaveCount(0);
   await go(page, '조우·전투');
-  await expect(second).toBeDisabled();
+  await expect(chosen(combat, 'Necropede 2 상태')).toBeDisabled();
   await expect(victory).toHaveCount(0);
-  await expect(combat.getByRole('button', { name: '같은 생물 추가' })).toBeDisabled();
+  await expect(combat.getByRole('button', { name: '적 편성' })).toHaveCount(0);
 });
 
 test('only targets still in combat return after retreat', async ({ page }) => {
@@ -118,7 +121,7 @@ test('only targets still in combat return after retreat', async ({ page }) => {
   const map = explore.getByRole('region', { name: '종이 지도 장소 색인', exact: true });
   await map.getByRole('textbox', { name: '종이 지도 번호', exact: true }).fill('A-12');
   await map.getByRole('button', { name: '장소 메모 저장', exact: true }).click();
-  const light = explore.getByRole('region', { name: '입장할 때 쓸 광원', exact: true });
+  const light = explore.locator('.play-explore-entry');
   await openPane(light, '광원 기록');
   await light.getByRole('textbox', { name: '현재 광원 잔량', exact: true }).fill('8');
   await light.getByRole('button', { name: '잔량 저장', exact: true }).click();
@@ -127,7 +130,8 @@ test('only targets still in combat return after retreat', async ({ page }) => {
   const combat = page.getByRole('region', { name: '조우와 전투 도구' });
   await selectCreature(combat, 'Necropede');
   await addCreature(combat, 'Infernal Archon');
-  await combat.getByRole('combobox', { name: 'Necropede 상태', exact: true }).selectOption('defeated');
+  await combat.getByRole('group', { name: '전투 대상', exact: true }).getByRole('button', { name: 'Necropede', exact: true }).click();
+  await choose(combat, 'Necropede 상태', 'defeated');
   await openPane(combat, '도주');
   const flee = combat.getByRole('region', { name: '전투 도주' });
   await flee.getByRole('textbox', { name: 'Dodge 수치' }).fill('50');
@@ -154,7 +158,7 @@ test('only targets still in combat return after retreat', async ({ page }) => {
   await expect(explore.getByRole('region', { name: '조우 판정', exact: true })).toHaveCount(0);
   await returning.click();
   await expect(combat.getByRole('heading', { name: 'Infernal Archon', exact: true })).toBeVisible();
-  await expect(combat.getByRole('combobox', { name: 'Necropede 상태' })).toHaveCount(0);
+  await expect(combat.getByRole('group', { name: '전투 대상', exact: true })).toHaveCount(0);
   await go(page, '저널');
   await expect(name).toHaveValue('A-12');
   await go(page, '조우·전투');

@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { parseDice, rollDie } from '../../lib/dice';
+import { PICK_DIE_EVENT, pickDie, setTrayTarget } from '../../lib/dice-tray';
 import { usePlayDraft } from '../../lib/play-draft';
 import { planRollCorrection, type PlayRollEntry } from '../../lib/play-roll-history';
 import { shortSessionText, type SessionPoint } from '../../lib/play-session';
@@ -9,10 +10,6 @@ import { RollButton } from '../RollButton';
 const FIELD = 'input[data-play-roll-field]';
 const ACTION = '[data-play-next]';
 type Stage = PlayRollEntry['stage'];
-
-export function usePhysicalFirst() {
-  return usePlayPreference('kn-play-physical-first');
-}
 
 export function usePlayPreference(key: string, defaultOn = false) {
   const [enabled, setEnabled] = useState(() => {
@@ -35,13 +32,17 @@ function canReach(element: HTMLElement) {
 }
 
 function nextActionIn(root: HTMLElement) {
-  return Array.from(root.querySelectorAll<HTMLInputElement>(`${FIELD}[data-play-roll-pending]`)).find(canReach)
+  // A finished fight keeps its dice for corrections, but nobody has to roll the ones it never needed.
+  return Array.from(root.querySelectorAll<HTMLInputElement>(`${FIELD}[data-play-roll-pending]`))
+    .find((field) => canReach(field) && !field.closest('[data-play-closed]'))
     ?? Array.from(root.querySelectorAll<HTMLElement>(ACTION)).find(canReach);
 }
 
 function nextAction(stage: HTMLElement) {
+  // Death, Madness and the damage taken on entering come before any die that is still waiting.
+  const urgent = stage.querySelector<HTMLElement>('[data-play-urgent]');
   const cast = stage.querySelector<HTMLElement>('.mastery-cast');
-  return (cast && nextActionIn(cast)) || nextActionIn(stage);
+  return (urgent && nextActionIn(urgent)) || (cast && nextActionIn(cast)) || nextActionIn(stage);
 }
 
 export function readPlaySessionPoint(stage: Stage, previousField?: string): SessionPoint {
@@ -54,7 +55,21 @@ export function readPlaySessionPoint(stage: Stage, previousField?: string): Sess
     ...(label ? { label: shortSessionText(label, 90) } : {}) };
 }
 
+/** A label as a screen reader says it: without the short form that only stands on screen. */
+function spokenText(label?: HTMLElement) {
+  const copy = label?.cloneNode(true) as HTMLElement | undefined;
+  copy?.querySelectorAll('[aria-hidden="true"]').forEach((part) => part.remove());
+  return copy?.textContent?.trim();
+}
+
 function focusControl(control: HTMLElement) {
+  // A die in a card is typed in the tray: point the tray at it and bring its slot into view.
+  const slot = control.matches(FIELD) && control.closest<HTMLElement>('[data-roll-channel]')?.parentElement;
+  if (slot && control.dataset.playRollField) {
+    pickDie(control.dataset.playRollField);
+    slot.scrollIntoView({ block: 'center', inline: 'nearest' });
+    return;
+  }
   control.focus({ preventScroll: true });
   control.scrollIntoView({ block: 'center', inline: 'nearest' });
 }
@@ -89,15 +104,19 @@ export function focusPlayRoll(stage: Stage, field?: string, onResult?: (focused:
     for (let parent = input.parentElement; parent && parent !== section; parent = parent.parentElement) parents.unshift(parent);
     for (const parent of parents) {
       if (parent instanceof HTMLDetailsElement) parent.open = true;
-      if (parent.hidden && parent.id && !parent.classList.contains('play-drawer-pane')) {
+      // The buttons that switch the attacking side stand in the turn row, outside the panes they open.
+      const side = parent.hidden && parent.dataset.playAttackPane;
+      if (side) section?.querySelector<HTMLButtonElement>(`button[data-play-attack-side="${side}"]`)?.click();
+      else if (parent.hidden && parent.id && !parent.classList.contains('play-drawer-pane')) {
         section?.querySelector<HTMLButtonElement>(`button[aria-controls="${CSS.escape(parent.id)}"]`)?.click();
       }
     }
     // Two frames: the drawer pane opens through React state before the field can take focus.
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (canReach(input)) focusControl(input);
+      const reached = canReach(input);
+      if (reached) focusControl(input);
       else stageSection?.querySelector<HTMLElement>('.play-stage-heading')?.focus();
-      onResult?.(document.activeElement === input);
+      onResult?.(reached);
     }));
   };
   requestAnimationFrame(() => {
@@ -136,10 +155,14 @@ function rollFaces(die: string) {
   return faces.map(String);
 }
 
-/** The roll button that belongs to this field: the nearest one around it, if only one is there. */
+/**
+ * The roll button that belongs to this field: the nearest one around it, if only one is there. A box that also holds
+ * another roll's field is too wide: a button in it re-rolls that other result (the room shape, the enemy's action).
+ */
 function ownRollButton(field: HTMLElement) {
   for (let node = field.parentElement; node && !node.matches('.play-stage, .play-drawer'); node = node.parentElement) {
-    const buttons = Array.from(node.querySelectorAll<HTMLButtonElement>('button.roll')).filter(canReach);
+    if (Array.from(node.querySelectorAll<HTMLElement>(FIELD)).some((other) => other !== field && canReach(other))) return null;
+    const buttons = Array.from(node.querySelectorAll<HTMLButtonElement>('button.roll, button[data-play-own-roll]')).filter(canReach);
     if (buttons.length === 1) return buttons[0];
     if (buttons.length > 1) return null;
   }
@@ -150,9 +173,12 @@ function ownRollButton(field: HTMLElement) {
  * Types a result into a tool's own field and submits it the way that tool expects: the tool's state takes the typed
  * value first, then its form is submitted a frame later, exactly as if the player had typed there and pressed Enter.
  */
-function enterIntoField(field: HTMLInputElement, text: string, done: () => void) {
+function enterIntoField(field: HTMLInputElement, text: string, commit: (action: () => void) => void, done: () => void) {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(field, text);
-  field.dispatchEvent(new Event('input', { bubbles: true }));
+  const type = () => { field.dispatchEvent(new Event('input', { bubbles: true })); };
+  // A die that counts as soon as it is typed has no confirm step of its own to make it undoable.
+  if (field.dataset.playRollLive === undefined) type();
+  else commit(type);
   requestAnimationFrame(() => {
     if (field.isConnected) {
       if (field.form) field.form.requestSubmit();
@@ -169,9 +195,14 @@ function entryHint(die?: string) {
   return die ? `${die} · 공백으로 구분` : '결과';
 }
 
-type DockTarget = { label: string; die?: string; kind: 'roll' | 'step'; key: string };
+type DockTarget = { label: string; die?: string; kind: 'roll' | 'step'; key: string; zero?: boolean; picked?: boolean };
 
-export function PlayActionBar({ stage, onHistory }: { stage: Stage; onHistory: () => void }) {
+export function PlayActionBar({ stage, onHistory, onPick }: {
+  stage: Stage;
+  onHistory: () => void;
+  /** The player tapped a die in a card: the desk remembers it as the place to come back to. */
+  onPick?: (field: string) => void;
+}) {
   const draft = usePlayDraft()!;
   const [target, setTarget] = useState<DockTarget | null>(null);
   const [entry, setEntry] = useState('');
@@ -180,6 +211,12 @@ export function PlayActionBar({ stage, onHistory }: { stage: Stage; onHistory: (
   const entryRef = useRef<HTMLInputElement>(null);
   const jumpRef = useRef<HTMLButtonElement>(null);
   const element = useRef<HTMLElement | null>(null);
+  /** A die the player tapped in a card, taken before the ones still waiting until it has a result. */
+  const picked = useRef<string | null>(null);
+  const refresh = useRef(() => {});
+  const wantsEntry = useRef(false);
+  const latestPick = useRef(onPick);
+  latestPick.current = onPick;
   const barRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const bar = barRef.current;
@@ -222,63 +259,95 @@ export function PlayActionBar({ stage, onHistory }: { stage: Stage; onHistory: (
     const section = document.getElementById(`play-stage-${stage}`);
     if (!section) return;
     let frame = 0;
+    picked.current = null;
     const update = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        const action = nextAction(section);
+        const chosen = picked.current ? findRollField(section, picked.current) : undefined;
+        const reachable = chosen && canReach(chosen) ? chosen : undefined;
+        if (!reachable) picked.current = null;
+        const action = reachable ?? nextAction(section);
         element.current = action ?? null;
         const label = action?.dataset.playRollLabel ?? action?.textContent?.trim();
         const die = action?.dataset.playRollDie;
         const kind = action instanceof HTMLInputElement ? 'roll' : 'step';
         const key = `${kind}:${action?.dataset.playRollField ?? label ?? ''}`;
+        const zero = action?.dataset.playRollZero !== undefined;
+        setTrayTarget(kind === 'roll' ? action?.dataset.playRollField ?? null : null);
         setTarget((previous) => !label ? null
-          : previous && previous.key === key && previous.label === label && previous.die === (die || undefined) ? previous
-            : { label, die: die || undefined, kind, key });
+          : previous && previous.key === key && previous.label === label && previous.die === (die || undefined)
+            && previous.zero === zero && previous.picked === !!reachable ? previous
+            : { label, die: die || undefined, kind, key, zero, picked: !!reachable });
+        if (!wantsEntry.current) return;
+        // The box appears with this render when the tray was showing a step before.
+        wantsEntry.current = false;
+        requestAnimationFrame(() => (entryRef.current ?? jumpRef.current)?.focus({ preventScroll: true }));
       });
     };
+    refresh.current = update;
+    const pick = (event: Event) => {
+      const field = (event as CustomEvent<string>).detail;
+      if (!findRollField(section, field)) return;
+      picked.current = field;
+      wantsEntry.current = true;
+      latestPick.current?.(field);
+      setEntry('');
+      update();
+    };
+    document.addEventListener(PICK_DIE_EVENT, pick);
     const observer = new MutationObserver(update);
     observer.observe(section, { subtree: true, childList: true, attributes: true,
-      attributeFilter: ['open', 'hidden', 'disabled', 'data-play-next', 'data-play-roll-pending', 'data-play-roll-die'] });
+      attributeFilter: ['open', 'hidden', 'disabled', 'data-play-next', 'data-play-urgent', 'data-play-roll-pending', 'data-play-roll-die'] });
     window.addEventListener('resize', update);
     update();
     return () => {
       observer.disconnect();
       window.removeEventListener('resize', update);
+      document.removeEventListener(PICK_DIE_EVENT, pick);
       cancelAnimationFrame(frame);
+      setTrayTarget(null);
     };
   }, [stage]);
 
-  const jump = () => focusNextPlayAction(stage);
+  const jump = () => {
+    // From a die picked by hand, this returns to the one the tools are waiting for.
+    picked.current = null;
+    focusNextPlayAction(stage);
+  };
   useEffect(() => { setNote(''); }, [target?.key]);
 
+  /** Usually a score the check needs (Spellward 수치, 공격자 수치) is empty: points at that field, not the die. */
+  const pointAtMissing = (field: HTMLElement, anchor: HTMLElement) => {
+    const missing = Array.from(anchor.querySelectorAll<HTMLInputElement>('input:not([type="checkbox"]):not([type="radio"]):not([data-play-roll-field])'))
+      .find((input) => input !== field && canReach(input) && input.value.trim() === '');
+    if (!missing) return false;
+    const name = spokenText(missing.labels?.[0]) || missing.getAttribute('aria-label');
+    setNote(name ? `먼저 입력할 값 · ${name}` : '이 판정에 필요한 값을 도구에서 확인하세요.');
+    focusControl(missing);
+    return true;
+  };
+
   // The dock takes the result for whichever tool asks next, so the player never hunts for the field.
-  const submitEntry = (event: FormEvent) => {
-    event.preventDefault();
+  const enter = (text: string) => {
     const field = element.current;
-    const text = entry.trim();
     if (!(field instanceof HTMLInputElement) || !field.isConnected || !text) return;
     const keepTyping = document.activeElement === entryRef.current;
     const anchor = field.closest<HTMLElement>('form, fieldset, section') ?? field;
     const fieldKey = field.dataset.playRollField;
     setEntry('');
-    enterIntoField(field, text, () => {
+    enterIntoField(field, text, draft.commitRoll, () => {
       const stuck = field.isConnected && (field.getAttribute('aria-invalid') === 'true'
         || (field.dataset.playRollField === fieldKey && field.matches('[data-play-roll-pending]') && field.value.trim() !== ''));
       if (stuck) {
-        // Usually a score the check needs (Spellward 수치, 공격자 수치): point at that field, not the die.
-        const missing = Array.from(anchor.querySelectorAll<HTMLInputElement>('input:not([type="checkbox"]):not([type="radio"])'))
-          .find((input) => input !== field && canReach(input) && input.value.trim() === '');
-        if (!missing) {
-          setEntry(text);
-          setNote('굴림 범위와 주사위 개수를 확인하세요.');
-          if (keepTyping) entryRef.current?.focus({ preventScroll: true });
-          return;
-        }
-        const name = missing.labels?.[0]?.textContent?.trim() || missing.getAttribute('aria-label');
-        setNote(name ? `먼저 입력할 값 · ${name}` : '이 판정에 필요한 값을 도구에서 확인하세요.');
-        focusControl(missing);
+        if (pointAtMissing(field, anchor)) return;
+        setEntry(text);
+        const problem = field.closest('form, .dice-channel')?.querySelector('.field-err')?.textContent?.trim();
+        setNote(problem || '굴림 범위와 주사위 개수를 확인하세요.');
+        if (keepTyping) entryRef.current?.focus({ preventScroll: true });
         return;
       }
+      picked.current = null;
+      refresh.current();
       if (keepTyping) (entryRef.current ?? jumpRef.current)?.focus({ preventScroll: true });
     });
   };
@@ -290,10 +359,18 @@ export function PlayActionBar({ stage, onHistory }: { stage: Stage; onHistory: (
       setEntry('');
       setNote('');
       button.click();
+      picked.current = null;
+      refresh.current();
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (field.isConnected && field.getAttribute('aria-invalid') === 'true') {
+          pointAtMissing(field, field.closest<HTMLElement>('form, fieldset, section') ?? field);
+        }
+      }));
       return;
     }
+    // A field without a button of its own (an attack's D100) takes the rolled faces as if they had been typed.
     const faces = target?.die ? rollFaces(target.die) : null;
-    if (faces) setEntry(faces.join(' '));
+    if (faces) enter(faces.join(' '));
   };
   const runStep = () => {
     const step = element.current;
@@ -327,17 +404,21 @@ export function PlayActionBar({ stage, onHistory }: { stage: Stage; onHistory: (
       <button className="play-jump-roll" ref={jumpRef} aria-label={target ? '다음 행동' : '현재 단계로 이동'}
         aria-keyshortcuts="N" title="단축키 N"
         aria-describedby="play-jump-roll-target" type="button" onClick={jump}>
-        <span>{target?.kind === 'step' ? '다음 단계' : '다음 굴림'}</span>
+        <span>{target?.kind === 'step' ? '다음 단계' : target?.picked ? '고른 굴림' : '다음 굴림'}</span>
         <strong id="play-jump-roll-target">
           {target ? target.label : '남은 굴림 없음'}
           {target?.die && <> <span className="play-jump-die"><span className="sr-only">· </span>{target.die}</span></>}
         </strong>
       </button>
-      {target?.kind === 'roll' && <form className="play-dock-entry" onSubmit={submitEntry} noValidate>
+      {target?.kind === 'roll' && <form className="play-dock-entry" onSubmit={(event) => {
+        event.preventDefault();
+        enter(entry.trim());
+      }} noValidate>
         <label className="sr-only" htmlFor={entryId}>다음 굴림 결과 입력</label>
         <input id={entryId} ref={entryRef} value={entry} onChange={(event) => { setEntry(event.target.value); setNote(''); }}
           inputMode={target.die && /^D\d+$/i.test(target.die) ? 'numeric' : 'text'}
           autoComplete="off" placeholder={entryHint(target.die)} aria-describedby={note ? `${entryId}-note` : undefined} />
+        {target.zero && <button className="btn play-dock-zero" type="button" aria-label="00으로 입력" onClick={() => enter('00')}>00</button>}
         <button className="btn" type="submit" aria-label="다음 굴림 결과 확인" disabled={!entry.trim()}>확인</button>
         <RollButton className="play-dock-roll" aria-label="다음 굴림 자동 굴리기" onClick={rollForMe}>
           <span className="play-dock-roll-text">굴리기</span></RollButton>

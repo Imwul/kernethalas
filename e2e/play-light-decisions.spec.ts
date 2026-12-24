@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { closeDrawer, openDrawer, openPane } from './helpers/play-desk';
+import { choose } from './helpers/choice';
 
 const region = (scope: Locator | Page, name: string) => scope.getByRole('region', { name, exact: true });
 const button = (scope: Locator | Page, name: string) => scope.getByRole('button', { name, exact: true });
@@ -27,7 +28,7 @@ test('tracked light stays distinct from equipment counts across a room and reloa
   await gear(page, 'Torch', '1');
   const explore = region(page, '장소 탐험');
   await button(explore, '방').click();
-  const entry = region(explore, '입장할 때 쓸 광원');
+  const entry = explore.locator('.play-explore-entry');
   await openPane(entry, '광원 기록');
   await expect(entry).toContainText('예비 Torch 1개');
   await button(entry, '장비 장부에서 사용 기록').click();
@@ -58,14 +59,14 @@ test('zero light offers a deliberate dark-room Resolve check, followed by an opt
   await gear(page, 'Crafting Supplies', '1');
   const explore = region(page, '장소 탐험');
   await button(explore, '방').click();
-  const entry = region(explore, '입장할 때 쓸 광원');
+  const entry = explore.locator('.play-explore-entry');
   await openPane(entry, '광원 기록');
   await field(entry, '현재 광원 잔량').fill('0');
   await button(entry, '잔량 저장').click();
   const tension = region(explore, '긴장 주사위');
   await expect(tension).toHaveCount(0);
   await expect(entry).toContainText('남은 광원이 0입니다');
-  await entry.getByRole('combobox', { name: '입장할 때 쓸 광원' }).selectOption('dark');
+  await choose(entry, '입장할 때 쓸 광원', 'dark');
   const resolve = entry.getByRole('group', { name: '어두운 방 Resolve 판정' });
   await expect(entry.getByRole('link', { name: 'Blinded', exact: true })).toBeVisible();
   await field(resolve, 'Resolve 수치').fill('45');

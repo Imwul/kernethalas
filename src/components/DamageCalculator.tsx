@@ -4,11 +4,14 @@ import {
   calculateDirectDamage, DAMAGE_TYPES, ignoresArmor, isPhysicalDamage, listedDamageReactions, splitPcDamage, UNTYPED_DAMAGE,
   type DamageChoice, type DamageReactions, type DamageType,
 } from '../lib/damage';
+import { darkenedDamage } from '../lib/pc-damage';
 import { formatAttackDamage, poolDieCount, type CreatureAttackPool } from '../lib/creature-combat';
 import { pooledDie, type RollResult } from '../lib/dice';
+import { useDiceTray } from '../lib/dice-tray';
 import { usePlayDraft, usePlayDraftState, usePlayRoll } from '../lib/play-draft';
+import { woundsText } from '../lib/character-progress';
 import { CHARACTER_LOG_SLOT, usePlayCharacter } from '../lib/play-character';
-import { NO_MASTERY_RULES, PHOENIX_GLOVES_REACTION, pcDamageReactions } from '../lib/mastery-rules';
+import { conditionImmunity, NO_MASTERY_RULES, PHOENIX_GLOVES_REACTION, pcDamageReactions } from '../lib/mastery-rules';
 import { usePlayOngoingEffects } from '../lib/play-effects';
 import type { PaperChange } from '../lib/play-inventory';
 import { XRef } from './bits';
@@ -25,6 +28,8 @@ interface Impact {
   location: string;
   armor: number | null;
   weak: boolean;
+  /** The worn piece the Armor comes from, or '' when nothing worn covers the location. */
+  worn?: string;
 }
 
 /** The creature action that hit the PC: its Damage Pool, type and Armor it ignores (Penetrating). */
@@ -41,10 +46,12 @@ function readInteger(text: string, min: number): number | null {
   return /^[+-]?\d+$/.test(text.trim()) && Number.isSafeInteger(value) && value >= min ? value : null;
 }
 
-export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCritical, pc = false, confirmedFirst = false, attack, fixed, corrupting = false,
+export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCritical, pc = false, confirmedFirst = false, attack, fixed, corrupting = false, venomous = false,
   npcAttacker = false, minionId }: {
   /** The attacker carries the Corrupting Influence: 5+ damage in one attack calls for Resolve. */
   corrupting?: boolean;
+  /** The attacker is Venomous and its attack hit: damage calls for Endurance (p.133). */
+  venomous?: boolean;
   /** A creature attacks another creature (the PC's Minion or an enemy): the PC's own damage rules stay out. */
   npcAttacker?: boolean;
   /** The defender is this Minion of the PC's: the damage can be applied to its Health. */
@@ -119,6 +126,7 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
   // Wrathspawn “Savage Will” (p.58): once per Rest, 1 Aether per +1 damage, declared after the hit, not doubled by a Critical Strike.
   const ongoingEffects = usePlayOngoingEffects();
   const play = usePlayDraft();
+  const tray = useDiceTray();
   const commit = usePlayRoll();
   const savageFeature = pcAttacking && player.mastery.has('Savage Will');
   const [savageText, setSavageText] = usePlayDraftState('damage-savage-will', '');
@@ -136,23 +144,48 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
   const invalid = (rollText !== '' && roll === null) || modifier === null || (!bypass && armorText !== '' && armor === null)
     || extraArmorIgnore === null || reduction === null || overflow;
   const fixedAmount = readInteger(confirmedText, 0);
-  const incomingAmount = confirmed ? fixedAmount : !invalid && result && !result.restored ? result.amount : null;
+  const landed = confirmed ? fixedAmount : !invalid && result && !result.restored ? result.amount : null;
+  const incomingAmount = landed === null ? null : darkenedDamage(landed, pc ? player : null);
+  const darkness = landed === null || incomingAmount === null ? 0 : incomingAmount - landed;
   const changeType = (next: DamageChoice | '') => {
     setType(next);
     setReactionOverrides({});
   };
   const extraCount = [extraArmorIgnore, reduction].filter((value) => (value ?? 0) > 0).length + Object.keys(reactionOverrides).length;
 
+  // The calculation below already applies the type's rules, so on the play desk the explanation opens on demand.
+  const guide = damageType && <DamageTypeGuide type={damageType} reactions={defenses || own?.sources.length || Object.keys(reactionOverrides).length ? reactions : undefined}
+    immuneConditions={defenses?.immuneConditions} />;
+  const refs = (!confirmed || (pc && !confirmedFirst)) && (
+    <div className="damage-refs">
+      {!confirmed && <><XRef id="damage-pool" /><XRef id="damage-types" /><XRef id="vulnerability">피해 반응</XRef></>}
+      {pc && !confirmedFirst && <XRef id="damage-to-pc" />}
+    </div>
+  );
+
+  const entryMode = (pc || confirmed) && (
+    <div className="seg damage-entry-mode" role="group" aria-label={pc ? '받는 피해 입력 방식' : '피해 입력 방식'}>
+      <button type="button" aria-pressed={!confirmed} onClick={() => setConfirmed(false)}>공격 피해</button>
+      <button type="button" aria-pressed={confirmed} onClick={() => setConfirmed(true)}>확정 피해</button>
+    </div>
+  );
+  const impactCheck = impact && (
+    <label className="damage-check">
+      <input type="checkbox" checked={useImpact} onChange={(event) => {
+        setUseImpact(event.target.checked);
+        setArmorOverride(null);
+      }} />
+      {impact.location} 명중 적용{impact.weak && ' · 약점'}
+      {impact.worn !== undefined && (impact.worn ? ` · ${impact.worn} Armor ${impact.armor}` : ' · 착용한 방어구 없음')}
+    </label>
+  );
+
   return (
     <section className="damage-calc" aria-label={pc ? 'PC 받는 피해 계산기' : '피해 계산기'}>
-      {(pc || confirmed) && (
-        <div className="seg damage-entry-mode" role="group" aria-label={pc ? '받는 피해 입력 방식' : '피해 입력 방식'}>
-          <button type="button" aria-pressed={!confirmed} onClick={() => setConfirmed(false)}>공격 피해</button>
-          <button type="button" aria-pressed={confirmed} onClick={() => setConfirmed(true)}>확정 피해</button>
-        </div>
-      )}
+      {/* On the play desk the damage die follows the Hit Location at once; what is only changed now and then comes after it. */}
+      {(!tray || confirmed) && entryMode}
       {confirmed && fixed !== undefined && (
-        <p className="damage-note">양쪽 실패 · 방어자가 받는 {fixed} 피해는 Armor·저항으로 줄지 않습니다. <XRef id="q-both-fail">판정 규칙</XRef></p>
+        <p className="damage-note">양쪽 실패의 {fixed} 피해는 Armor·저항으로 줄지 않습니다. <XRef id="q-both-fail">판정 규칙</XRef></p>
       )}
       {confirmed ? (
         <div className="damage-fields">
@@ -165,18 +198,11 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
         </div>
       ) : (
         <>
-          {impact ? (
-            <label className="damage-check">
-              <input type="checkbox" checked={useImpact} onChange={(event) => {
-                setUseImpact(event.target.checked);
-                setArmorOverride(null);
-              }} />
-              {impact.location} 명중 적용{impact.weak && ' · 약점'}
-            </label>
-          ) : <p className="damage-note">명중 부위 표에서 결과를 고르거나 Armor를 직접 입력하세요.</p>}
+          {!tray && (impactCheck || <p className="damage-note">명중 부위 표에서 결과를 고르거나 Armor를 직접 입력하세요.</p>)}
           {attack && <div className="damage-attack-source">
-            <p><span>공격</span> <b lang="en">{attack.name}</b>{attack.when && ` · ${attack.when}`} · {pickOwn
-              ? `피해 풀 ${attack.dice} · 주사위 하나를 고름` : formatAttackDamage(attack, attack.armorIgnore)}</p>
+            {/* The combat card already names the attack above its check. */}
+            {!tray && <p><span>공격</span> <b lang="en">{attack.name}</b>{attack.when && ` · ${attack.when}`} · {pickOwn
+              ? `피해 풀 ${attack.dice} · 주사위 하나를 고름` : formatAttackDamage(attack, attack.armorIgnore)}</p>}
             {attack.dice && <PhysicalDiceRoll label={`${attack.name} 피해`} dice={attack.dice} value={poolRoll}
               resultText={(value) => pickOwn ? `${attack.types?.[pooledDie(value).index] ?? attack.type} · 고른 주사위`
                 : poolDieCount(attack.dice) > 1 ? `${attack.type} · 가장 높은 눈` : attack.type}
@@ -189,11 +215,17 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
                 if (dieType && dieType !== type) changeType(dieType);
               }} />}
           </div>}
+          <ChoiceButtons className="choice-inline" label="공격 판정" value={critical} onChange={setCritical} options={[
+            { value: 1, label: '일반 명중' }, { value: 2, label: '치명타 ×2' }, { value: 3, label: '특수 치명타 ×3' },
+          ]} />
+          {critImmune && critical > 1 && <p className="damage-note">이 도메인의 적은 Critical Strike에 면역이라 배수를 적용하지 않습니다 (Tough).</p>}
+          {!pc && !npcAttacker && critical > 1 && <PerkNote perk="Precision Striker">치명타 피해를 다시 굴릴 수 있습니다.</PerkNote>}
           <div className="damage-fields">
-            <label className="field"><span>선택 주사위</span>
+            {/* With the tray, the damage die above is where its result is entered and corrected. */}
+            {!(tray && attack?.dice) && <label className="field"><span>선택 주사위</span>
               <input inputMode="numeric" value={rollText} onChange={(event) => setRollText(event.target.value)}
                 aria-invalid={rollText !== '' && roll === null || undefined} placeholder="예: 4" />
-            </label>
+            </label>}
             <label className="field"><span>피해 유형</span>
               <select value={type} onChange={(event) => changeType(event.target.value as DamageChoice | '')}>
                 <option value="">유형 선택</option>
@@ -205,15 +237,11 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
               <input value={modifierText} onChange={(event) => setModifierText(event.target.value)}
                 aria-invalid={modifier === null || undefined} placeholder="0" />
             </label>
-            <ChoiceButtons label="공격 판정" value={critical} onChange={setCritical} options={[
-              { value: 1, label: '일반 명중' }, { value: 2, label: '치명타 ×2' }, { value: 3, label: '특수 치명타 ×3' },
-            ]} />
-            {critImmune && critical > 1 && <p className="damage-note">이 도메인의 적은 Critical Strike에 면역이라 배수를 적용하지 않습니다 (Tough).</p>}
-            {!pc && !npcAttacker && critical > 1 && <PerkNote perk="Precision Striker">치명타 피해를 다시 굴릴 수 있습니다.</PerkNote>}
             <label className="field"><span>대상 부위 Armor</span>
               <input value={armorText} onChange={(event) => setArmorOverride(event.target.value)} disabled={bypass}
                 inputMode="numeric" aria-invalid={!bypass && armorText !== '' && armor === null || undefined} placeholder="직접 입력" />
             </label>
+            {tray && impactCheck}
             {savageFeature && (!savageSpent || savageRecorded) && <div className="damage-savage">
               <label className="field"><span>Savage Will Aether</span>
                 <input inputMode="numeric" value={savageText} disabled={savageRecorded} placeholder="0"
@@ -242,9 +270,9 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
             )}
           </div>
           {own && own.sources.length > 0 && <p className="damage-note" role="status">{own.sources.join(' · ')}</p>}
-          {damageType && <DamageTypeGuide type={damageType} reactions={defenses || own?.sources.length || Object.keys(reactionOverrides).length ? reactions : undefined}
-            immuneConditions={defenses?.immuneConditions} />}
+          {!tray && guide}
           {type === UNTYPED_DAMAGE && <p className="damage-note">유형 없는 피해 · Armor를 그대로 빼고 유형 규칙은 적용하지 않습니다.</p>}
+          <div className="damage-more">
           <TogglePanel className="damage-extra" label="추가 피해 보정" badge={extraCount || undefined}>
             <div className="damage-fields">
               <label className="field"><span>추가로 무시할 Armor</span>
@@ -266,6 +294,9 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
               )}
             </div>
           </TogglePanel>
+          {tray && <TogglePanel label={damageType ? `${damageType} 피해 규칙` : '피해 규칙'}>{guide}{refs}</TogglePanel>}
+          {tray && entryMode}
+          </div>
           {invalid ? <p className="field-err" role="alert">주사위 값은 양의 정수로 입력하세요. Armor·무시·감소에는 0 이상의 정수를 사용하세요.</p>
             : result && (
               <DamageBreakdown result={result} armor={armor ?? 0} critical={critImmune ? 1 : critical} weak={weak}
@@ -278,18 +309,15 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
       )}
       {pcAttacking && player.mastery.has('Vicious Warrior') && !confirmed && !invalid && result && !result.restored && result.amount > 0
         && <ViciousWarrior />}
+      {darkness > 0 && <p className="damage-note" role="status">짙어지는 어둠 55–56 · {landed} + {darkness} = {incomingAmount} 피해</p>}
       {pc && <PcDamageApplication amount={incomingAmount} type={confirmed ? null : damageType}
         restored={!confirmed && !invalid && result?.restored ? result.amount : null} />}
       {pc && corrupting && incomingAmount !== null && incomingAmount >= 5 && <CorruptingCheck amount={incomingAmount} />}
+      {pc && venomous && incomingAmount !== null && incomingAmount > 0 && <VenomousCheck />}
       {!pc && minionId && <MinionDamageApply minionId={minionId}
         amount={!confirmed && !invalid && result?.restored ? result.amount : incomingAmount}
         restored={!confirmed && !invalid && !!result?.restored} />}
-      {(!confirmed || (pc && !confirmedFirst)) && (
-        <div className="damage-refs">
-          {!confirmed && <><XRef id="damage-pool" /><XRef id="damage-types" /><XRef id="vulnerability">피해 반응</XRef></>}
-          {pc && !confirmedFirst && <XRef id="damage-to-pc" />}
-        </div>
-      )}
+      {(!tray || confirmed) && refs}
     </section>
   );
 }
@@ -316,6 +344,30 @@ function CorruptingCheck({ amount }: { amount: number }) {
   );
 }
 
+/** Venomous (p.133): a hit that damages the PC calls for Endurance; failing gives Poisoned (1). */
+function VenomousCheck() {
+  const pc = usePlayCharacter();
+  const commit = usePlayRoll();
+  const { addCondition } = usePlayOngoingEffects();
+  const [result, setResult] = usePlayDraftState<'passed' | 'failed' | null>('venomous-result', null);
+  const immune = pc ? conditionImmunity(pc.mastery, 'poisoned') : null;
+  return (
+    <section className="pc-damage-application" aria-label="Venomous Endurance">
+      <h3>Venomous</h3>
+      {immune ? <p className="damage-note">{immune} · 중독 면역</p>
+        : <PhysicalSkillRoll label="Venomous Endurance 판정" skill="Endurance" slot="venomous-endurance" readOnly={result !== null}
+          onResult={(check) => {
+            const passed = skillCheckSucceeded(check);
+            commit(() => {
+              setResult(passed ? 'passed' : 'failed');
+              if (!passed) addCondition('poisoned', 1);
+            });
+          }} />}
+      {result && <p className="damage-note">{result === 'passed' ? 'Endurance 성공 · 중독되지 않음' : 'Endurance 실패 · 중독 (1) 적용'}</p>}
+    </section>
+  );
+}
+
 /** Wrathspawn “Vicious Warrior” (p.58): dealing damage heals 1 Wound; recorded once per hit. */
 function ViciousWarrior() {
   const play = usePlayDraft();
@@ -325,9 +377,9 @@ function ViciousWarrior() {
   return <div className="damage-note" role="group" aria-label="Vicious Warrior">
     <button type="button" className="btn ghost" disabled={done} onClick={() => commit(() => {
       play.write(play.generation, CHARACTER_LOG_SLOT, (previous: PaperChange[]) =>
-        [...previous, { id: `vicious-${crypto.randomUUID()}`, text: 'Health +1 (Vicious Warrior)' }], []);
+        [...previous, { id: `vicious-${crypto.randomUUID()}`, text: woundsText(1, false, 'Vicious Warrior') }], []);
       setDone(true);
-    })}>{done ? 'Vicious Warrior · Health +1 기록함' : 'Vicious Warrior · Health +1 기록'}</button>
+    })}>{done ? 'Vicious Warrior · Wounds +1 기록함' : 'Vicious Warrior · Wounds +1 기록'}</button>
   </div>;
 }
 
@@ -335,7 +387,7 @@ const lossText = (value: number) => value > 0 ? `−${value}` : '0';
 const WILL_TO_SURVIVE = 'mastery-passive:will-to-survive';
 const SAVAGE_WILL = 'mastery-passive:savage-will';
 
-function PcDamageApplication({ amount, type, restored }: { amount: number | null; type: string | null; restored: number | null }) {
+export function PcDamageApplication({ amount, type, restored }: { amount: number | null; type: string | null; restored: number | null }) {
   const pc = usePlayCharacter();
   const play = usePlayDraft();
   const commit = usePlayRoll();
@@ -362,11 +414,12 @@ function PcDamageApplication({ amount, type, restored }: { amount: number | null
     || !spent && !!pc?.mastery.has('Will to Survive') && health !== undefined && health >= 1 && split.healthLoss >= health);
   const loss = split && survive ? { ...split, healthLoss: recordedSurvive ? survivedLoss : health! - 1 } : split;
   const label = [amount ?? restored, type].filter((part) => part !== null && part !== '').join(' ');
+  const healed = restored === null ? '' : woundsText(restored, !!pc?.halfHealing, `받은 피해 ${label} · 회복`);
   const key = restored !== null ? `restored:${restored}` : baseKey ? `${baseKey}${survive ? ':survive' : ''}` : null;
   const done = key !== null && recorded === key;
   const record = () => {
     if (!play || !key) return;
-    const text = restored !== null ? `Health +${restored} (Wounds 회복 · ${label})`
+    const text = restored !== null ? healed
       : loss ? `Toughness −${loss.toughnessLoss} · Health −${loss.healthLoss} (받은 피해 ${label}${survive ? ' · Will to Survive로 Health 1' : ''})` : '';
     if (!text) return;
     commit(() => {
@@ -394,7 +447,7 @@ function PcDamageApplication({ amount, type, restored }: { amount: number | null
           onChange={(event) => setDirectHealth(event.target.checked)} />Health 직접 적용</label>
       </div>}
       {restored !== null ? (
-        <dl className="pc-damage-loss" aria-live="polite"><div><dt>Health</dt><dd>+{restored}</dd></div></dl>
+        <p className="damage-note" aria-live="polite">{healed} · Toughness부터 채우고 남은 만큼 Health</p>
       ) : loss ? (
         <dl className="pc-damage-loss" aria-live="polite">
           <div><dt>Toughness</dt><dd>{lossText(loss.toughnessLoss)}</dd></div>
@@ -404,8 +457,9 @@ function PcDamageApplication({ amount, type, restored }: { amount: number | null
         <p className="damage-note">현재 Toughness를 0 이상의 정수로 입력하세요.</p>
       )}
       {survive && !done && <p className="damage-note" role="status">Will to Survive · Health가 0 대신 1로 남습니다. 캠프 휴식 전까지 다시 일어나지 않습니다.</p>}
-      {play && pc && key && (pc.vitals.toughness !== undefined || pc.vitals.health !== undefined) && <button type="button" className="btn primary" disabled={done} onClick={record}>
-        {done ? '캐릭터에 반영됨' : restored !== null ? 'Health 회복 반영' : '캐릭터에 피해 반영'}
+      {play && pc && key && (pc.vitals.toughness !== undefined || pc.vitals.health !== undefined) && <button type="button" className="btn primary"
+        data-play-next={done ? undefined : ''} disabled={done} onClick={record}>
+        {done ? '캐릭터에 반영됨' : restored !== null ? 'Wounds 회복 반영' : '캐릭터에 피해 반영'}
       </button>}
     </section>
   );

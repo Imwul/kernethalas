@@ -23,9 +23,9 @@
 .lock-trap-tool h3,
 .lock-trap-tool h4 {
   margin: 0;
-  font: 400 1.05rem/1.4 var(--f-ko-display);
+  font: 400 var(--t-body)/1.4 var(--f-ko-display);
 }
-.lock-trap-tool h2 { font-size: 1.15rem; }
+.lock-trap-tool h2 { font-size: var(--t-title-s); }
 .lock-trap-tool p { margin: 0; }
 .lock-trap-targets { justify-self: start; flex-wrap: wrap; }
 .lock-trap-step {
@@ -66,5 +66,5 @@
   margin: 0;
 }
 .lock-opening-comparison dl > div { padding: var(--s2); border: 1px solid var(--rule-soft); }
-.lock-opening-comparison dt { font: 700 15px/1.4 var(--f-ui); margin-block-end: var(--s1); }
-.lock-opening-comparison dd { margin: 0; font: 14px/1.45 var(--f-ui); overflow-wrap: anywhere; }
+.lock-opening-comparison dt { font: 700 var(--t-ui-l)/1.4 var(--f-ui); margin-block-end: var(--s1); }
+.lock-opening-comparison dd { margin: 0; font: var(--t-ui)/1.45 var(--f-ui); overflow-wrap: anywhere; }

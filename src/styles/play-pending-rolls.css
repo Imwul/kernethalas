@@ -8,7 +8,7 @@
 .play-pending-rolls > summary > span + span,
 .play-pending-entry > span {
   color: var(--ink-2);
-  font: 13px/1.45 var(--f-ui);
+  font: var(--t-label)/1.45 var(--f-ui);
 }
 .play-pending-body, .play-pending-list, .play-pending-entry {
   display: grid;
@@ -37,3 +37,6 @@
 }
 .play-pending-entry { flex: 1 1 11rem; gap: 2px; overflow-wrap: anywhere; }
 .play-pending-buttons { display: flex; flex-wrap: wrap; gap: var(--s1); }
+
+.play-urgent { justify-items: start; margin-block-end: var(--s4); }
+.play-sheet-effects { display: grid; justify-items: start; gap: var(--s2); margin-block-end: var(--s4); padding: var(--s3); border: 1px solid var(--rule); }

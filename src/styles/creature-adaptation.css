@@ -4,7 +4,7 @@
   flex-wrap: wrap;
   gap: 6px var(--s2);
   color: var(--ink-2);
-  font: 14px/1.35 var(--f-ui);
+  font: var(--t-ui)/1.35 var(--f-ui);
 }
 
 .creature-level input {
@@ -16,7 +16,7 @@
   border-radius: 0;
   background: var(--paper);
   color: var(--ink);
-  font: 16px var(--f-mono);
+  font: var(--t-input) var(--f-mono);
 }
 
 .creature-level input[aria-invalid='true'] {
@@ -50,7 +50,7 @@
 .creature-adaptation-stats dt,
 .creature-level small,
 .creature-adaptation-mods {
-  font: 13px/1.35 var(--f-ui);
+  font: var(--t-label)/1.35 var(--f-ui);
 }
 
 .creature-adaptation-stats dt {
@@ -65,7 +65,7 @@
 }
 
 .creature-adaptation-stats strong {
-  font: 400 clamp(16px, 3vw, 21px)/1.2 var(--f-display-i);
+  font: 400 clamp(1rem, 3vw, 1.3125rem)/1.2 var(--f-display-i);
 }
 
 .creature-stat-short { text-decoration: none; }

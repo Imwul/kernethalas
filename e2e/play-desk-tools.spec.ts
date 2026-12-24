@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { openDrawer, openPane, setViewOption } from './helpers/play-desk';
+import { expectNextDie } from './helpers/dice';
 
 const region = (scope: Pick<Locator, 'getByRole'>, name: string) => scope.getByRole('region', { name, exact: true });
 const button = (scope: Pick<Locator, 'getByRole'>, name: string) => scope.getByRole('button', { name, exact: true });
@@ -36,7 +37,7 @@ test('focus view folds finished steps, exposes follow-up rolls and returns to th
   const follow = explore.getByRole('group', { name: 'Exhaustion 감소 D4', exact: true });
   await expect(follow).toBeVisible();
   await button(region(page, '다음 행동 바로가기'), '다음 행동').click();
-  await expect(follow.getByRole('textbox', { name: '직접 굴린 값', exact: true })).toBeFocused();
+  await expectNextDie(follow.getByRole('textbox', { name: '직접 굴린 값', exact: true }));
 
   const heading = page.getByRole('heading', { name: '이번 장소 탐험', exact: true });
   const offset = () => heading.evaluate((element) => element.getBoundingClientRect().top);
@@ -102,7 +103,7 @@ test('changing a recorded supply reward shows only the affected paper line and m
   const history = region(await openDrawer(page, '이력'), '이번 장소 굴림 이력');
   await button(history, 'Crafting Supplies 수량 D4 3 수정 미리보기').click();
   await button(history, '이 굴림부터 다시 입력').click();
-  await expect(amount.getByRole('textbox', { name: '직접 굴린 값' })).toBeFocused();
+  await expectNextDie(amount.getByRole('textbox', { name: '직접 굴린 값' }));
   await enter(amount, '직접 굴린 값', '1');
   await button(stages, '저널').click();
   const correction = region(journal, '종이 시트 정정표');

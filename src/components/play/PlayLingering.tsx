@@ -11,6 +11,7 @@ import { XRef } from '../bits';
 import { StatusIcon } from '../StatusIcon';
 import { PhysicalSkillRoll, skillCheckSucceeded } from '../PhysicalSkillRoll';
 import { CHARACTER_LOG_SLOT } from './PlayExhaustion';
+import { PlayPopover } from './PlayPanels';
 import { PlaySurvival } from './PlaySurvival';
 import '../../styles/play-character.css';
 
@@ -54,24 +55,29 @@ export function LingeringEntryAlert() {
   const commit = usePlayRoll();
   const log = useCharacterLog();
   const [caring, setCaring] = useState(false);
+  const pc = usePlayCharacter();
   if (!play) return null;
   const recorded = Array.isArray(play.slots[LINGERING_RECORDED_SLOT]) ? play.slots[LINGERING_RECORDED_SLOT] as LingeringCondition[] : null;
   const entry = Array.isArray(play.slots[LINGERING_ENTRY_SLOT]) ? play.slots[LINGERING_ENTRY_SLOT] as LingeringCondition[] : [];
   const due = current.conditions.filter((id) => entry.includes(id));
   const later = current.conditions.filter((id) => !entry.includes(id));
   if (!due.length && !later.length && !recorded) return null;
+  // Growing Darkness 55–56 adds to each condition's damage, since each is a source of its own.
+  const extra = due.length * (pc?.darkness.damage ?? 0);
   const record = () => commit(() => {
     play.write(play.generation, LINGERING_RECORDED_SLOT, due, null);
+    if (extra) log([`Health −${extra} (짙어지는 어둠 55–56 · 지속 피해마다 +1)`]);
   }, playAction('방 진입 지속 피해'));
   return (
-    <section className={`play-alert${recorded ? '' : due.length ? ' is-danger' : ''}`} aria-label="지속 피해">
+    <section className={`play-alert${recorded ? '' : due.length ? ' is-danger' : ''}`} aria-label="지속 피해" data-play-urgent={!recorded && due.length ? '' : undefined}>
       {recorded ? <p className="play-alert-title">지속 피해 기록함 · Health −{recorded.length}
         {' '}<span className="play-exhaustion-note">({recorded.map((id) => LABEL[id]).join(' · ')})</span></p>
         : due.length > 0 && <>
-          <p className="play-alert-title" role="alert">이 방에 들어오며 지속 피해 · Health −{due.length}</p>
-          <ul className="play-lingering-list">{due.map((id) => <li key={id}><StatusIcon kind={id} />{LABEL[id]} · Health −1 · {PLACE_DAMAGE[id]}</li>)}</ul>
+          <p className="play-alert-title" role="alert">이 방에 들어오며 지속 피해 · Health −{due.length + extra}</p>
+          <ul className="play-lingering-list">{due.map((id) => <li key={id}><StatusIcon kind={id} />{LABEL[id]} · Health −1 · {PLACE_DAMAGE[id]}</li>)}
+            {extra > 0 && <li>짙어지는 어둠 55–56 · Health −{extra}</li>}</ul>
           <div className="play-character-node-actions">
-            <button type="button" className="btn primary" onClick={record}>피해 기록 · Health −{due.length}</button>
+            <button type="button" className="btn primary" data-play-next="" onClick={record}>피해 기록 · Health −{due.length + extra}</button>
             {(due.includes('bleeding') || due.includes('poisoned')) &&
               <button type="button" className="btn ghost" aria-expanded={caring} onClick={() => setCaring((open) => !open)}>붕대 치료 (Medicine)</button>}
             {due.includes('burning') && <button type="button" className="btn ghost" onClick={() => commit(() => {
@@ -94,12 +100,13 @@ export function LingeringEntryAlert() {
  */
 export function CombatLingeringAlert() {
   const play = usePlayDraft();
-  const { current, setCondition, setLevel, addCondition } = usePlayOngoingEffects();
+  const { current, setCondition, setLevel } = usePlayOngoingEffects();
   const commit = usePlayRoll();
   const log = useCharacterLog();
   const [position, setPosition] = useCombatPosition();
   const [withFire, setWithFire] = usePlayDraftState('lingering-round-fire', false);
   const [resisted, setResisted] = usePlayDraftState<number[]>('poison-resisted-rounds', []);
+  const pc = usePlayCharacter();
   if (!play) return null;
   const level = (id: LingeringCondition) => current.levels?.[id] ?? 1;
   const active = current.conditions;
@@ -107,30 +114,25 @@ export function CombatLingeringAlert() {
   const origin = current.poisonOrigin;
   const delayed = !!origin && origin.encounter === activeConditionOrigin(play.slots)?.encounter && round <= origin.round;
   const resistanceUsed = resisted.includes(round);
-  const damage = (active.includes('bleeding') ? level('bleeding') : 0) + (active.includes('poisoned') ? level('poisoned') : 0)
+  const listed = (active.includes('bleeding') ? level('bleeding') : 0) + (active.includes('poisoned') ? level('poisoned') : 0)
     + (withFire && active.includes('burning') ? 1 : 0);
   const parts = [
     active.includes('bleeding') && `출혈 ${level('bleeding')}`, active.includes('poisoned') && `중독 ${level('poisoned')}`,
     withFire && active.includes('burning') && '화상 1',
   ].filter(Boolean);
+  // Growing Darkness 55–56 adds to each condition's damage, since each is a source of its own.
+  const extra = parts.length * (pc?.darkness.damage ?? 0);
+  const damage = listed + extra;
+  if (extra) parts.push(`짙어지는 어둠 ${extra}`);
   const resist = (result: CheckResult) => {
     setResisted((previous) => [...previous, round]);
     if (!skillCheckSucceeded(result)) return;
     setCondition('poisoned', false);
     log(['중독 해제 (Endurance 저항 성공)']);
   };
-  if (!active.length) {
-    return (
-      <div className="play-lingering-add" role="group" aria-label="PC 지속 피해 상태 추가">
-        <span className="play-exhaustion-note">PC 상태</span>
-        {LINGERING_CONDITIONS.map(({ id, label }) => <button key={id} type="button" className="btn ghost play-lingering-chip" onClick={() =>
-          commit(() => addCondition(id), playAction(`${label} 적용`))}>
-          <StatusIcon kind={id} />+ {label}</button>)}
-      </div>
-    );
-  }
+  if (!active.length) return null;
   return (
-    <section className={`play-alert${damage ? ' is-danger' : ''}`} aria-label="전투 중 지속 피해">
+    <section className={`play-alert play-lingering${damage ? ' is-danger' : ''}`} aria-label="전투 중 지속 피해">
       <p className="play-alert-title" role={damage > 0 ? 'alert' : undefined}>
         {round}라운드 지속 피해{damage ? ` · ${damage} (Armor 무시)` : ''}</p>
       <div className="play-lingering-levels">
@@ -165,6 +167,23 @@ export function CombatLingeringAlert() {
           : '중독된 다음 라운드부터 자유 행동으로 저항할 수 있습니다.'}</p>)}
       <XRef id="conditions">상태 규칙</XRef>
     </section>
+  );
+}
+
+/** Marks a lingering condition the PC just took; rarely needed, so it waits behind one button of the turn bar. */
+export function AddLingeringCondition() {
+  const { addCondition } = usePlayOngoingEffects();
+  const commit = usePlayRoll();
+  const [open, setOpen] = useState(false);
+  return (
+    <PlayPopover className="play-lingering-menu" label="PC 상태 추가" align="end" open={open} onOpenChange={setOpen} trigger="PC 상태">
+      <div className="play-lingering-add" role="group" aria-label="PC 지속 피해 상태 추가">
+        {LINGERING_CONDITIONS.map(({ id, label }) => <button key={id} type="button" className="btn ghost play-lingering-chip" onClick={() => {
+          commit(() => addCondition(id), playAction(`${label} 적용`));
+          setOpen(false);
+        }}><StatusIcon kind={id} />+ {label}</button>)}
+      </div>
+    </PlayPopover>
   );
 }
 

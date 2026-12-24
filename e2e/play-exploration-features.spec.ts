@@ -1,6 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { openPane } from './helpers/play-desk';
 import { choose } from './helpers/choice';
+import { expectNextDie } from './helpers/dice';
 
 async function enter(locator: Locator, name: string, value: string) {
   const input = locator.getByRole('textbox', { name, exact: true });
@@ -153,6 +154,6 @@ test('the next-action shortcut follows search rewards, resolved encounters and c
   await expect(preview).toContainText('Cooking Ingredients 수량 D4 2 다시 확인');
   await expect(preview).not.toContainText('방 뒤지기 2회차');
   await preview.getByRole('button', { name: '이 굴림부터 다시 입력' }).click();
-  await expect(first.getByRole('textbox', { name: 'Scavenge D100' })).toBeFocused();
+  await expectNextDie(first.getByRole('textbox', { name: 'Scavenge D100' }));
   await expect(first.getByRole('group', { name: '뒤지기 결과 D20' })).toHaveCount(0);
 });

@@ -3,9 +3,10 @@ import { parseDice, pooledDie, rollDie, type RollResult } from '../lib/dice';
 import { readOracleValue } from '../lib/oracle';
 import { usePlayRoll, usePlayRollField, usePlayRollInput } from '../lib/play-draft';
 import type { PlayRollDetails } from '../lib/play-roll-history';
-import { PlayDieHint, PlayZeroKey } from './play/PlayDieHints';
 import '../styles/loot-journal.css';
 import { RollButton } from './RollButton';
+import { DiceSlot } from './ui/DiceSlot';
+import { RollGroup } from './ui/RollGroup';
 
 /** Damage Pool roll: one die counts. `choose` lets the player pick it; otherwise the highest die is used. */
 export interface DamagePoolOptions {
@@ -54,8 +55,7 @@ export function PhysicalDiceRoll({ label, dice, value, onValue, resultText, pool
   };
 
   return (
-    <fieldset className="loot-roll physical-dice-roll">
-      <legend>{label} {dice}</legend>
+    <RollGroup className="loot-roll physical-dice-roll" name={label} dice={dice}>
       <form className="loot-roll-form" data-play-roll noValidate onSubmit={(event) => {
         event.preventDefault();
         const pieces = typed.trim().split(/[\s,]+/);
@@ -66,17 +66,18 @@ export function PhysicalDiceRoll({ label, dice, value, onValue, resultText, pool
           apply(faces.filter((face) => face !== null), 'manual');
         }
       }}>
-        <div className="field"><label htmlFor={id}>직접 굴린 값</label><PlayDieHint dice={dice} sides={sides.length === 1 ? sides[0] : undefined} />
+        <DiceSlot field={field} value={applied && (picked ? picked.amount : applied.total)}>
+        <div className="field"><label htmlFor={id}>직접 굴린 값</label>
           <input id={id} value={typed} {...field} inputMode={sides.length === 1 ? 'numeric' : 'text'} autoComplete="off"
             onChange={(event) => { setTyped(event.target.value); setInvalid(false); }} aria-invalid={invalid || undefined}
             placeholder={sides.length === 1 ? `1–${sides[0]}` : '공백으로 구분'} />
         </div>
-        {allowZero && <PlayZeroKey onInput={() => { setTyped('00'); setInvalid(false); }} />}
         <button className="btn ghost" type="submit">확인</button>
         <RollButton onClick={() => apply(sides.map((side) => rollDie(side)), 'app')} />
         {invalid && <p className="field-err" role="alert">{sameSize
           ? `1–${sides[0]}${sides[0] === 100 ? ' 또는 00' : ''} 결과를 ${sides.length}개 입력하세요.`
           : '표시된 주사위 순서대로 결과를 공백으로 구분해 입력하세요.'}</p>}
+        </DiceSlot>
       </form>
       {applied && pool?.choose && applied.dice.length > 1 && picked && <fieldset className="damage-pool-pick">
         <legend>사용할 주사위 하나</legend>
@@ -95,6 +96,6 @@ export function PhysicalDiceRoll({ label, dice, value, onValue, resultText, pool
         <span className="readout">{picked ? picked.amount : applied.total}</span>
         {resultText && <span>{resultText(picked ? { ...applied, total: picked.amount, pick: picked.index } : applied)}</span>}
       </div>}
-    </fieldset>
+    </RollGroup>
   );
 }

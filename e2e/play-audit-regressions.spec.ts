@@ -1,6 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { closeDrawer, openDrawer } from './helpers/play-desk';
 import { choose } from './helpers/choice';
+import { expectNextDie } from './helpers/dice';
 
 async function enter(scope: Locator, value: string, name = '직접 굴린 값') {
   const input = scope.getByRole('textbox', { name, exact: true });
@@ -40,13 +41,13 @@ test('intermediate mobile widths keep the campaign menu in bounds and the drawer
   }).toBeGreaterThan(0);
 });
 
-test('a folded Lair die advances keyboard focus to the Tension field', async ({ page }) => {
+test('a folded Lair die hands the tray on to the Tension Die', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/play');
   const explore = page.getByRole('region', { name: '장소 탐험' });
   await explore.getByRole('button', { name: '방', exact: true }).click();
   await enter(explore.getByRole('region', { name: '은신처 소모 주사위' }), '8');
-  await expect(explore.getByRole('textbox', { name: '긴장 주사위 굴린 값' })).toBeFocused();
+  await expectNextDie(explore.getByRole('textbox', { name: '긴장 주사위 굴린 값' }));
 });
 
 test('a survivor can start anew in the same room without inheriting old wounds or penalties', async ({ page }) => {
@@ -78,7 +79,6 @@ test('introductory damage can be recorded with physical dice and becomes a singl
   const drawer = await openDrawer(page, '도메인');
   await choose(drawer, '도메인 방식', 'intro');
   await closeDrawer(page);
-  await page.getByText('도입 도메인 지도와 시작 불이익', { exact: true }).click();
   const start = page.getByRole('region', { name: '도입 도메인 시작 불이익' });
   await enter(start.getByRole('group', { name: '시작 피해 D6' }), '3');
   await enter(start.getByRole('group', { name: '시작 Sanity 손실 D4' }), '2');
@@ -95,7 +95,7 @@ test('victory records the XP bonus for a creature strengthened by Growing Darkne
   const explore = page.getByRole('region', { name: '장소 탐험' });
   await explore.getByRole('button', { name: '방', exact: true }).click();
   const tension = explore.getByRole('region', { name: '긴장 주사위' });
-  await tension.getByRole('combobox', { name: '긴장 주사위 크기' }).selectOption('4');
+  await choose(tension, '긴장 주사위 크기', '4');
   await enter(tension, '2', '긴장 주사위 굴린 값');
   await enter(explore.getByRole('region', { name: '짙어지는 어둠' }), '81');
   const drawer = await openDrawer(page, '도메인');
@@ -107,7 +107,8 @@ test('victory records the XP bonus for a creature strengthened by Growing Darkne
   await choose(combat, '조우 방식', 'search');
   await combat.getByRole('searchbox', { name: '생물 이름' }).fill('Giant Spider');
   await combat.getByRole('button', { name: 'Giant Spider', exact: true }).click();
-  await combat.getByRole('combobox', { name: 'Giant Spider 상태' }).selectOption('defeated');
+  // One enemy: winning the fight is what defeats it, so there is no separate mark.
+  await expect(combat.getByRole('group', { name: 'Giant Spider 상태' })).toHaveCount(0);
   await combat.getByRole('button', { name: '승리 후 전투 마치기' }).click();
   await page.getByRole('button', { name: '저널', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: 'XP +60 (승리)' })).toBeVisible();

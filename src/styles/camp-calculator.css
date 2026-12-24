@@ -10,20 +10,20 @@
   padding: var(--s3);
   border-block: 1px solid var(--rule);
   background: var(--paper);
-  font: 14px/1.5 var(--f-ui);
+  font: var(--t-ui)/1.5 var(--f-ui);
   container-type: inline-size;
 }
 
 .camp-calc h2 {
   margin: 0;
-  font: 400 1.15rem var(--f-ko-display);
+  font: 400 var(--t-title-s) var(--f-ko-display);
 }
 
 .camp-calc :is(h3, h4, legend) {
   margin: 0;
   padding: 0;
   color: var(--ink);
-  font: 700 15px/1.4 var(--f-ui);
+  font: 700 var(--t-ui-l)/1.4 var(--f-ui);
 }
 
 /* Everything inside reads in the UI face; names and headings use its (synthesised) bold, the only other weight. */
@@ -33,7 +33,7 @@
 
 .camp-note {
   color: var(--ink-2);
-  font: 13px/1.6 var(--f-ui);
+  font: var(--t-label)/1.6 var(--f-ui);
 }
 
 /* Rows: name | cost | count. Narrow screens put the cost under the name. */
@@ -58,9 +58,9 @@
 
 .camp-rows > .camp-row:last-child { border-bottom: 0; }
 .camp-row-name { grid-area: name; color: var(--ink); font-weight: 700; }
-.camp-row-cost { grid-area: cost; min-width: 0; color: var(--ink-2); font-size: 13px; overflow-wrap: anywhere; }
+.camp-row-cost { grid-area: cost; min-width: 0; color: var(--ink-2); font-size: var(--t-label); overflow-wrap: anywhere; }
 .camp-row-input { grid-area: input; display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: var(--s1); }
-.camp-row-error { flex-basis: 100%; text-align: end; font-size: 12px; }
+.camp-row-error { flex-basis: 100%; text-align: end; font-size: var(--t-caption); }
 
 .camp-row-options { grid-template-areas: 'name cost cost'; }
 .camp-row-options .camp-options { grid-area: cost; }
@@ -82,7 +82,7 @@
   border: 1px solid var(--rule);
   border-radius: var(--radius);
   background: var(--bone);
-  font: 15px var(--f-mono);
+  font: var(--t-ui-l) var(--f-mono);
   text-align: end;
 }
 
@@ -101,7 +101,7 @@
   gap: var(--s1);
   min-height: 44px;
   color: var(--ink);
-  font: 14px/1.35 var(--f-ui);
+  font: var(--t-ui)/1.35 var(--f-ui);
 }
 
 .camp-check.camp-row-name { font-weight: 700; }
@@ -134,7 +134,7 @@
   padding-bottom: var(--s1);
 }
 
-.camp-repair .choice-field > span:first-child { color: var(--ink-2); font: 13px var(--f-ui); }
+.camp-repair .choice-field > span:first-child { color: var(--ink-2); font: var(--t-label) var(--f-ui); }
 
 /* Roll: the D20 box and its two buttons on one line when there is room. */
 .camp-roll-form {
@@ -146,7 +146,7 @@
 }
 
 .camp-roll-form .field { width: 6.5rem; }
-.camp-roll-form .field label { color: var(--ink-2); font: 13px var(--f-ui); }
+.camp-roll-form .field label { color: var(--ink-2); font: var(--t-label) var(--f-ui); }
 .camp-roll-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
 
 .camp-ledger {
@@ -220,4 +220,36 @@
     grid-template-areas: 'name input' 'cost cost';
   }
   .camp-row-options { grid-template-areas: 'name name' 'cost cost'; }
+}
+
+.camp-prep, .camp-outcome { display: grid; align-content: start; gap: var(--s3); min-width: 0; }
+
+/*
+ * On the play desk the camp reads like the other stages: what the camp is made of on the left, its check and what it
+ * gave on the right. A row is name, control, then the note about it, so a control sits next to its name.
+ */
+.play-main .camp-calc { max-width: none; padding: var(--s3); border: 1px solid var(--rule); border-top: 3px solid var(--copper); }
+.play-main .camp-calc > h2 { font: 400 var(--t-title-s)/1.3 var(--f-ko-display); }
+.play-main .camp-row {
+  grid-template-columns: var(--row-name) auto minmax(0, 1fr);
+  grid-template-areas: 'name input cost';
+  gap: 2px var(--s2);
+}
+.play-main .camp-row-options { grid-template-columns: var(--row-name) minmax(0, 1fr); grid-template-areas: 'name cost'; }
+.play-main .camp-count { text-align: center; }
+.play-main .camp-row-input { justify-content: start; }
+.play-main .camp-row-error { text-align: start; }
+.play-main .camp-roll-form { align-items: center; gap: var(--s1) var(--s2); }
+.play-main .camp-roll-name { flex: 0 0 var(--row-name); font-weight: 700; }
+.play-main .camp-calc dl.camp-ledger { display: flex; flex-wrap: wrap; gap: 2px var(--s4); padding: 0; border: 0; }
+.play-main .camp-calc dl.camp-ledger > div { display: flex; gap: var(--s2); }
+.play-main .camp-calc dl.camp-ledger dd { font-weight: 700; }
+@container (width >= 820px) {
+  .play-main .camp-calc:has(> .camp-prep) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3) var(--s4); }
+  .play-main .camp-calc > :not(.camp-prep, .camp-outcome) { grid-column: 1 / -1; }
+  .play-main .camp-outcome { padding-inline-start: var(--s4); border-inline-start: 1px solid var(--rule-soft); }
+}
+@container (width < 30rem) {
+  .play-main .camp-row { grid-template-columns: var(--row-name) minmax(0, 1fr); grid-template-areas: 'name input' '. cost'; }
+  .play-main .camp-row:not(:has(.camp-row-cost:not(:empty))) { grid-template-areas: 'name input'; }
 }

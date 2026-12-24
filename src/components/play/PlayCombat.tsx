@@ -1,4 +1,6 @@
-import { DomainCombatContext, fieldedCreature } from '../../lib/domain-influence';
+import { DiceSlot } from '../ui/DiceSlot';
+import { DomainCombatContext, fieldedCreature, withPack } from '../../lib/domain-influence';
+import { EnemyTurnsContext, enemyTurnsPerRound, NEW_ROUND, type EnemyTurns, type RoundTurns } from '../../lib/enemy-turns';
 import { readCreatureLevel } from '../../lib/creature-adaptation';
 import { usePlayCharacter } from '../../lib/play-character';
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -10,13 +12,13 @@ import { rollDie, tableSides } from '../../lib/dice';
 import { encounterInteger } from '../../lib/encounter-start';
 import { automaticRollSides, readOracleValue, rollTable } from '../../lib/oracle';
 import { combatToolsScope } from '../../lib/play-combat-timing';
-import { PlayDraftScope, usePlayDraftState, usePlayRoll, usePlayRollField, usePlayRollInput } from '../../lib/play-draft';
+import { PlayDraftScope, usePlayDraft, usePlayDraftScope, usePlayDraftState, usePlayRoll, usePlayRollField, usePlayRollInput } from '../../lib/play-draft';
 import { USE_ABILITY_EVENT } from './PlayCharacter';
 import { CombatLingeringAlert } from './PlayLingering';
 import type { GearItem, PaperChange } from '../../lib/play-inventory';
 import type { PcWeapon } from '../../lib/play-weapons';
-import { AttackFollowUpProvider } from '../AttackFollowUps';
-import { CreatureCombatCard, type CreatureCombatHandle } from '../CreatureCombatCard';
+import { AttackFollowUpProvider, OpeningAttackContext, readOpeningCode } from '../AttackFollowUps';
+import { COMBAT_SIDE_SLOT, CreatureCombatCard, CreatureEnemyPanel, type CombatSide } from '../CreatureCombatCard';
 import { EncounterStart } from '../EncounterStart';
 import { XRef } from '../bits';
 import { PlayCreatureSearch } from './PlayCreatureSearch';
@@ -28,9 +30,9 @@ import { PlayFlee } from './PlayFlee';
 import { PlayMastery } from './PlayMastery';
 import { PlayMinionRoster, PlayMinionTurn } from './PlayMinions';
 import { usePlayMinions } from '../../lib/use-play-minions';
-import { PlayStrip, PlayStripPane, stripPaneId, type StripItem } from './PlayPanels';
+import { PlayPopover, PlayStrip, PlayStripPane, type StripItem } from './PlayPanels';
 import { PlayTargetAllocation } from './PlayTargetAllocation';
-import { PlayTurnSummary } from './PlayTurnSummary';
+import { EnemyGoals, PlayTurnBar } from './PlayTurnBar';
 import '../../styles/play-combat.css';
 import { RollButton } from '../RollButton';
 import { ChoiceButtons, type Choice } from '../ChoiceButtons';
@@ -38,7 +40,9 @@ import { ChoiceButtons, type Choice } from '../ChoiceButtons';
 type EncounterTable = 't-encounter-a' | 't-encounter-b' | 't-overseer';
 type EncounterMethod = 'encounter' | EncounterTable | 'search' | 'custom';
 type CombatTargetStatus = 'defeated' | 'left' | 'dominated';
-type CombatTool = 'start' | 'allocation' | 'compare' | 'flee' | 'mastery' | 'minions';
+type SetupTool = 'start' | 'allocation' | 'compare';
+type TurnTool = 'mastery' | 'minions' | 'flee';
+type CombatTool = SetupTool | TurnTool;
 
 interface Target {
   id: string;
@@ -64,6 +68,7 @@ const ENCOUNTER_TABLES = {
   't-encounter-b': '조우 표 B',
   't-overseer': 'Overseer',
 } as const satisfies Record<EncounterTable, string>;
+const STATUS_LABELS: Record<CombatTargetStatus, string> = { defeated: '처치', left: '이탈', dominated: '지배 · 소환수' };
 const TABLE_CHOICE = tableById.get('t-encounter-general')!;
 const EMPTY_LINEUP: CombatLineup = { targets: [], activeId: null, encounterId: null };
 
@@ -139,6 +144,7 @@ function EncounterRoll({ table, customSetId, completed = false, submitLabel, onR
       event.preventDefault();
       apply(readOracleValue(manual.trim(), sides), 'manual');
     }}>
+      <DiceSlot field={field}>
       <div className="field">
         <label htmlFor={inputId}>{dice} 결과</label>
         <input id={inputId} {...field} inputMode="numeric" autoComplete="off" placeholder={`1–${sides}`}
@@ -151,6 +157,7 @@ function EncounterRoll({ table, customSetId, completed = false, submitLabel, onR
       {(!table || automaticRollSides(table) !== null) && (
         <RollButton onClick={() => apply(table ? rollTable(table) : rollDie(20), 'app')}>{dice} 굴리기</RollButton>
       )}
+      </DiceSlot>
       {error && <p className="field-err" id={`${inputId}-error`} role="alert">{error}</p>}
     </form>
   );
@@ -167,6 +174,7 @@ interface PlayCombatProps {
   currentOutcome?: FinishedCombatOutcome;
   onPreviewBattleEnd?: (outcome: FinishedCombatOutcome, creatures: CreatureRecord[], defeated?: DefeatedCombatTarget[]) => CombatOutcomePreview;
   onNewEncounter?: () => void;
+  onWrapUp?: () => void;
   onFlee: (remaining: CreatureRecord[], allParticipants?: CreatureRecord[]) => void;
   fled?: boolean;
   finished?: boolean;
@@ -196,20 +204,26 @@ function restoredLineup(seed: EncounterSeed | undefined) {
 
 export function PlayCombat({ initialKind = 'encounter', domainOverseer, domainOverseerKnown, onRevealDomainOverseer, onCreatureChange, onTargetsChange, onBattleEnd, onFlee, fled, finished,
   seed, bestiaryCreatureId, onCloseBestiaryRequest, customSets, customSetId, onCustomSetSelect, onCustomSetsChange, onMasterySheetChange,
-  onMasteryJournalChange, currentOutcome, onPreviewBattleEnd, onNewEncounter, belt = [], onOpenBelt, weapons = [] }: PlayCombatProps) {
+  onMasteryJournalChange, currentOutcome, onPreviewBattleEnd, onNewEncounter, onWrapUp, belt = [], onOpenBelt, weapons = [] }: PlayCombatProps) {
   const discovery = useContext(PlayDiscoveryMode);
   const addTargetId = useId();
   const [method, setMethod] = usePlayDraftState<EncounterMethod>('method', initialKind === 'overseer' ? 't-overseer' : 'encounter');
   const [choice, setChoice] = usePlayDraftState<{ table: EncounterTable; roll: number } | null>('table-choice', null);
   const [lineup, setLineup] = usePlayDraftState('lineup', restoredLineup(seed));
   const [customGap, setCustomGap] = usePlayDraftState<number | null>('custom-gap', null);
+  const [startNotes, setStartNotes] = useState<HTMLDivElement | null>(null);
+  const [lineupOpen, setLineupOpen] = useState(false);
   const [addingTarget, setAddingTarget] = useState(false);
   const [toolPanes, setToolPanes] = usePlayDraftState<Record<string, CombatTool | null>>('tool-panes', {});
   const [startOrder, setStartOrder] = usePlayDraftState<Record<string, string>>('start-order', {});
+  const [startOpening, setStartOpening] = usePlayDraftState<Record<string, { code: string; usedBy?: string }>>('start-opening', {});
+  const [enemyTurns, setEnemyTurns] = usePlayDraftState<Record<string, RoundTurns>>('enemy-turns', {});
+  const combatScope = usePlayDraftScope();
+  const play = usePlayDraft();
+  const cardScope = (id: string) => `${combatScope}${encodeURIComponent(`target-${id}`)}/`;
   const toolStrip = useId();
   const roster = usePlayMinions();
   const [minionActor, setMinionActor] = usePlayDraftState('minion-actor', '');
-  const selectedCard = useRef<CreatureCombatHandle>(null);
   const methodInput = useRef<HTMLButtonElement>(null);
   const combatHeading = useRef<HTMLHeadingElement>(null);
   const pendingFocus = useRef<'method' | 'target' | 'rolled-target' | null>(null);
@@ -226,7 +240,10 @@ export function PlayCombat({ initialKind = 'encounter', domainOverseer, domainOv
     const creature = known && fieldedCreature(known, domainCombat, pcLevel);
     if (!creature) return [];
     const label = target.ordinal ? `${creature.name} ${target.ordinal}` : creature.name;
-    return [{ ...target, creature, label }];
+    // Pack (p.132): +5 Combat Skill for each other one of its kind still standing.
+    const packmates = known.traits.includes('Pack')
+      ? lineup.targets.filter((other) => other.id !== target.id && !other.status && other.creatureId === target.creatureId).length : undefined;
+    return [{ ...target, creature: withPack(creature, packmates ?? 0), label, packmates }];
   }), [lineup.targets, domainCombat, pcLevel]);
   const primary = targets[0]?.creature ?? null;
   const selected = targets.find(({ id }) => id === lineup.activeId) ?? targets[0];
@@ -245,18 +262,11 @@ export function PlayCombat({ initialKind = 'encounter', domainOverseer, domainOv
   // Each encounter opens on its start step (initiative or surprise); later choices are remembered per encounter.
   const toolKey = selected ? lineup.encounterId ?? 'encounter' : 'lookup';
   const roundScope = combatToolsScope(lineup.encounterId);
-  const tool: CombatTool | null = Object.hasOwn(toolPanes, toolKey) ? toolPanes[toolKey] : selected ? 'start' : null;
+  const tool: CombatTool | null = Object.hasOwn(toolPanes, toolKey) ? toolPanes[toolKey] : selected && !finished && !fled ? 'start' : null;
   const setTool = (next: CombatTool | null) => setToolPanes((previous) => ({ ...previous, [toolKey]: next }));
-  const openTool = (next: CombatTool) => {
-    setTool(next);
-    requestAnimationFrame(() => {
-      const pane = document.getElementById(stripPaneId(toolStrip, next));
-      const first = [...(pane?.querySelectorAll<HTMLElement>('button:enabled, select:enabled, input:enabled, a[href]') ?? [])]
-        .find((control) => control.getClientRects().length > 0);
-      first?.focus({ preventScroll: true });
-      (first ?? pane)?.scrollIntoView({ block: 'center' });
-    });
-  };
+  // The side on screen belongs to each enemy's card, so it is set through that card's own slot.
+  const setCardSide = useRef<(id: string, side: CombatSide) => void>(() => {});
+  setCardSide.current = (id, side) => play?.write<CombatSide>(play.generation, `${cardScope(id)}${COMBAT_SIDE_SLOT}`, side, 'enemy');
   useEffect(() => {
     // "전투에서 쓰기" on the character tab's tree opens this fight's Mastery pane.
     const open = () => setToolPanes((previous) => ({ ...previous, [toolKey]: 'mastery' }));
@@ -265,7 +275,17 @@ export function PlayCombat({ initialKind = 'encounter', domainOverseer, domainOv
   }, [setToolPanes, toolKey]);
   const order = startOrder[toolKey];
   // Once the turn order is settled the start step folds away (once per encounter), so the enemy card's turn tools sit right under the lineup.
-  const settleStart = useCallback((summary: string | null, fold: boolean) => {
+  const sideChosen = !!toolPanes[`${toolKey}:side`];
+  const selectedId = selected?.id;
+  const settleStart = useCallback((summary: string | null, fold: boolean, pcFirst: boolean, opening: string) => {
+    // A changed start (a corrected roll) gives the first attack its bonus again; the same one keeps what was spent.
+    setStartOpening((previous) => (previous[toolKey]?.code ?? '') === opening ? previous
+      : { ...previous, [toolKey]: { code: opening } });
+    // The card opens on the enemy's action; when the PC's side acts first it turns to the PC's attack, once.
+    if (pcFirst && !sideChosen && selectedId) {
+      setCardSide.current(selectedId, 'pc');
+      setToolPanes((previous) => ({ ...previous, [`${toolKey}:side`]: 'start' }));
+    }
     setStartOrder((previous) => {
       if ((previous[toolKey] ?? null) === summary) return previous;
       const next = { ...previous };
@@ -275,17 +295,37 @@ export function PlayCombat({ initialKind = 'encounter', domainOverseer, domainOv
     });
     if (summary && fold) setToolPanes((previous) => previous[`${toolKey}:settled`] ? previous
       : { ...previous, [`${toolKey}:settled`]: 'start', ...((previous[toolKey] ?? 'start') === 'start' ? { [toolKey]: null } : {}) });
-  }, [setStartOrder, setToolPanes, toolKey]);
+  }, [setStartOrder, setStartOpening, setToolPanes, toolKey, sideChosen, selectedId]);
   const fighting = !finished && !fled && activeTargets.length > 0;
-  const minionItem: StripItem<CombatTool>[] = roster.minions.length ? [{ id: 'minions', label: '소환수', badge: String(roster.alive.length) }] : [];
-  const toolItems: StripItem<CombatTool>[] = selected ? [
+  const turns: EnemyTurns | null = fighting && selected && !selected.status ? {
+    state: enemyTurns[toolKey] ?? NEW_ROUND,
+    enemies: activeTargets.map(({ id, label, creature }) => ({ id, label, turns: enemyTurnsPerRound(creature.traits) })),
+    current: selected.id,
+    update: (change) => setEnemyTurns((previous) => {
+      const before = previous[toolKey] ?? NEW_ROUND;
+      const after = change(before);
+      return after === before ? previous : { ...previous, [toolKey]: after };
+    }),
+    open: (id) => {
+      setLineup((previous) => ({ ...previous, activeId: id }));
+      play?.write<number | null>(play.generation, `${cardScope(id)}creature-action`, null, null);
+      setCardSide.current(id, 'enemy');
+    },
+  } : null;
+  const setupItems: StripItem<CombatTool>[] = [
     { id: 'start', label: '조우 시작', badge: order },
     { id: 'allocation', label: '적 배분' },
     ...(activeTargets.length > 1 ? [{ id: 'compare' as const, label: '피해 비교' }] : []),
+  ];
+  const turnItems: StripItem<CombatTool>[] = [
     { id: 'mastery', label: 'Mastery·마법' },
-    ...minionItem,
+    ...(roster.minions.length ? [{ id: 'minions' as const, label: '소환수', badge: String(roster.alive.length) }] : []),
     ...(fighting ? [{ id: 'flee' as const, label: '도주' }] : []),
-  ] : [{ id: 'mastery', label: 'Mastery·마법' }, ...minionItem];
+  ];
+  // Choosing who acts means the start of the fight is over, rolled here or not: the tray goes on to that side's dice.
+  const beginTurn = () => {
+    if (tool === 'start' || turnItems.some(({ id }) => id === tool)) setTool(null);
+  };
   // Mindbinder “Dominate” (p.44): the enemy leaves the fight and joins the roster, holding the ability's Sustained Aether.
   const dominate = (targetId: string, hold: { id: string; name: string; reserved: number }) => {
     const target = targets.find(({ id }) => id === targetId);
@@ -306,8 +346,8 @@ export function PlayCombat({ initialKind = 'encounter', domainOverseer, domainOv
   const minionPane = roster.minions.length > 0 && (
     <PlayStripPane prefix={toolStrip} id="minions" open={tool === 'minions'}>
       <PlayDraftScope name="minions">
-        <PlayMinionRoster heading={false} onAct={fighting ? setMinionActor : undefined} />
-        {fighting && <PlayMinionTurn targets={enemiesForMinions} selectedId={selected?.id} actorId={minionActor} onActor={setMinionActor} />}
+        <PlayMinionRoster heading={false} actorId={minionActor} onAct={fighting ? setMinionActor : undefined} />
+        {fighting && <PlayMinionTurn targets={enemiesForMinions} selectedId={selected?.id} actorId={minionActor} />}
       </PlayDraftScope>
     </PlayStripPane>
   );
@@ -339,6 +379,7 @@ export function PlayCombat({ initialKind = 'encounter', domainOverseer, domainOv
     pendingFocus.current = 'method';
     setLineup(EMPTY_LINEUP);
     setAddingTarget(false);
+    setLineupOpen(false);
   };
   const summons = selected && !finished && !fled ? {
     activeCount: (creatureId: string) => activeTargets.filter((target) => target.creatureId === creatureId).length,
@@ -347,22 +388,9 @@ export function PlayCombat({ initialKind = 'encounter', domainOverseer, domainOv
       setLineup((previous) => ({ ...additions.reduce(appendTarget, previous), activeId: previous.activeId }));
     },
   } : undefined;
-  const targetStatus = (target: typeof targets[number]) => (
-    <label className="play-target-status" data-status={target.status}>
-      <span>상태</span>
-      <select value={target.status ?? ''} aria-label={`${target.label} 상태`} disabled={finished || fled}
-        onChange={(event) => {
-          const status = event.target.value;
-          setLineup((previous) => ({ ...previous, targets: previous.targets.map((item) => item.id === target.id
-            ? { ...item, status: status === 'defeated' || status === 'left' || status === 'dominated' ? status : undefined } : item) }));
-        }}>
-        <option value="">교전 중</option>
-        <option value="defeated">처치</option>
-        <option value="left">이탈</option>
-        {target.status === 'dominated' && <option value="dominated">지배 · 소환수</option>}
-      </select>
-    </label>
-  );
+  const setTargetStatus = (id: string, status: CombatTargetStatus | 'active') => setLineup((previous) => ({ ...previous,
+    targets: previous.targets.map((item) => item.id === id ? { ...item, status: status === 'active' ? undefined : status } : item) }));
+  const done = finished || fled;
 
   return (
     <section className="play-combat" aria-label="조우와 전투 도구">
@@ -376,56 +404,110 @@ export function PlayCombat({ initialKind = 'encounter', domainOverseer, domainOv
         }} />}
       {selected && primary && profile ? (
         <>
-          <div className="play-combat-lineup">
-            {targets.length > 1 && <div className="play-combat-targets" role="group" aria-label="전투 대상">
-              {targets.map((target) => <div className="play-combat-target" key={target.id}>
-                <button type="button" className="btn ghost" aria-pressed={selected.id === target.id} data-play-combat-target={target.id}
-                  onClick={() => setLineup((previous) => ({ ...previous, activeId: target.id }))}>
-                  <span lang="en">{target.label}</span>
-                </button>
-                {targetStatus(target)}
-              </div>)}
-            </div>}
-            <header className="play-combat-heading">
-              <div>
-                <h3 ref={combatHeading} tabIndex={-1} lang="en">{selected.label}</h3>
-                <p>{selected.source}</p>
-              </div>
-              {finished || fled ? onNewEncounter && <button type="button" className="btn ghost" onClick={onNewEncounter}>새 조우 시작</button>
-                : <button type="button" className="btn ghost" onClick={clearTargets}>조우 다시 선택</button>}
-            </header>
-            {targets.length === 1 && targetStatus(selected)}
-            <div className="play-combat-actions-row">
-              <div className="play-combat-target-actions">
-                <button type="button" className="btn ghost" disabled={finished || fled}
-                  onClick={() => selectCreature(selected.creature, '같은 생물 추가')}>같은 생물 추가</button>
-                <button type="button" className="btn ghost" aria-expanded={addingTarget} aria-controls={addTargetId}
-                  disabled={finished || fled} onClick={() => setAddingTarget(!addingTarget)}>다른 생물 추가</button>
-                {targets.length > 1 && <button type="button" className="btn ghost" disabled={finished || fled} onClick={() => {
-                  const remaining = lineup.targets.filter(({ id }) => id !== selected.id);
-                  pendingFocus.current = 'target';
-                  setLineup({ ...lineup, targets: remaining, activeId: remaining[0]?.id ?? null });
-                }}>선택 대상 빼기</button>}
-              </div>
-              {!fled && !finished && <div className="play-combat-complete">
-                <button type="button" className="btn primary" disabled={tracksDefeats && activeTargets.length > 0}
-                  onClick={() => onBattleEnd(primary, 'victory', targets.map(({ creature }) => creature), defeatedTargets)}>승리 후 전투 마치기</button>
-                <button type="button" className="btn ghost"
-                  onClick={() => onBattleEnd(primary, 'ended', targets.map(({ creature }) => creature), defeatedTargets)}>전투만 마치기</button>
-                {tracksDefeats && activeTargets.length > 0 &&
-                  <p className="play-combat-note">승리를 확정하려면 교전 중인 적을 처치 또는 이탈로 표시하세요.</p>}
-              </div>}
-            </div>
-            {!fled && finished && currentOutcome && onPreviewBattleEnd && (currentOutcome === 'victory' || !tracksDefeats || activeTargets.length === 0) &&
-              <FightOutcomeEditor current={currentOutcome}
-                preview={(outcome) => onPreviewBattleEnd(outcome, targets.map(({ creature }) => creature), defeatedTargets)}
-                onConfirm={(outcome) => onBattleEnd(primary, outcome, targets.map(({ creature }) => creature), defeatedTargets, true)} />}
-            <div id={addTargetId} hidden={!addingTarget || finished || fled}>
-              {addingTarget && !finished && !fled && <PlayCreatureSearch label="추가할 생물 이름" onSelect={(creature) => selectCreature(creature, '이름으로 추가')} />}
+          {targets.length > 1 && <div className="play-combat-targets" role="group" aria-label="전투 대상">
+            {targets.map((target) => <button type="button" key={target.id} aria-pressed={selected.id === target.id} data-play-combat-target={target.id}
+              data-status={target.status} onClick={() => setLineup((previous) => ({ ...previous, activeId: target.id }))}>
+              <span lang="en">{target.label}</span>{target.status && <small>{STATUS_LABELS[target.status]}</small>}
+            </button>)}
+          </div>}
+          {fled && <p className="play-condition">후퇴 기록을 남겼습니다. 탐험 화면의 재진입 목록에서 이 적 편성을 다시 열 수 있습니다.</p>}
+          {finished && !fled && <div className="play-fight-over">
+            <p className="play-condition">이 전투의 종료를 확정했습니다. 전투 이후 결과는 휴식·정리에서 확인할 수 있습니다.</p>
+            {onWrapUp && <button type="button" className="btn primary" data-play-next="" onClick={onWrapUp}>휴식·정리로</button>}
+          </div>}
+          <div className="play-fight" data-play-closed={done ? '' : undefined}>
+            <PlayDraftScope key={`target-${selected.id}`} name={`target-${selected.id}`}>
+              <CreatureEnemyPanel creature={selected.creature} entry={entryById.get(selected.creature.id)!} packmates={selected.packmates} source={selected.source}>
+                <header className="play-combat-heading">
+                  <h3 ref={combatHeading} tabIndex={-1} lang="en">{selected.label}</h3>
+                  {done ? onNewEncounter && <button type="button" className="btn ghost" onClick={onNewEncounter}>새 조우 시작</button>
+                    : <PlayPopover className="play-lineup-menu" label="적 편성" align="end" open={lineupOpen} onOpenChange={setLineupOpen} trigger="적 편성">
+                      <button type="button" className="play-menu-item" onClick={() => selectCreature(selected.creature, '같은 생물 추가')}>같은 생물 추가</button>
+                      <button type="button" className="play-menu-item" aria-expanded={addingTarget} aria-controls={addTargetId}
+                        onClick={() => setAddingTarget(!addingTarget)}>다른 생물 추가</button>
+                      <div id={addTargetId} hidden={!addingTarget}>
+                        {addingTarget && <PlayCreatureSearch label="추가할 생물 이름" onSelect={(creature) => { selectCreature(creature, '이름으로 추가'); setLineupOpen(false); }} />}
+                      </div>
+                      {targets.length > 1 && <button type="button" className="play-menu-item" onClick={() => {
+                        const remaining = lineup.targets.filter(({ id }) => id !== selected.id);
+                        pendingFocus.current = 'target';
+                        setLineup({ ...lineup, targets: remaining, activeId: remaining[0]?.id ?? null });
+                      }}>선택 대상 빼기</button>}
+                      <button type="button" className="play-menu-item" onClick={clearTargets}>조우 다시 선택</button>
+                    </PlayPopover>}
+                </header>
+                {fighting && !selected.status && <EnemyGoals creature={selected.creature} />}
+              </CreatureEnemyPanel>
+            </PlayDraftScope>
+            <div className="play-fight-turn">
+              {fighting && <PlayDraftScope key={roundScope} name={roundScope}><CombatLingeringAlert /></PlayDraftScope>}
+              <PlayStrip label="조우 준비 도구" prefix={toolStrip} value={tool} onChange={setTool} items={setupItems} />
+              <div className="play-start-notes" ref={setStartNotes} />
+              <PlayStripPane prefix={toolStrip} id="start" open={tool === 'start'}>
+                <PlayDraftScope key={`encounter-start-${lineup.encounterId}`} name={`encounter-start-${lineup.encounterId}`}>
+                  <section className="creature-encounter" aria-label="조우 시작"><EncounterStart creature={profile} onResolved={settleStart} notes={startNotes}
+                    quickWeapon={weapons.some(({ quick }) => quick)} /></section>
+                </PlayDraftScope>
+              </PlayStripPane>
+              <PlayStripPane prefix={toolStrip} id="allocation" open={tool === 'allocation'}>
+                <PlayDraftScope key={`allocation-${targetIds}`} name={`allocation-${targetIds}`}>
+                  <PlayTargetAllocation targets={targets} />
+                </PlayDraftScope>
+              </PlayStripPane>
+              {activeTargets.length > 1 && <PlayStripPane prefix={toolStrip} id="compare" open={tool === 'compare'}>
+                <PlayDraftScope key={roundScope} name={roundScope}><PlayDamageComparison targets={activeTargets} /></PlayDraftScope>
+              </PlayStripPane>}
+              <PlayDraftScope key={`bar-${selected.id}`} name={`target-${selected.id}`}>
+                <PlayTurnBar target={selected} prefix={toolStrip} tool={tool} items={turnItems} onTool={setTool} onSide={beginTurn} masteryTool="mastery"
+                  belt={belt.length} onBelt={onOpenBelt} />
+              </PlayDraftScope>
+              {masteryPane}
+              {minionPane}
+              {fighting && <PlayStripPane prefix={toolStrip} id="flee" open={tool === 'flee'}>
+                <PlayDraftScope key={`flee-${lineup.encounterId}`} name={`flee-${lineup.encounterId}`}>
+                  <PlayFlee onFlee={() => onFlee(activeTargets.map(({ creature }) => creature), targets.map(({ creature }) => creature))} />
+                </PlayDraftScope>
+              </PlayStripPane>}
+              <EnemyTurnsContext.Provider value={turns}>
+              <OpeningAttackContext.Provider value={fighting && startOpening[toolKey]?.code ? {
+                ...readOpeningCode(startOpening[toolKey].code), usedBy: startOpening[toolKey].usedBy,
+                use: (by) => setStartOpening((previous) => previous[toolKey] && !previous[toolKey].usedBy
+                  ? { ...previous, [toolKey]: { ...previous[toolKey], usedBy: by } } : previous),
+              } : null}>
+              <AttackFollowUpProvider encounterId={lineup.encounterId} targetId={selected.id} readOnly={!fighting || !!selected.status}>
+                <PlayDraftScope key={`target-${selected.id}`} name={`target-${selected.id}`}>
+                  <CreatureCombatCard desk creature={selected.creature} targetName={selected.label}
+                    entry={entryById.get(selected.creature.id)!} summons={summons} showEncounterStart={false} showAftermath={false} weapons={weapons}
+                    allowApplyingConditions={fighting && !selected.status} />
+                </PlayDraftScope>
+              </AttackFollowUpProvider>
+              </OpeningAttackContext.Provider>
+              </EnemyTurnsContext.Provider>
+              {/* The fight ends where the last exchange ends: mark the enemy, turn to the next one, or finish. */}
+              <section className="play-combat-finish" aria-label="전투 마무리">
+                {(targets.length > 1 || selected.status) && <ChoiceButtons className="choice-inline" label={`${selected.label} 상태`} disabled={done}
+                  value={selected.status ?? 'active'} onChange={(status) => setTargetStatus(selected.id, status)} options={[
+                    { value: 'active', label: '교전 중' }, { value: 'defeated', label: '처치' }, { value: 'left', label: '이탈' },
+                    ...(selected.status === 'dominated' ? [{ value: 'dominated' as const, label: STATUS_LABELS.dominated }] : []),
+                  ]} />}
+                {!done && <div className="play-combat-complete">
+                  {selected.status && activeTargets[0] && <button type="button" className="btn primary" data-play-next=""
+                    onClick={() => setLineup((previous) => ({ ...previous, activeId: activeTargets[0].id }))}>다음 적 · {activeTargets[0].label}</button>}
+                  <button type="button" className={tracksDefeats && !activeTargets.length ? 'btn primary' : 'btn ghost'}
+                    data-play-next={tracksDefeats && !activeTargets.length ? '' : undefined} disabled={tracksDefeats && activeTargets.length > 0}
+                    onClick={() => onBattleEnd(primary, 'victory', targets.map(({ creature }) => creature), defeatedTargets)}>승리 후 전투 마치기</button>
+                  <button type="button" className="btn ghost"
+                    onClick={() => onBattleEnd(primary, 'ended', targets.map(({ creature }) => creature), defeatedTargets)}>전투만 마치기</button>
+                  {tracksDefeats && activeTargets.length > 0 &&
+                    <p className="play-combat-note">승리를 확정하려면 교전 중인 적을 처치 또는 이탈로 표시하세요.</p>}
+                </div>}
+                {!fled && finished && currentOutcome && onPreviewBattleEnd && (currentOutcome === 'victory' || !tracksDefeats || activeTargets.length === 0) &&
+                  <FightOutcomeEditor current={currentOutcome}
+                    preview={(outcome) => onPreviewBattleEnd(outcome, targets.map(({ creature }) => creature), defeatedTargets)}
+                    onConfirm={(outcome) => onBattleEnd(primary, outcome, targets.map(({ creature }) => creature), defeatedTargets, true)} />}
+              </section>
             </div>
           </div>
-          {fled && <p className="play-condition">후퇴 기록을 남겼습니다. 탐험 화면의 재진입 목록에서 이 적 편성을 다시 열 수 있습니다.</p>}
-          {finished && !fled && <p className="play-condition">이 전투의 종료를 확정했습니다. 전투 이후 결과는 휴식·정리에서 확인할 수 있습니다.</p>}
         </>
       ) : (
         <div className="play-combat-lookup">
@@ -495,48 +577,11 @@ export function PlayCombat({ initialKind = 'encounter', domainOverseer, domainOv
           )}
         </div>
       )}
-      {fighting && <PlayDraftScope key={roundScope} name={roundScope}>
-        <PlayTurnSummary selected={selected?.status ? undefined : selected} belt={belt}
-          onAttack={() => selectedCard.current?.openPcAttack()} onEnemyAction={() => selectedCard.current?.openEnemyAction()} onBelt={onOpenBelt}
-          onMastery={() => openTool('mastery')} onFlee={() => openTool('flee')}
-          minions={roster.alive.map(({ label, health, max }) => ({ label, health, max }))} onMinions={() => openTool('minions')} />
-        <CombatLingeringAlert />
-      </PlayDraftScope>}
-      <div className="play-combat-toolbox">
-        <PlayStrip label="전투 진행 도구" prefix={toolStrip} value={tool} onChange={setTool} items={toolItems} />
-        {selected && profile && <>
-          <PlayStripPane prefix={toolStrip} id="start" open={tool === 'start'}>
-            <PlayDraftScope key={`encounter-start-${lineup.encounterId}`} name={`encounter-start-${lineup.encounterId}`}>
-              <section className="creature-encounter" aria-label="조우 시작"><EncounterStart creature={profile} onResolved={settleStart}
-                quickWeapon={weapons.some(({ quick }) => quick)} /></section>
-            </PlayDraftScope>
-          </PlayStripPane>
-          <PlayStripPane prefix={toolStrip} id="allocation" open={tool === 'allocation'}>
-            <PlayDraftScope key={`allocation-${targetIds}`} name={`allocation-${targetIds}`}>
-              <PlayTargetAllocation targets={targets} />
-            </PlayDraftScope>
-          </PlayStripPane>
-          <PlayDraftScope key={roundScope} name={roundScope}>
-            {activeTargets.length > 1 && <PlayStripPane prefix={toolStrip} id="compare" open={tool === 'compare'}>
-              <PlayDamageComparison targets={activeTargets} />
-            </PlayStripPane>}
-          </PlayDraftScope>
-        </>}
+      {!selected && <div className="play-fight-turn">
+        <PlayStrip label="전투 진행 도구" prefix={toolStrip} value={tool} onChange={setTool} items={turnItems} />
         {masteryPane}
         {minionPane}
-        {fighting && <PlayStripPane prefix={toolStrip} id="flee" open={tool === 'flee'}>
-          <PlayDraftScope key={`flee-${lineup.encounterId}`} name={`flee-${lineup.encounterId}`}>
-            <PlayFlee onFlee={() => onFlee(activeTargets.map(({ creature }) => creature), targets.map(({ creature }) => creature))} />
-          </PlayDraftScope>
-        </PlayStripPane>}
-      </div>
-      {selected && <AttackFollowUpProvider encounterId={lineup.encounterId} targetId={selected.id} readOnly={!fighting || !!selected.status}>
-        <PlayDraftScope key={`target-${selected.id}`} name={`target-${selected.id}`}>
-          <CreatureCombatCard ref={selectedCard} creature={selected.creature} targetName={selected.label}
-            entry={entryById.get(selected.creature.id)!} summons={summons} showEncounterStart={false} showAftermath={false} weapons={weapons}
-            allowApplyingConditions={fighting && !selected.status} />
-        </PlayDraftScope>
-      </AttackFollowUpProvider>}
+      </div>}
     </section>
   );
 }

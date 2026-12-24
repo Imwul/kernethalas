@@ -32,7 +32,7 @@
   padding: var(--s2) var(--s3);
   color: var(--ink-2);
   border-inline-start: 2px solid var(--ochre);
-  font: 14px/1.5 var(--f-ui);
+  font: var(--t-ui)/1.5 var(--f-ui);
   overflow-wrap: anywhere;
 }
 .campaign-storage-status p { margin: 0 0 var(--s2); }
@@ -40,7 +40,7 @@
 .home-play-resume { display: grid; gap: var(--s1); min-inline-size: 0; }
 .home-play-resume .home-play-launch { white-space: normal; overflow-wrap: anywhere; }
 .home-play-resume .home-play-launch svg { flex: none; }
-.home-play-resume-info { color: var(--ink-2); font: 14px/1.45 var(--f-ui); overflow-wrap: anywhere; }
+.home-play-resume-info { color: var(--ink-2); font: var(--t-ui)/1.45 var(--f-ui); overflow-wrap: anywhere; }
 
 @media (max-width: 620px) {
   .play-header { position: relative; }

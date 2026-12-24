@@ -1,6 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { closeDrawer, openDrawer } from './helpers/play-desk';
 import { choose } from './helpers/choice';
+import { expectNextDie } from './helpers/dice';
+import { takeSide, turnBar } from './helpers/combat';
 
 const by = (scope: Pick<Locator, 'getByRole'>, role: Parameters<Locator['getByRole']>[0], name: string) => scope.getByRole(role, { name, exact: true });
 
@@ -15,6 +17,20 @@ async function check(scope: Locator, skill: string, roll: string) {
   await input.press('Enter');
 }
 
+/** The Giant Spider's Venomous Bite hits, does its damage, and the Endurance check after the hit is failed. */
+async function bite(card: Locator) {
+  const action = card.getByRole('textbox', { name: '직접 굴린 값' }).first();
+  await action.fill('1');
+  await action.press('Enter');
+  await by(card, 'textbox', '공격자 D100').fill('31');
+  await by(card, 'textbox', '방어자 수치').fill('50');
+  await by(card, 'textbox', '방어자 D100').fill('92');
+  const hit = by(by(card, 'region', 'PC 명중 부위'), 'textbox', '직접 굴린 값');
+  await hit.fill('12');
+  await hit.press('Enter');
+  await check(by(card, 'region', '명중 뒤 판정'), 'Endurance', '95');
+}
+
 test('a creature poison reaches the PC, each round asks for its damage, and Endurance ends it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/play');
@@ -25,10 +41,11 @@ test('a creature poison reaches the PC, each round asks for its damage, and Endu
   await combat.getByRole('button', { name: 'Giant Spider', exact: true }).click();
 
   const card = combat.getByRole('region', { name: '전투 카드' }).first();
-  await card.getByRole('textbox', { name: '직접 굴린 값' }).first().fill('1');
-  await card.getByRole('button', { name: '확인', exact: true }).first().click();
-  await card.getByRole('button', { name: 'PC에 적용 · 중독 (1)' }).click();
-  await expect(card.getByRole('button', { name: '중독 적용함' })).toBeDisabled();
+  await bite(card);
+  const afterHit = card.getByRole('region', { name: '명중 뒤 판정' });
+  await expect(afterHit).toContainText('Endurance 실패 · Poisoned (1) 상태가 된다');
+  // Settled: the roll and its effect stay to be read, not to be rolled twice.
+  await expect(afterHit.getByRole('textbox')).toHaveCount(0);
   const warnings = page.getByRole('group', { name: '캐릭터 상태와 경고' });
   await expect(warnings.getByRole('button', { name: '중독' })).toBeVisible();
 
@@ -48,7 +65,7 @@ test('a creature poison reaches the PC, each round asks for its damage, and Endu
   await expect(lingering).toContainText('2라운드 지속 피해 · 2');
   await page.reload();
   await expect(lingering).toContainText('2라운드 지속 피해 · 2');
-  await expect(card.getByRole('button', { name: '중독 적용함' })).toBeDisabled();
+  await expect(afterHit).toContainText('Endurance 실패');
 
   await check(resistance, 'Endurance', '92');
   await expect(lingering).toContainText('이번 라운드의 중독 저항을 사용했습니다.');
@@ -59,7 +76,8 @@ test('a creature poison reaches the PC, each round asks for its damage, and Endu
   await page.getByRole('button', { name: '직전 굴림 되돌리기' }).click();
   await expect(resistance).toBeVisible();
   await check(resistance, 'Endurance', '12');
-  await expect(combat.getByRole('group', { name: 'PC 지속 피해 상태 추가' })).toBeVisible();
+  await expect(lingering).toHaveCount(0);
+  await expect(turnBar(combat).getByRole('button', { name: 'PC 상태 추가' })).toBeVisible();
 
   await go(page, '저널');
   await expect(page.getByRole('checkbox', { name: '1라운드 지속 피해 2 (중독 2 · Armor 무시)' })).toBeVisible();
@@ -140,7 +158,7 @@ test('camp treatment removes only the selected condition and its roll can be rew
   await history.getByRole('button', { name: '야영 판정 D20 12 수정 미리보기' }).click();
   await history.getByRole('button', { name: '이 굴림부터 다시 입력' }).click();
   await expect(warnings.getByRole('button', { name: '출혈' })).toBeVisible();
-  await expect(die).toBeFocused();
+  await expectNextDie(die);
   await go(page, '저널');
   await expect(journal.getByRole('checkbox', { name: 'Bandage −1 (야영)' })).toHaveCount(0);
 });
@@ -154,11 +172,7 @@ test('rewinding a creature action also rewinds its applied condition and round d
   await by(combat, 'searchbox', '생물 이름').fill('Giant Spider');
   await by(combat, 'button', 'Giant Spider').click();
   const card = by(combat, 'region', '전투 카드');
-  const roll = by(card, 'textbox', '직접 굴린 값');
-  const apply = by(card, 'button', 'PC에 적용 · 중독 (1)');
-  await roll.fill('1');
-  await roll.press('Enter');
-  await apply.click();
+  await bite(card);
   const effects = by(combat, 'region', '전투 중 지속 피해');
   await by(effects, 'button', '중독 1 올리기').click();
   await by(effects, 'button', '1라운드 피해 적용 · 2').click();
@@ -167,9 +181,7 @@ test('rewinding a creature action also rewinds its applied condition and round d
   await expect(history.getByRole('group', { name: '굴림 수정 미리보기' })).toContainText('1라운드 지속 피해');
   await by(history, 'button', '이 굴림부터 다시 입력').click();
   await expect(effects).toHaveCount(0);
-  await roll.fill('1');
-  await roll.press('Enter');
-  await apply.click();
+  await bite(card);
   await expect(by(effects, 'button', '1라운드 피해 적용 · 1')).toBeEnabled();
 });
 
@@ -181,6 +193,8 @@ test('an enemy hit opens its PC hit-location roll right under the attack at 320p
   await by(combat, 'searchbox', '생물 이름').fill('Giant Spider');
   await by(combat, 'button', 'Giant Spider').click();
   const card = by(combat, 'region', '전투 카드');
+  // Taking the enemy's turn without rolling Initiative here: the tray goes on with the enemy.
+  await takeSide(combat, '적 행동');
   const action = by(card, 'textbox', '직접 굴린 값');
   await action.fill('1');
   await action.press('Enter');
@@ -190,8 +204,11 @@ test('an enemy hit opens its PC hit-location roll right under the attack at 320p
   await page.setViewportSize({ width: 320, height: 760 });
   await by(attack, 'textbox', '방어자 D100').fill('92');
   const hit = by(by(card, 'region', 'PC 명중 부위'), 'textbox', '직접 굴린 값');
-  await hit.scrollIntoViewIfNeeded();
-  await expect(hit).toBeInViewport({ ratio: 1 });
+  // The tray moves on to it, and its slot stands right under the attack.
+  await expectNextDie(hit);
+  const slot = by(card, 'region', 'PC 명중 부위').locator('.dice-slot-face');
+  await slot.scrollIntoViewIfNeeded();
+  await expect(slot).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 

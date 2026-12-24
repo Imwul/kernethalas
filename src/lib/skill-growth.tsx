@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import type { CheckResult } from './dice';
 import { usePlayDraft } from './play-draft';
 import { isSkillDouble, skillCriticalEffect } from './skill-criticals';
+import { NO_SHEET_EFFECTS, SHEET_EFFECTS_SLOT, skillSheetEffect } from './skill-effects';
 
 export const SKILL_GROWTH_SLOT = 'pendingSkillGrowth';
 const SKILL_CRITICAL_SLOT = 'skillCriticalHistory';
@@ -69,6 +70,9 @@ export function useRecordSkillCritical() {
     const line = [label, `D100 ${result.raw.value === 100 ? '00' : result.raw.value}`,
       result.outcome === 'critical' ? '대성공' : '대실패', effect].filter(Boolean).join(' · ');
     write?.(generation, SKILL_CRITICAL_SLOT, (previous) => [...previous, line], NO_CRITICALS);
+    // An override means the tool settles the effect itself (the fear check at the start of a fight).
+    const rule = effectSkill && effectOverride === undefined ? skillSheetEffect(effectSkill, result.outcome) : null;
+    if (rule) write?.(generation, SHEET_EFFECTS_SLOT, (previous) => [...previous, { id: crypto.randomUUID(), rule }], NO_SHEET_EFFECTS);
     markGrowth(skill);
   }, [generation, markGrowth, write]);
 }

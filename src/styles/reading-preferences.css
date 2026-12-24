@@ -1,5 +1,5 @@
 .reading-settings-trigger { min-inline-size: 44px; min-block-size: 44px; flex: none; }
-.reading-settings-trigger span { font: 700 14px/1 var(--f-ui); white-space: nowrap; }
+.reading-settings-trigger span { font: 700 var(--t-ui)/1 var(--f-ui); white-space: nowrap; }
 .reading-settings {
   inline-size: min(420px, calc(100% - 24px));
   max-block-size: calc(100dvh - 24px);
@@ -18,12 +18,12 @@
   padding: var(--s4);
 }
 .reading-settings-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
-.reading-settings h2 { margin: 0; font: 400 24px/1.35 var(--f-ko-display); }
+.reading-settings h2 { margin: 0; font: 400 var(--t-title-l)/1.35 var(--f-ko-display); }
 .reading-settings .iconbtn, .reading-settings .field select { min-block-size: 44px; }
 .reading-settings .field select { inline-size: 100%; }
 .reading-settings-check { display: flex; align-items: center; gap: var(--s2); min-block-size: 44px; font-family: var(--f-ui); }
 .reading-settings-check input { inline-size: 18px; block-size: 18px; margin: 0; }
-.reading-settings [role='status'] { margin: 0; color: var(--ink-2); font: 14px/1.45 var(--f-ui); }
+.reading-settings [role='status'] { margin: 0; color: var(--ink-2); font: var(--t-ui)/1.45 var(--f-ui); }
 
 :root[data-reading-contrast='high'] {
   --ink-2: var(--ink);
@@ -36,13 +36,8 @@
 :root[data-reading-contrast='high'] .ttable tr.hit td:first-child { box-shadow: inset 5px 0 0 var(--oxblood); }
 :root[data-reading-contrast='high'] :is([aria-current='step'], .seg button[aria-pressed='true']) { text-decoration: underline; text-underline-offset: .2em; }
 
+/* Every size is a rem token (app.css), so the root size is all this has to change. */
 :root[data-reading-text='large'] { font-size: 112.5%; }
-:root[data-reading-text='large'] body { font-size: 19px; }
-:root[data-reading-text='large'] :is(.reference-summary, .ttable, .play-facts dd, .play-journal-output p) { font-size: 20px; }
-:root[data-reading-text='large'] :is(.ttable td .lbl, .ttable td .src, .ttable td .fx, .play-explore-note) { font-size: 17px; }
-:root[data-reading-text='large'] :is(.ttable th, .ttable td.rng, .ttable .nexts) { font-size: 15px; }
-:root[data-reading-text='large'] :is(.field > span, .field > label, .ruling-note-text) { font-size: 16px; }
-:root[data-reading-text='large'] :is(.field input, .field select, .field textarea) { font-size: 17px; }
 
 :root[data-reading-density='compact'] :is(.ttable td, .reference-quick, .play-facts > div) { padding-block: 6px; }
 :root[data-reading-density='compact'] :is(.reference-summary, .ttable, .play-facts dd) { line-height: 1.45; }
@@ -83,7 +78,7 @@
     content: attr(data-col);
     display: block;
     color: var(--ink-2);
-    font: 13px/1.4 var(--f-ui);
+    font: var(--t-label)/1.4 var(--f-ui);
   }
 }
 

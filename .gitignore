@@ -14,3 +14,6 @@ scripts/.overlay-hints.json
 .env*
 test-results/
 playwright-report/
+
+# Local screenshots from `npm run shots` (may show local source text)
+.shots/

@@ -2,6 +2,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { closeDrawer, openDrawer, openPane } from './helpers/play-desk';
 import { detectTrap, skillRoll } from './helpers/skill-roll';
 import { choose } from './helpers/choice';
+import { addSame } from './helpers/combat';
+import { expectNextDie } from './helpers/dice';
 
 const WIDTH = Number(process.env.KN_FIELD_WIDTH ?? '320');
 const region = (scope: Page | Locator, name: string) => scope.getByRole('region', { name, exact: true });
@@ -210,14 +212,14 @@ test('a deferred roll reopens the selected attempt and stays identified after ch
   await closeDrawer(page);
   await button(attempts, '1회차').click();
   // close the search pane: jumping to the deferred roll must reopen it
-  const searchPane = explore.getByRole('button', { name: /^방 뒤지기/ });
+  const searchPane = explore.locator('.play-strip').getByRole('button', { name: /^방 뒤지기/ });
   await searchPane.click();
   await expect(searchPane).toHaveAttribute('aria-expanded', 'false');
   await go(page, '휴식·정리');
   await openDrawer(page, '보류');
   await button(tray, '입력칸으로').click();
   const search = region(explore, '방 뒤지기 판정 2회차');
-  await expect(box(search, 'Scavenge D100')).toBeFocused();
+  await expectNextDie(box(search, 'Scavenge D100'));
   await expect(button(attempts, '2회차')).toHaveAttribute('aria-pressed', 'true');
   await page.reload();
   await openDrawer(page, '보류');
@@ -251,7 +253,7 @@ test('a deferred combat roll restores its exact enemy when labels are identical'
   await box(tray, '대상 메모 (선택)').fill('첫 Necropede');
   await button(tray, '보류 표시').click();
   await closeDrawer(page);
-  await button(combat, '같은 생물 추가').click();
+  await addSame(combat);
   const roster = combat.getByRole('group', { name: '전투 대상', exact: true });
   await expect(button(roster, 'Necropede 2')).toHaveAttribute('aria-pressed', 'true');
   await expect(action).not.toHaveAttribute('data-play-roll-field', original!);
@@ -259,5 +261,5 @@ test('a deferred combat roll restores its exact enemy when labels are identical'
   await button(tray, '입력칸으로').click();
   await expect(button(roster, 'Necropede 1')).toHaveAttribute('aria-pressed', 'true');
   await expect(action).toHaveAttribute('data-play-roll-field', original!);
-  await expect(action).toBeFocused();
+  await expectNextDie(action);
 });

@@ -11,6 +11,7 @@ import { encounterInteger } from '../../lib/encounter-start';
 import { abilityRoll, describeMasteryAbility, readMasteryInteger, type MasteryAbility } from '../../lib/mastery-play';
 import { PlayDraftScope, useClearPlayDraftScope, usePlayDraft, usePlayDraftScope, usePlayDraftState, usePlayRoll } from '../../lib/play-draft';
 import { USE_ABILITY_EVENT, type PlayAbilityRequest } from './PlayCharacter';
+import { woundsText } from '../../lib/character-progress';
 import { ExhaustionHealNote } from './ExhaustionHealNote';
 import { abilityRestLimit, usePlayOngoingEffects } from '../../lib/play-effects';
 import { gearCount, type PaperChange } from '../../lib/play-inventory';
@@ -109,7 +110,7 @@ function abilityDamage(ability: MasteryAbility, target: MasteryTarget, draft: Ta
   return Number.isSafeInteger(result.beforeArmor) && Number.isSafeInteger(result.reacted) ? result : null;
 }
 
-function targetEffect(ability: MasteryAbility, target: MasteryTarget, draft: TargetDraft, spent: number | null, arcaneFeedback = 0) {
+function targetEffect(ability: MasteryAbility, target: MasteryTarget, draft: TargetDraft, spent: number | null, arcaneFeedback = 0, halfHealing = false) {
   const hit = targetGate(ability, target, draft);
   if (!hit) return null;
   if (!hit.applies) return { text: hit.text, damage: 0, applies: !!ability.resisted && hit.text.includes(ability.resisted) };
@@ -134,13 +135,13 @@ function targetEffect(ability: MasteryAbility, target: MasteryTarget, draft: Tar
       if (ability.id.startsWith('m-frostweaver:') && damage > 0) annotation = 'Freezing (Relentless Winter)';
     } else if (effect.mode === 'pool') {
       rolled = `피해 풀 ${effect.type} ${draft.roll!.dice.join(' / ')}`;
-    } else if (effect.mode === 'recovery') rolled = `${effect.label === 'Wounds' ? 'Health' : effect.label} +${amount}`;
+    } else if (effect.mode === 'recovery') rolled = effect.label === 'Wounds' ? woundsText(amount, halfHealing) : `${effect.label} +${amount}`;
     else if (effect.mode === 'duration') rolled = `${amount}라운드 지속`;
     else rolled = `받는 피해 −${amount}`;
   }
   if (ability.special === 'shell' && spent !== null) rolled = `피해 ${Math.floor(spent / 2)} 흡수`;
   if (ability.special === 'cleanse' && spent !== null) rolled = `Sanity +${Math.floor(spent / 3)}`;
-  if (ability.name === 'Drain Lifeforce' && damage > 0) rolled += ` · 내 Health +${damage}`;
+  if (ability.name === 'Drain Lifeforce' && damage > 0) rolled += ` · 내 ${woundsText(damage, halfHealing)}`;
   if (ability.name === "God's Will" && damage > 0) rolled += ` · 내 Sanity +${damage}`;
   return { text: [hit.text, rolled, annotation].filter(Boolean).join(' · '), damage, applies: !conditionImmune };
 }
@@ -176,7 +177,8 @@ function TargetControls({ ability, target, draft, level, spent, onChange }: {
 }) {
   const outcome = targetGate(ability, target, draft);
   const effect = abilityRoll(ability, spent);
-  const resolved = targetEffect(ability, target, draft, spent);
+  const halfHealing = !!usePlayCharacter()?.halfHealing;
+  const resolved = targetEffect(ability, target, draft, spent, 0, halfHealing);
   const attackResult = draft.attack && draft.defense && ability.check === 'attack' ? resolveAttack(draft.attack, draft.defense) : null;
   const stats = target.creature ? calculateCreatureAdaptation(target.creature, level).stats : undefined;
   const defense = ability.check === 'attack' ? { stat: 'Combat Skill', value: stats?.combatSkill.value }
@@ -293,14 +295,16 @@ function AbilityForm({ ability, targets, records, onRecord, onDominate }: {
   const stillSustained = ability.sustained && tracked?.reserved;
   const restLimit = abilityRestLimit(ability.text);
   const passive = ability.passive && !ACTIVE_PAPER_PASSIVES[ability.name];
-  const complete = !passive && !draft.blocked && !invalidAether && (!variableCost || spent !== null) && validCount
+  // Without a lightsource the PC is Blinded (p.96), which rules out Mastery abilities (p.88).
+  const blocked = draft.blocked || !!pc?.blinded;
+  const complete = !passive && !blocked && !invalidAether && (!variableCost || spent !== null) && validCount
     && !usedOnce && !stillSustained && !tracked?.used && !(holdsMinion && roster.full);
   // Arcanist “Arcane Feedback” (p.24): +1 Arcane damage for each earlier Arcane hit from the PC's Abilities on that creature.
   const feedbackOn = !!pc?.mastery.has('Arcane Feedback');
   const arcaneHitsOn = (id: string) => feedbackOn ? records.filter(({ arcaneHits }) => arcaneHits?.includes(id)).length : 0;
   const arcaneEffect = abilityRoll(ability, spent)?.type === 'Arcane';
   const results = complete ? chosen.map((target) => ({ ...target,
-    result: targetEffect(ability, target, draft.rolls[target.id] ?? {}, spent, arcaneHitsOn(target.id)) })) : [];
+    result: targetEffect(ability, target, draft.rolls[target.id] ?? {}, spent, arcaneHitsOn(target.id), pc?.halfHealing) })) : [];
   const allResolved = !!results.length && results.every(({ result }) => result !== null);
   const detail = allResolved ? results.flatMap(({ label, result }) => result ? [`${label ? `${label} · ` : ''}${result.text}`] : []) : [];
   const healedSanity = ability.name === 'Soul Harvest' ? 2 * results.filter(({ result }) => (result?.damage ?? 0) > 0).length : 0;
@@ -323,7 +327,7 @@ function AbilityForm({ ability, targets, records, onRecord, onDominate }: {
           <span lang="en">{summoned.name}</span> · Health {summoned.health}{roster.necrolord && summoned.types.includes('Undead') ? '+2 (Necrolord)' : ''} · Combat Skill {summoned.combatSkill} · Magic Resistance {summoned.magicResistance} · Armor {summoned.armor}
           {' '}<XRef id={summoned.id}>능력치와 행동</XRef></span>}
       </div>
-      {/Wounds|Health를? \d|회복/.test(ability.text) && <ExhaustionHealNote />}
+      {/Wounds/.test(ability.text) && <ExhaustionHealNote applied />}
       {passive && <p className="mastery-note">배운 패시브 효과를 종이 시트에 반영합니다.</p>}
       {!passive && <>
         <div className="mastery-form-fields">
@@ -369,8 +373,8 @@ function AbilityForm({ ability, targets, records, onRecord, onDominate }: {
         {ability.targets === 'half-level' && <p className={level !== null && !validCount && chosen.length ? 'field-err' : 'mastery-note'} role="status">
           {limit === null ? 'PC 레벨을 입력하면 대상 수를 확인합니다.' : `레벨의 절반을 올려 최대 ${limit}체 · 선택 ${chosen.length}체`}
         </p>}
-        <label className="mastery-tick"><input type="checkbox" checked={draft.blocked} onChange={(event) => patch({ blocked: event.target.checked })} />현재 Blinded 또는 Prone</label>
-        {draft.blocked && <p className="mastery-note" role="status">이 상태에서는 Mastery 능력을 사용할 수 없습니다.</p>}
+        <label className="mastery-tick"><input type="checkbox" checked={blocked} disabled={!!pc?.blinded} onChange={(event) => patch({ blocked: event.target.checked })} />현재 Blinded 또는 Prone</label>
+        {blocked && <p className="mastery-note" role="status">{pc?.blinded ? '광원 없음 · Blinded. ' : ''}이 상태에서는 Mastery 능력을 사용할 수 없습니다.</p>}
         {tracked?.used && <p className="mastery-note" role="status">이미 사용했습니다. {tracked.used === 'camp' ? '야영' : '숨 고르기 또는 야영'} 완료를 확인하면 다시 쓸 수 있습니다.</p>}
         {usedOnce && <p className="mastery-note" role="status">이번 전투·장소 기록에 이 사용 제한이 적용됩니다.</p>}
         {holdsMinion && roster.full && <p className="mastery-note" role="status">소환수 명부가 가득 찼습니다. 명부에서 소환수를 정리한 뒤 사용하세요.</p>}

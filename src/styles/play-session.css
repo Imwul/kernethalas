@@ -7,7 +7,7 @@
   border: 1px solid var(--rule);
   border-inline-start: 3px solid var(--copper);
   background: var(--paper);
-  font: 14px/1.5 var(--f-ui);
+  font: var(--t-ui)/1.5 var(--f-ui);
   overflow-wrap: anywhere;
 }
 .play-session-heading, .play-session-buttons {
@@ -16,7 +16,7 @@
   align-items: center;
   gap: var(--s1) var(--s2);
 }
-.play-session-heading h2 { margin: 0; font: 400 24px/1.2 var(--f-ko-display); }
+.play-session-heading h2 { margin: 0; font: 400 var(--t-title-l)/1.2 var(--f-ko-display); }
 .play-session-card p { margin: 0; }
 .play-session-card .btn { min-block-size: 44px; max-inline-size: 100%; }
 .play-session-heading > div { min-inline-size: 0; }

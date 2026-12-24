@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { expectNextDie } from './helpers/dice';
+import { choose, chosen } from './helpers/choice';
 
 test('physical rolls lead to the next field on request, undo linked effects, and carry tension across restored locations', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
@@ -11,9 +13,8 @@ test('physical rolls lead to the next field on request, undo linked effects, and
   const lairRoll = lair.getByRole('textbox', { name: '직접 굴린 값', exact: true });
   await lairRoll.fill('8');
   await lairRoll.press('Enter');
-  const tension = explore.getByRole('combobox', { name: '긴장 주사위 크기' });
   const tensionValue = explore.getByRole('textbox', { name: '긴장 주사위 굴린 값' });
-  await tension.selectOption('4');
+  await choose(explore, '긴장 주사위 크기', '4');
   await tensionValue.fill('2');
   await tensionValue.press('Enter');
   const darkness = explore.getByRole('region', { name: '짙어지는 어둠', exact: true });
@@ -21,18 +22,20 @@ test('physical rolls lead to the next field on request, undo linked effects, and
   const next = page.getByRole('button', { name: '다음 행동', exact: true });
   await expect(next).toHaveAccessibleDescription(/짙어지는 어둠/);
   await next.click();
-  await expect(darknessValue).toBeFocused();
-  await darknessValue.fill('69');
-  await darknessValue.press('Enter');
+  await expectNextDie(darknessValue);
+  const entry = page.getByRole('textbox', { name: '다음 굴림 결과 입력' });
+  await expect(entry).toBeFocused();
+  await entry.fill('69');
+  await entry.press('Enter');
   const encounter = explore.getByRole('region', { name: '조우 판정', exact: true });
   await expect(next).toHaveAccessibleDescription(/조우 판정/);
   await next.click();
-  await expect(encounter.getByRole('textbox', { name: '직접 굴린 값' })).toBeFocused();
+  await expectNextDie(encounter.getByRole('textbox', { name: '직접 굴린 값' }));
   const undo = page.getByRole('button', { name: '직전 굴림 되돌리기' });
   await expect(undo).toBeEnabled();
   await undo.click();
   await expect(encounter).toHaveCount(0);
-  await expect(darkness.getByRole('status')).not.toContainText('방에 들어갈 때마다');
+  await expect(darkness.getByRole('status')).toHaveCount(0);
   await darknessValue.fill('69');
   await darknessValue.press('Enter');
 
@@ -52,7 +55,7 @@ test('physical rolls lead to the next field on request, undo linked effects, and
   await journal.getByRole('button', { name: '다음 장소', exact: true }).click();
   await room.click();
   await expect(explore.getByRole('link', { name: '광원 2 소모' })).toBeVisible();
-  await expect(tension).toHaveValue('8');
+  await expect(chosen(explore, '긴장 주사위 크기')).toHaveAttribute('data-value', '8');
   await tensionValue.fill('2');
   await tensionValue.press('Enter');
   await stages.getByRole('button', { name: '저널', exact: true }).click();
@@ -60,6 +63,6 @@ test('physical rolls lead to the next field on request, undo linked effects, and
   await expect(journal.getByRole('textbox', { name: '장소 이름 (선택)' })).toHaveValue('');
   await journal.getByRole('button', { name: '다음 장소', exact: true }).click();
   await room.click();
-  await expect(tension).toHaveValue('6');
+  await expect(chosen(explore, '긴장 주사위 크기')).toHaveAttribute('data-value', '6');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });

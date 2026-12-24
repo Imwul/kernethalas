@@ -3,14 +3,14 @@
  * can show the running totals without a second bookkeeping step. Only resolved numbers count ("XP +10",
  * "Exhaustion −2"); a change that still shows a die is left to the player.
  */
-import type { MadnessTiming, RoomProgress } from './play-character';
+import type { MadnessTiming, RoomProgress, RoomStep } from './play-character';
 
 type SheetLine = { id: string; text: string };
 
 const XP_GAIN = /XP \+(\d{1,3}(?:,\d{3})+|\d+)/g;
 const EXHAUSTION = /Exhaustion\s*([+−-])\s*(\d+)(?!\s*[dD]\d)/g;
-// current Sanity only: "최대 Sanity −5" and "Sanity 최대치 +3" change the maximum
-const SANITY = /(?<!최대 )Sanity\s*([+−-])\s*(\d+)(?!\s*[dD]\d)/g;
+// current Sanity only: "최대 Sanity −5" and "Sanity 최대치 +3" change the maximum, "임시 Sanity +10" is spent first
+const SANITY = /(?<!(?:최대|임시) )Sanity\s*([+−-])\s*(\d+)(?!\s*[dD]\d)/g;
 // current Health, Toughness and Aether, read the same way ("최대 …" changes the maximum, a die is left to the player)
 const VITAL = {
   health: /(?<!최대 )Health\s*([+−-])\s*(\d+)(?!\s*[dD]\d)/g,
@@ -19,13 +19,22 @@ const VITAL = {
 } as const;
 export type VitalKey = keyof typeof VITAL;
 export const VITAL_KEYS = Object.keys(VITAL) as VitalKey[];
-// Temporary Toughness a won fight gives (Conqueror's Vitality); it is spent before Toughness. Item use writes its own
-// "임시 Toughness +N" lines but adds the amount to the record directly, so only this source is read here.
-const TEMP_TOUGHNESS = /임시 Toughness\s*\+\s*(\d+) \(Conqueror's Vitality\)/g;
-export function tempToughnessGain(text: string) {
+// Core p.86: healing given in Wounds fills Toughness first and only then Health.
+const WOUNDS = /Wounds\s*\+\s*(\d+)(?!\s*[dD]\d)/g;
+// Temporary points are spent before the real ones from the moment they are gained. Earlier saves wrote an item's
+// "임시 Toughness +N" line but added the amount to the record directly, so a line counts only with this id or source.
+export const TEMP_LINE_ID = 'temp-';
+const TEMP = { Toughness: /임시 Toughness\s*\+\s*(\d+)/g, Sanity: /임시 Sanity\s*\+\s*(\d+)/g } as const;
+const sum = (text: string, pattern: RegExp) => {
   let total = 0;
-  for (const match of text.matchAll(TEMP_TOUGHNESS)) total += Number(match[1]);
+  for (const match of text.matchAll(pattern)) total += Number(match[1]);
   return total;
+};
+/** Sheet lines a confirmed Breather or Camp writes; a rest ends Temporary points (Core p.13). */
+const REST_LINE = /^(?:breather|camp):/;
+export const woundsHealed = (text: string) => sum(text, WOUNDS);
+export function tempGain({ id, text }: SheetLine, kind: keyof typeof TEMP) {
+  return id.startsWith(TEMP_LINE_ID) || text.includes("(Conqueror's Vitality)") ? sum(text, TEMP[kind]) : 0;
 }
 
 export function vitalChange(text: string, key: VitalKey) {
@@ -59,9 +68,12 @@ export function exhaustionChange(text: string, less = 0) {
 /**
  * XP spent on level-ups this place is subtracted, since a level-up resets XP (p.62). Madness results 4 and 7
  * make every Sanity loss 1 larger and every XP gain 10 smaller per result.
+ * `order` lists the line ids as they were first recorded: recovery past a maximum is lost at that moment, so the
+ * running values follow the records one by one rather than their sum.
  */
 export function roomProgress(sheet: readonly SheetLine[], xpSpent = 0,
-  { xpLoss = 0, extraSanityLoss = 0, goals = {}, madnessTiming = [], exhaustionLess = 0, sanityImmune = false }: {
+  { xpLoss = 0, extraSanityLoss = 0, goals = {}, madnessTiming = [], exhaustionLess = 0, sanityImmune = false, order = [] }: {
+    order?: readonly string[];
     xpLoss?: number; extraSanityLoss?: number; goals?: Record<string, number>; madnessTiming?: MadnessTiming[];
     exhaustionLess?: number;
     /** An item makes the PC immune to Sanity loss in this place (Fragment 13). */
@@ -74,7 +86,8 @@ export function roomProgress(sheet: readonly SheetLine[], xpSpent = 0,
   let exhaustion = 0;
   let sanity = 0;
   const vitals = { health: 0, toughness: 0, aether: 0 };
-  let tempToughness = 0;
+  const steps: (RoomStep & { rank: number })[] = [];
+  const ranks = new Map(order.map((id, index) => [id, index]));
   const exemptions = { 4: new Map<string, number>(), 7: new Map<string, number>() };
   for (const { result, previousLines } of madnessTiming) {
     const counts = exemptions[result];
@@ -89,10 +102,15 @@ export function roomProgress(sheet: readonly SheetLine[], xpSpent = 0,
     const rawMind = sanityChange(text, Math.max(0, extraSanityLoss - (exemptions[4].get(id) ?? 0)));
     const mind = sanityImmune ? Math.max(0, rawMind) : rawMind;
     if (mind) { sanity += mind; sanityItems.push(text); }
-    for (const key of VITAL_KEYS) vitals[key] += vitalChange(text, key);
-    tempToughness += tempToughnessGain(text);
+    const step: RoomStep = { exhaustion: changed, sanity: mind, health: vitalChange(text, 'health'), toughness: vitalChange(text, 'toughness'),
+      aether: vitalChange(text, 'aether'), wounds: woundsHealed(text),
+      tempToughness: tempGain({ id, text }, 'Toughness'), tempSanity: tempGain({ id, text }, 'Sanity'),
+      ...(REST_LINE.test(id) ? { rest: 1 } : {}) };
+    for (const key of VITAL_KEYS) vitals[key] += step[key];
+    if (Object.values(step).some((value) => value !== 0)) steps.push({ ...step, rank: ranks.get(id) ?? order.length });
   }
-  return { xp: xp - xpSpent, exhaustion, sanity, vitals: tempToughness ? { ...vitals, tempToughness } : vitals, xpItems, exhaustionItems, sanityItems, goals, lineIds: [...new Set(sheet.map(({ id }) => id))] };
+  steps.sort((first, second) => first.rank - second.rank);
+  return { xp: xp - xpSpent, exhaustion, sanity, vitals, steps: steps.map(({ rank: _, ...step }) => step), xpItems, exhaustionItems, sanityItems, goals, lineIds: [...new Set(sheet.map(({ id }) => id))] };
 }
 
 /** Personal Goals the place's records can count (p.64–67); the rest are kept by hand. */
@@ -130,3 +148,10 @@ export const EXHAUSTION_BANDS = [
 export const exhaustionBand = (value: number) => EXHAUSTION_BANDS.find(({ min, max }) => value >= min && value <= max) ?? EXHAUSTION_BANDS[3];
 export const exhaustionDisadvantage = (value: number | undefined) => value !== undefined && value >= 16 && value <= 20;
 export const exhaustionHalfHealing = (value: number | undefined) => value !== undefined && value >= 11 && value <= 20;
+
+/** "Wounds +N" as the paper lines carry it, halved (rounded up, p.70) while Exhaustion halves healing (p.90). */
+export const woundsText = (amount: number, half: boolean, source = '') => healingText('Wounds', amount, half, source);
+export function healingText(label: 'Wounds' | 'Toughness' | 'Health', amount: number, half: boolean, source = '') {
+  const notes = [source, half && amount > 1 ? `Exhaustion으로 ${amount}의 절반` : ''].filter(Boolean).join(' · ');
+  return `${label} +${half ? Math.ceil(amount / 2) : amount}${notes && ` (${notes})`}`;
+}

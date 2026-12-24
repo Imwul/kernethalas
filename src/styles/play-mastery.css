@@ -13,14 +13,14 @@
   padding: var(--s3);
   border-block: 1px solid var(--rule);
   background: var(--paper);
-  font: 14px/1.5 var(--f-ui);
+  font: var(--t-ui)/1.5 var(--f-ui);
   overflow-wrap: anywhere;
   word-break: keep-all;
 }
 
 .play-mastery-card :is(h3, h5, p) { margin: 0; }
-.play-mastery-card h3 { font: 400 1.2rem/1.35 var(--f-ko-display); }
-.play-mastery-card h5 { font: 600 15px/1.35 var(--f-ui); }
+.play-mastery-card h3 { font: 400 var(--t-title)/1.35 var(--f-ko-display); }
+.play-mastery-card h5 { font: 600 var(--t-ui-l)/1.35 var(--f-ui); }
 .play-mastery-card .field { min-inline-size: 0; }
 .play-mastery-card :is(input:not([type='checkbox'], [type='radio']), select, textarea) { inline-size: 100%; min-block-size: 44px; }
 .play-mastery-card .btn { min-block-size: 44px; }
@@ -42,7 +42,7 @@
   background: var(--bone);
   border-inline-start: 2px solid var(--copper);
 }
-.mastery-rule > strong { font: 400 1.125rem/1.35 var(--f-ko-display); }
+.mastery-rule > strong { font: 400 var(--t-title-s)/1.35 var(--f-ko-display); }
 .mastery-cost { color: var(--copper-ink); font-weight: 700; }
 .mastery-resource { align-self: center; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .mastery-resource strong { color: var(--ink); }
@@ -83,11 +83,11 @@
 @media (max-width: 450px) {
   .play-mastery-card { padding: var(--s2); }
 }
-.mastery-original { padding-inline-start: 8px; border-inline-start: 2px solid var(--rule); color: var(--slate-2); font: 14.5px/1.5 var(--f-display-i); overflow-wrap: anywhere; }
+.mastery-original { padding-inline-start: 8px; border-inline-start: 2px solid var(--rule); color: var(--slate-2); font: var(--t-ui)/1.5 var(--f-display-i); overflow-wrap: anywhere; }
 
 /* Learned abilities from the Character tab: one press picks Mastery, Tier and ability. */
 .mastery-learned { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); min-width: 0; }
-.mastery-learned-name { flex: 1 0 100%; color: var(--ink-2); font: 600 13px/1.4 var(--f-ui); }
+.mastery-learned-name { flex: 1 0 100%; color: var(--ink-2); font: 600 var(--t-label)/1.4 var(--f-ui); }
 .mastery-pick {
   min-height: 40px;
   padding: 5px 12px;
@@ -95,7 +95,7 @@
   border-radius: var(--radius);
   background: var(--paper);
   color: var(--ink);
-  font: 600 14px/1.3 var(--f-ui);
+  font: 600 var(--t-ui)/1.3 var(--f-ui);
   cursor: pointer;
 }
 .mastery-pick:hover { background: var(--bone-2); }

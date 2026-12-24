@@ -73,7 +73,7 @@ export type GearCheckRules = {
   /** Maximum Health, Toughness and Aether changes from worn gear */
   maxima: { health: number; toughness: number; aether: number };
   /** Situational bonuses the matching tool applies when that situation comes up */
-  situational: { doorForce: number; dodgeAfterDamage: number; exhaustionLess: number; afterFightToughness: number;
+  situational: { doorForce: number; dodgeAfterDamage: number; enemyAttack: number; exhaustionLess: number; afterFightToughness: number;
     campHealth: number; campSanity: number; light: boolean; carry: number; keepTension: boolean;
     /** Belt property 11 (Core p.226): Belt Checks break nothing in its slots. */
     beltImmune: boolean };
@@ -91,6 +91,7 @@ const ADVANTAGE = /^([A-Z][A-Za-z]+)(?: 판정)? Advantage$/;
 const MAXIMUM = /최대 (Health|Toughness|Aether|Sanity) ([+−-])(\d+)(?!\s*[dD]\d)/g;
 const DOOR_FORCE = /^문을 부술 때 Athletics \+(\d+)$/;
 const DODGE_AFTER_DAMAGE = /^피해를 주면 다음 턴까지 Dodge \+(\d+)$/;
+const ENEMY_ATTACK = /^나를 공격하는 적 Combat Skill −(\d+)$/;
 const PARRY_ATTACK = /^Parry할 때 공격 Skill \+(\d+)$/;
 // Core p.239: relics with flat check rules.
 const RELIC_BONUSES: Record<string, { bonuses?: [string, number][]; advantages?: string[]; maxima?: Partial<Record<'health' | 'aether', number>> }> = {
@@ -102,7 +103,7 @@ const RELIC_BONUSES: Record<string, { bonuses?: [string, number][]; advantages?:
 /** Check rules from worn gear: only items in the 착용 (equipped) slot apply. */
 export function gearCheckRules(items: readonly GearItem[] | null | undefined): GearCheckRules {
   const rules: GearCheckRules = { bonuses: [], advantages: [], sanityMax: 0, maxima: { health: 0, toughness: 0, aether: 0 },
-    situational: { doorForce: 0, dodgeAfterDamage: 0, exhaustionLess: 0, afterFightToughness: 0, campHealth: 0, campSanity: 0,
+    situational: { doorForce: 0, dodgeAfterDamage: 0, enemyAttack: 0, exhaustionLess: 0, afterFightToughness: 0, campHealth: 0, campSanity: 0,
       light: false, carry: 0, keepTension: false, beltImmune: false }, unassigned: [] };
   for (const item of items ?? []) {
     if (item.count < 1 || item.integrity === 'broken' || item.location !== 'equipped') continue;
@@ -128,6 +129,7 @@ export function gearCheckRules(items: readonly GearItem[] | null | undefined): G
       else if ((match = ADVANTAGE.exec(part))) rules.advantages.push({ skill: match[1], source });
       else if ((match = DOOR_FORCE.exec(part))) rules.situational.doorForce += Number(match[1]);
       else if ((match = DODGE_AFTER_DAMAGE.exec(part))) rules.situational.dodgeAfterDamage += Number(match[1]);
+      else if ((match = ENEMY_ATTACK.exec(part))) rules.situational.enemyAttack -= Number(match[1]);
       else if (/^Exhaustion을 얻을 때마다 1 적게/.test(part)) rules.situational.exhaustionLess += 1;
       else if (/^전투 조우 승리 후 D6: 1–3이면 Toughness D4 회복/.test(part)) rules.situational.afterFightToughness += 1;
       else if (/^야영 후 회복하는 Health \+D4/.test(part)) rules.situational.campHealth += 1;

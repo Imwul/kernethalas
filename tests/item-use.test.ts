@@ -17,11 +17,11 @@ describe('potions', () => {
     // Names saved by earlier versions still read.
     expect(potionAging('Heal 물약 (노화 19)')).toBe('aged');
     expect(potionAging('Heal 물약 · 기본 효과 D6+2 Wounds 즉시 회복 · 노화 숙성 — 지속 시간이 50% 늘고 효과가 2배가 된다')).toBe('aged');
-    expect(itemUses(item('Heal 물약 (노화 8)'))[0].outcome({ main: 5 }, {}).lines).toEqual(['Health +2 (Heal 물약 · 효력 약화)']);
+    expect(itemUses(item('Heal 물약 (노화 8)'))[0].outcome({ main: 5 }, {}).lines).toEqual(['Wounds +3 (Heal 물약 · 효력 약화)']);
     const aged = only('Heal 물약 · 숙성');
     expect(aged.dice?.[0].dice).toBe('D6+2');
-    expect(aged.summary).toBe('마시면 Health를 즉시 D6+2 회복한다 · 숙성 · 효과 2배, 지속 시간 1.5배');
-    expect(aged.outcome({ main: 5 }, {}).lines).toEqual(['Health +10 (Heal 물약 · 숙성)']);
+    expect(aged.summary).toBe('마시면 Wounds를 즉시 D6+2 회복한다 · 숙성 · 효과 2배, 지속 시간 1.5배');
+    expect(aged.outcome({ main: 5 }, {}).lines).toEqual(['Wounds +10 (Heal 물약 · 숙성)']);
     expect(only('Aether 물약').outcome({}, {}).lines).toEqual(['Aether +5 (Aether 물약)']);
   });
 
@@ -51,7 +51,7 @@ describe('relics, fragments and magic item abilities', () => {
   });
 
   it('fragments give temporary pools and lasting effects', () => {
-    expect(only('자수정 반지').outcome({ main: 13 }, {}).temp).toEqual({ toughness: 13 });
+    expect(only('자수정 반지').outcome({ main: 13 }, {}).lines).toEqual(['임시 Toughness +13 (자수정 반지)']);
     expect(only('검은 액체').outcome({}, {}).timed).toMatchObject({ places: 4, sanityImmune: true });
     const bandage = only('저주 붕대').outcome({ main: 2 }, {}).timed!;
     const effect = { ...bandage, id: 'b', name: '저주 붕대', startPlace: 5 };
@@ -64,7 +64,8 @@ describe('relics, fragments and magic item abilities', () => {
   it('turns worn once-per-rest properties into uses with their dice', () => {
     const [heal] = itemUses(item('Ring · Rare · 휴식당 1회 D10 Wounds 회복', { location: 'equipped' }));
     expect(heal).toMatchObject({ per: 'rest', consumes: false });
-    expect(heal.outcome({ main: 7 }, {}).lines).toEqual(['Health +7 (Ring)']);
+    expect(heal.outcome({ main: 7 }, {}).lines).toEqual(['Wounds +7 (Ring)']);
+    expect(heal.outcome({ main: 7 }, { half: true }).lines).toEqual(['Wounds +4 (Ring · Exhaustion으로 7의 절반)']);
     expect(itemUses(item('Ring · Rare · 휴식당 1회 D10 Wounds 회복'))).toEqual([]);
     expect(only('Band of Knowledge').outcome({}, { skill: 'Stealth' }).timed).toMatchObject({ untilCamp: true, bonuses: [{ skill: 'Stealth', value: 50 }] });
   });

@@ -1,11 +1,12 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { openPane } from './helpers/play-desk';
 import { detectTrap, skillRoll } from './helpers/skill-roll';
-import { choose } from './helpers/choice';
+import { choose, chosen } from './helpers/choice';
+import { confirmDie } from './helpers/dice';
 
 async function enterRoll(section: Locator, value: string) {
   await section.getByRole('textbox', { name: '직접 굴린 값', exact: true }).fill(value);
-  await section.getByRole('button', { name: '확인', exact: true }).click();
+  await confirmDie(section);
 }
 
 test('physical shape and Tension rolls guide a room event and a later revisit at 320px', async ({ page }) => {
@@ -21,14 +22,13 @@ test('physical shape and Tension rolls guide a room event and a later revisit at
   await enterRoll(shape, '00');
   await expect(shape.getByRole('status')).toContainText('방 · 출입구');
   await expect(exploration.getByRole('link', { name: '광원 1 소모' })).toBeVisible();
-  await tension.getByRole('combobox', { name: '긴장 주사위 크기' }).selectOption('4');
+  await choose(tension, '긴장 주사위 크기', '4');
   const manual = tension.getByRole('textbox', { name: '긴장 주사위 굴린 값' });
-  const submit = tension.getByRole('button', { name: '긴장 주사위 확인' });
   await manual.fill('5');
-  await submit.click();
+  await confirmDie(tension, '긴장 주사위 확인');
   await expect(tension.getByRole('alert')).toHaveText('1에서 4 사이의 정수를 입력하세요.');
   await manual.fill('2');
-  await submit.click();
+  await confirmDie(tension, '긴장 주사위 확인');
   await expect(tension.getByRole('button', { name: /^D4 2 · 짙어지는 어둠 · 다음 D8 다시 보기$/ })).toBeVisible();
   await expect(encounter).toHaveCount(0);
   await enterRoll(darkness, '69');
@@ -61,7 +61,7 @@ test('door noise and deep search pass the resolved Tension die into each action'
   await exploration.getByRole('button', { name: '방', exact: true }).click();
   const entry = exploration.getByRole('region', { name: '긴장 주사위', exact: true });
   await entry.getByRole('textbox', { name: '긴장 주사위 굴린 값' }).fill('2');
-  await entry.getByRole('button', { name: '긴장 주사위 확인' }).click();
+  await confirmDie(entry, '긴장 주사위 확인');
   await enterRoll(exploration.getByRole('region', { name: '조우 판정', exact: true }), '9');
   await enterRoll(exploration.getByRole('region', { name: '이벤트', exact: true }), '59');
   const actions = exploration.getByRole('region', { name: '선택 탐험 행동' });
@@ -71,20 +71,20 @@ test('door noise and deep search pass the resolved Tension die into each action'
   const door = actions.getByRole('region', { name: '문 조사' });
   await detectTrap(door);
   await door.getByLabel('함정 여부 D10', { exact: true }).fill('6');
-  await door.getByRole('button', { name: '함정 여부 D10 확인', exact: true }).click();
+  await confirmDie(door, '함정 여부 D10 확인');
   await door.getByLabel('잠김 여부 D20', { exact: true }).fill('15');
-  await door.getByRole('button', { name: '잠김 여부 D20 확인', exact: true }).click();
+  await confirmDie(door, '잠김 여부 D20 확인');
   await choose(door, '개방 방법', 'force');
   await skillRoll(door, '강제 개방 판정', 'Athletics', 50, 38);
   const noise = door.getByRole('region', { name: '강제 개방 긴장 굴림' });
-  await expect(noise.getByRole('combobox', { name: '긴장 주사위 크기' })).toHaveValue('6');
+  await expect(chosen(noise, '긴장 주사위 크기')).toHaveAttribute('data-value', '6');
   await expect(door.getByText('개방 성공 · XP +10', { exact: true })).toHaveCount(0);
   await noise.getByRole('textbox', { name: '긴장 주사위 굴린 값' }).fill('2');
-  await noise.getByRole('button', { name: '긴장 주사위 확인' }).click();
+  await confirmDie(noise, '긴장 주사위 확인');
   await expect(door.getByText('개방 성공 · XP +10', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '직전 굴림 되돌리기', exact: true }).click();
   await expect(door.getByText('개방 성공 · XP +10', { exact: true })).toHaveCount(0);
-  await expect(noise.getByRole('combobox', { name: '긴장 주사위 크기' })).toHaveValue('6');
+  await expect(chosen(noise, '긴장 주사위 크기')).toHaveAttribute('data-value', '6');
   await noise.getByRole('textbox', { name: '긴장 주사위 굴린 값' }).fill('2');
   await noise.getByRole('textbox', { name: '긴장 주사위 굴린 값' }).press('Enter');
   await expect(door.getByText('개방 성공 · XP +10', { exact: true })).toBeVisible();
@@ -95,22 +95,22 @@ test('door noise and deep search pass the resolved Tension die into each action'
   const scavenge = actions.getByRole('region', { name: '방 뒤지기 판정' });
   await scavenge.getByRole('textbox', { name: 'Scavenge 수치' }).fill('55');
   await scavenge.getByRole('textbox', { name: 'Scavenge D100' }).fill('31');
-  await scavenge.getByRole('button', { name: '판정', exact: true }).click();
+  await confirmDie(scavenge, '판정');
   await enterRoll(scavenge.getByRole('group', { name: '뒤지기 결과 D20' }), '13');
   await enterRoll(scavenge.getByRole('group', { name: 'Cooking Ingredients 수량 D4' }), '2');
 
   await openPane(actions, '깊은 수색');
   await actions.getByRole('button', { name: '깊은 수색 시작' }).click();
   const deep = actions.getByRole('region', { name: '깊은 수색 긴장 굴림' });
-  await expect(deep.getByRole('combobox', { name: '긴장 주사위 크기' })).toHaveValue('4');
+  await expect(chosen(deep, '긴장 주사위 크기')).toHaveAttribute('data-value', '4');
   await deep.getByRole('textbox', { name: '긴장 주사위 굴린 값' }).fill('3');
-  await deep.getByRole('button', { name: '긴장 주사위 확인' }).click();
+  await confirmDie(deep, '긴장 주사위 확인');
   const container = actions.getByRole('region', { name: '용기 조사' });
   await detectTrap(container);
   await container.getByLabel('함정 여부 D10', { exact: true }).fill('6');
-  await container.getByRole('button', { name: '함정 여부 D10 확인', exact: true }).click();
+  await confirmDie(container, '함정 여부 D10 확인');
   await container.getByLabel('잠김 여부 D20', { exact: true }).fill('3');
-  await container.getByRole('button', { name: '잠김 여부 D20 확인', exact: true }).click();
+  await confirmDie(container, '잠김 여부 D20 확인');
   await expect(actions.getByRole('region', { name: '숨은 용기 내용물' })).toHaveCount(0);
   await container.getByRole('button', { name: '용기 열기', exact: true }).click();
   await enterRoll(actions.getByRole('region', { name: '숨은 용기 내용물' }), '6');

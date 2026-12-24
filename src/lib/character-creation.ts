@@ -362,9 +362,17 @@ export function creationLines(draft: CreationDraft) {
   return lines;
 }
 
-/** Puts the starting gear into the gear ledger: counts are added to items of the same name, new items are created. */
-export function startingGearToLedger(ledger: GearLedger, lines: GearLine[], source: string): { ledger: GearLedger } | { error: string } {
+/**
+ * Puts the starting gear into the gear ledger: counts are added to items of the same name, new items are created.
+ * `replace` first takes out what the dead survivor carried: a new one starts with the listed kit only (Core pp.67, 87).
+ * Every step is a ledger entry, so undoing the grant brings the old gear back.
+ */
+export function startingGearToLedger(ledger: GearLedger, lines: GearLine[], source: string, replace = false): { ledger: GearLedger } | { error: string } {
   let current = ledger;
+  if (replace) {
+    current = { items: [], entries: [...ledger.entries, ...ledger.items.map((item, index) => ({ id: crypto.randomUUID(), old: item,
+      next: { ...item, count: 0 }, reason: '이전 생존자의 장비', source: `${source}:left-${index}` }))] };
+  }
   for (const [index, line] of lines.entries()) {
     const existing = !line.integrity && current.items.find((item) => gearKey(item.name) === gearKey(line.name) && item.integrity !== 'broken');
     const item: GearItem = existing ? { ...existing, count: existing.count + line.count } : {

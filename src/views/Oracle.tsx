@@ -225,10 +225,12 @@ interface OracleBodyProps {
   afterResult?: ReactNode;
   /** Play desk: drop reference-only extras (copy, related links, per-table history). */
   play?: boolean;
+  /** A result of a word or two: on the play desk it stands on the die's own row. */
+  brief?: boolean;
 }
 
 export function OracleBody({ t, value, onValue, only, onOnly, encounterPlace, onEncounterPlace, compact = false, collapseTableBeforeRoll = false,
-  tableDisclosure, rollLabel, sourceForRow, roomShape, afterResult, play = false }: OracleBodyProps) {
+  tableDisclosure, rollLabel, sourceForRow, roomShape, afterResult, play = false, brief = false }: OracleBodyProps) {
   const [localOnly, setLocalOnly] = useState(compact);
   const [localEncounterPlace, setLocalEncounterPlace] = useState<EncounterPlace | null>(null);
   const table = useRef<HTMLDivElement>(null);
@@ -257,6 +259,7 @@ export function OracleBody({ t, value, onValue, only, onOnly, encounterPlace, on
           roomShape={roomShape}
           afterResult={afterResult}
           play={play}
+          brief={brief}
           showUnrolledViewToggle={collapseTableBeforeRoll}
           hideViewToggle={!!tableDisclosure}
           beforeRoll={isEncounter && (

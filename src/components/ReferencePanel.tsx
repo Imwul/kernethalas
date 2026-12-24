@@ -4,7 +4,7 @@ import { oraclePageHref, type OracleViewState } from '../lib/oracle';
 import { Link } from '../lib/router';
 import { BenchButton, PinButton } from './bits';
 import { IClose } from './icons';
-import { lazyView } from './RouteBoundary';
+import { ErrorBoundary, lazyView } from './RouteBoundary';
 
 // Rule entries, tables and tools load with the first preview, not with the first page.
 const PreviewBody = lazyView(() => import('./ReferencePreview'), 'PreviewBody');
@@ -98,9 +98,11 @@ export function ReferencePanel({ stack, onBack, onClose, onNavigate, onViewChang
           </div>
           {stack.map((frame) => (
             <div className="reference-panel-scroll" key={frame.key} hidden={frame !== current}>
-              <Suspense fallback={<p className="route-loading is-panel" role="status">불러오는 중…</p>}>
-                <PreviewBody frame={frame} onViewChange={(change) => onViewChange(frame.key, change)} />
-              </Suspense>
+              <ErrorBoundary name="참고 패널" resetKey={frame.id}>
+                <Suspense fallback={<p className="route-loading is-panel" role="status">불러오는 중…</p>}>
+                  <PreviewBody frame={frame} onViewChange={(change) => onViewChange(frame.key, change)} />
+                </Suspense>
+              </ErrorBoundary>
             </div>
           ))}
         </div>

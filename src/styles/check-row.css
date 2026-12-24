@@ -1,0 +1,45 @@
+/* The first column of every row on the play desk: checks, rolls and inline choices share it, so their controls line up. */
+:root { --row-name: 7.5rem; }
+
+/* A check on one line: who · score · Advantage/Disadvantage · die. Fixed columns keep opposed rows aligned. */
+.check-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--s2);
+  min-width: 0;
+}
+.check-row > form { display: contents; }
+.check-row + .check-row { padding-block-start: var(--s2); border-block-start: 1px solid var(--rule-soft); }
+.check-row-name { flex: 0 0 var(--row-name); display: grid; min-width: 0; font: 700 var(--t-ui)/1.35 var(--f-ui); overflow-wrap: anywhere; }
+.check-row-name > span, .check-row-name > span > * { font-family: var(--f-ui); }
+.check-row-name small { color: var(--ink-2); font: var(--t-label)/1.35 var(--f-ui); }
+:is(.check-row, .check-row > form) > .field { flex: 0 0 auto; max-inline-size: none; }
+:is(.check-row, .check-row > form) > .field input { inline-size: 4.5rem; min-block-size: 44px; text-align: center; }
+:is(.check-row, .check-row > form) > :is(.field-err, .check-row-line, .physical-check-result) { flex: 1 0 100%; margin: 0; }
+.check-row > .physical-check-form > label.field:first-child { flex: 0 0 auto; }
+.check-row-score { flex: 0 0 4.5rem; color: var(--ink); font: 700 var(--t-input)/44px var(--f-mono); text-align: center; }
+.check-row > .check-row-extra { display: flex; align-items: center; gap: var(--s2); }
+.check-row > .check-row-extra input { inline-size: 3.5rem; }
+@container (width < 500px) {
+  .check-row-name { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s2); }
+}
+
+/* The sum behind a score starts under the score, not under the name. */
+@container (width >= 500px) {
+  .play-main .check-row > .check-row-line { padding-inline-start: calc(var(--row-name) + var(--s2)); }
+}
+
+/* A check that can no longer change keeps its result on the row of its name. */
+.play-main .check-row:not(:has(> form)) > .physical-check-result { flex: 1 1 12rem; padding: 0; border: 0; }
+
+/* On the play desk the name and its note say what the score is, so the labels are for screen readers only. */
+.play-main .check-row { align-items: center; }
+.play-main :is(.check-row, .check-row > form) > .field { position: relative; }
+.play-main :is(.check-row, .check-row > form) > .field:not(.check-row-extra, .physical-check-weapon) > :is(label, .edge-label, span:first-child:not([role])) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

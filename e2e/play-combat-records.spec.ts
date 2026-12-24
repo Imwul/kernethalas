@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { choose } from './helpers/choice';
+import { takeSide } from './helpers/combat';
 
 const button = (scope: Locator | Page, name: string) => scope.getByRole('button', { name, exact: true });
 const input = (scope: Locator, name: string) => scope.getByRole('textbox', { name, exact: true });
@@ -28,7 +29,7 @@ test('combat damage is calculated in place and never written to the journal', as
   await page.goto('/play');
   const combat = await necropede(page);
   const card = combat.getByRole('region', { name: '전투 카드' });
-  await button(card, 'PC 공격').click();
+  await takeSide(combat, 'PC 공격');
   const attack = card.getByRole('region', { name: '공격 판정 해석기' });
   await input(attack, '공격자 수치').fill('55');
   await input(attack, '공격자 D100').fill('12');

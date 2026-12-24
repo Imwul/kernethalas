@@ -6,7 +6,7 @@
   gap: var(--s2);
   border: 1px solid var(--rule-soft);
 }
-.physical-check legend { padding-inline: var(--s1); font: 650 14px/1.4 var(--f-ui); }
+.physical-check legend { padding-inline: var(--s1); font: 650 var(--t-ui)/1.4 var(--f-ui); }
 /* One row when it fits: 수치 · 유불리 · D100 · 판정 buttons · 기본값·보정 toggle. */
 .physical-check-form {
   display: flex;
@@ -25,9 +25,9 @@
 .physical-check-actions { flex: 0 1 auto; align-items: center; }
 .physical-check-form > .field-err { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
 .physical-check-result { padding-block-start: var(--s1); border-block-start: 1px solid var(--rule-soft); overflow-wrap: anywhere; }
-.physical-check-result > .readout { font-size: 1.45rem; }
+.physical-check-result > .readout { font-size: var(--t-title-l); }
 .physical-check-critical { flex: 1 0 100%; display: grid; min-width: 0; gap: var(--s1); }
 .physical-check-critical:empty { display: none; }
 
 /* Exhaustion / Perk / Madness notes sit on their own line under the inputs */
-.physical-check-exhausted { flex: 1 0 100%; order: 9; margin: 0; color: var(--oxblood-ink); font: 600 13px/1.5 var(--f-ui); }
+.physical-check-exhausted { flex: 1 0 100%; order: 9; margin: 0; color: var(--oxblood-ink); font: 600 var(--t-label)/1.5 var(--f-ui); }

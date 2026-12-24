@@ -1,7 +1,8 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { openDrawer, openPane } from './helpers/play-desk';
 import { detectTrap, skillRoll } from './helpers/skill-roll';
-import { choose } from './helpers/choice';
+import { choose, chosen } from './helpers/choice';
+import { expectNextDie } from './helpers/dice';
 
 async function physical(locator: Locator, name: string, value: string) {
   const input = locator.getByRole('textbox', { name, exact: true });
@@ -14,7 +15,7 @@ test('exploration converts physical event and darkness follow-up rolls into pape
   await page.goto('/play');
   const explore = page.getByRole('region', { name: '장소 탐험', exact: true });
   await explore.getByRole('button', { name: '방', exact: true }).click();
-  await explore.getByRole('combobox', { name: '긴장 주사위 크기' }).selectOption('4');
+  await choose(explore, '긴장 주사위 크기', '4');
   await physical(explore, '긴장 주사위 굴린 값', '2');
   await physical(explore.getByRole('region', { name: '짙어지는 어둠', exact: true }), '직접 굴린 값', '53');
 
@@ -49,7 +50,7 @@ test('force and deep-search darkness follow-ups stay independent after archiving
   const explore = page.getByRole('region', { name: '장소 탐험', exact: true });
   await explore.getByRole('button', { name: '방', exact: true }).click();
   const entry = explore.getByRole('region', { name: '긴장 주사위', exact: true });
-  await entry.getByRole('combobox', { name: '긴장 주사위 크기' }).selectOption('6');
+  await choose(entry, '긴장 주사위 크기', '6');
   await physical(entry, '긴장 주사위 굴린 값', '2');
   const actions = explore.getByRole('region', { name: '선택 탐험 행동' });
   await openPane(actions, '문·함정 조사');
@@ -68,7 +69,7 @@ test('force and deep-search darkness follow-ups stay independent after archiving
   await expect(page.getByRole('navigation', { name: '플레이 단계' }).getByRole('button', { name: '저널', exact: true }))
     .toHaveAttribute('aria-current', 'step');
   await warning.getByRole('button', { name: '문 강제 개방 · 긴장 주사위', exact: true }).click();
-  await expect(force.getByRole('textbox', { name: '긴장 주사위 굴린 값', exact: true })).toBeFocused();
+  await expectNextDie(force.getByRole('textbox', { name: '긴장 주사위 굴린 값', exact: true }));
   await physical(force, '긴장 주사위 굴린 값', '2');
   const forceDarkness = force.getByRole('region', { name: '행동 후 짙어지는 어둠' });
   const domain = await openDrawer(page, '도메인');
@@ -76,7 +77,7 @@ test('force and deep-search darkness follow-ups stay independent after archiving
   await domain.getByRole('button', { name: 'D8로 새 도메인 시작', exact: true }).click();
   await expect(warning).toBeFocused();
   await warning.getByRole('button', { name: '문 강제 개방 · 짙어지는 어둠 D100', exact: true }).click();
-  await expect(forceDarkness.getByRole('textbox', { name: '직접 굴린 값', exact: true })).toBeFocused();
+  await expectNextDie(forceDarkness.getByRole('textbox', { name: '직접 굴린 값', exact: true }));
   await physical(forceDarkness, '직접 굴린 값', '67');
   await force.getByRole('button', { name: '어둠 후속 판정으로' }).click();
   await expect(actions.getByRole('heading', { name: '강제 개방 · D100 67' })).toBeFocused();
@@ -91,8 +92,8 @@ test('force and deep-search darkness follow-ups stay independent after archiving
   await openPane(actions, '깊은 수색');
   await actions.getByRole('button', { name: '깊은 수색 시작' }).click();
   const deep = actions.getByRole('region', { name: '깊은 수색 긴장 굴림' });
-  await expect(deep.getByRole('combobox', { name: '긴장 주사위 크기' })).toHaveValue('8');
-  await deep.getByRole('combobox', { name: '긴장 주사위 크기' }).selectOption('4');
+  await expect(chosen(deep, '긴장 주사위 크기')).toHaveAttribute('data-value', '8');
+  await choose(deep, '긴장 주사위 크기', '4');
   await physical(deep, '긴장 주사위 굴린 값', '2');
   await physical(deep.getByRole('region', { name: '행동 후 짙어지는 어둠' }), '직접 굴린 값', '9');
   await physical(actions.getByRole('group', { name: '최대 Aether 감소 D4' }), '직접 굴린 값', '2');
@@ -130,8 +131,8 @@ test('only a started deep search blocks leaving, and each required input returns
   const pending = warning.getByRole('button', { name: '깊은 수색 · 긴장 주사위', exact: true });
   await pending.click();
   const deep = actions.getByRole('region', { name: '깊은 수색 긴장 굴림', exact: true });
-  await expect(deep.getByRole('textbox', { name: '긴장 주사위 굴린 값', exact: true })).toBeFocused();
-  await deep.getByRole('combobox', { name: '긴장 주사위 크기', exact: true }).selectOption('4');
+  await expectNextDie(deep.getByRole('textbox', { name: '긴장 주사위 굴린 값', exact: true }));
+  await choose(deep, '긴장 주사위 크기', '4');
   await physical(deep, '긴장 주사위 굴린 값', '2');
 
   await stage('저널').click();
@@ -140,14 +141,14 @@ test('only a started deep search blocks leaving, and each required input returns
   await next.click();
   await warning.getByRole('button', { name: '깊은 수색 · 짙어지는 어둠 D100', exact: true }).click();
   const dark = deep.getByRole('region', { name: '행동 후 짙어지는 어둠', exact: true });
-  await expect(dark.getByRole('textbox', { name: '직접 굴린 값', exact: true })).toBeFocused();
+  await expectNextDie(dark.getByRole('textbox', { name: '직접 굴린 값', exact: true }));
   await physical(dark, '직접 굴린 값', '9');
 
   await stage('저널').click();
   await next.click();
   await warning.getByRole('button', { name: '깊은 수색 · 최대 Aether 감소 D4', exact: true }).click();
   const aether = actions.getByRole('group', { name: '최대 Aether 감소 D4', exact: true });
-  await expect(aether.getByRole('textbox', { name: '직접 굴린 값', exact: true })).toBeFocused();
+  await expectNextDie(aether.getByRole('textbox', { name: '직접 굴린 값', exact: true }));
   await physical(aether, '직접 굴린 값', '2');
   await stage('저널').click();
   await expect(warning).toHaveCount(0);

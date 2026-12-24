@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { choose } from './helpers/choice';
+import { takeSide, turnPane } from './helpers/combat';
 
 async function seed(page: Page, belt: boolean) {
   await page.addInitScript((belt) => {
@@ -30,9 +31,8 @@ async function fumbleFour(page: Page) {
   await combat.getByRole('searchbox', { name: '생물 이름', exact: true }).fill('Necropede');
   await combat.getByRole('button', { name: 'Necropede', exact: true }).click();
   const card = combat.getByRole('region', { name: '전투 카드' });
-  const attack = card.getByRole('button', { name: 'PC 공격', exact: true });
-  await attack.click();
-  const check = card.locator('#' + await attack.getAttribute('aria-controls')).getByRole('region', { name: '공격 판정 해석기' });
+  await takeSide(combat, 'PC 공격');
+  const check = turnPane(card).getByRole('region', { name: '공격 판정 해석기' });
   await check.getByRole('textbox', { name: '공격자 D100' }).fill('77');
   await check.getByRole('textbox', { name: '방어자 D100' }).fill('12');
   await typed(check.getByRole('group', { name: 'PC 공격자 펌블 D10', exact: true }), '4');
@@ -78,7 +78,7 @@ test('Growing Darkness 25 rolls the Belt and sends the broken item to the place 
   await page.goto('/play');
   const explore = page.getByRole('region', { name: '장소 탐험', exact: true });
   await explore.getByRole('button', { name: '방', exact: true }).click();
-  await explore.getByRole('combobox', { name: '긴장 주사위 크기' }).selectOption('4');
+  await choose(explore, '긴장 주사위 크기', '4');
   await typed(explore, '2', '긴장 주사위 굴린 값');
   await typed(explore.getByRole('region', { name: '짙어지는 어둠', exact: true }), '25');
   const darkness = explore.getByRole('region', { name: '짙어지는 어둠 후속 판정' });

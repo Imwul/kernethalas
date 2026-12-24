@@ -1,3 +1,5 @@
+import { DiceSlot } from './ui/DiceSlot';
+import { useDiceTray } from '../lib/dice-tray';
 import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { tableById } from '../content';
 import { rollDie, type RollResult } from '../lib/dice';
@@ -15,7 +17,6 @@ import { XRef } from './bits';
 import { PerkNote } from './PerkNote';
 import { PhysicalSkillRoll, skillCheckSucceeded } from './PhysicalSkillRoll';
 import { TensionTool, type TensionDie, type TensionResult } from './TensionTool';
-import { PlayDieHint } from './play/PlayDieHints';
 import '../styles/lock-trap.css';
 import { RollButton } from './RollButton';
 import { PhysicalDiceRoll } from './PhysicalDiceRoll';
@@ -147,7 +148,7 @@ function LockTrapCase({ target, embedded }: { target: LockTarget; embedded?: Emb
               <p>대상을 그대로 두거나 건드려 함정 여부를 확인할 수 있습니다.</p>
               <button type="button" className="btn ghost" onClick={() => {
                 setTouched(true);
-                requestAnimationFrame(() => trapInput.current?.focus());
+                requestAnimationFrame(() => { if (!trapInput.current?.closest('[data-roll-channel]')) trapInput.current?.focus(); });
               }}>대상 건드리기</button>
             </div>
           )}
@@ -209,6 +210,7 @@ function TrapRoll({ label, sides, value, inputRef, onChange, confirm = false }: 
   const [submittedInvalid, setSubmittedInvalid] = useState(false);
   const commitRoll = usePlayRoll();
   const input = usePlayRollField(key, label, `D${sides}`, readOracleValue(value, sides) !== null && !draft);
+  const tray = useDiceTray();
   const field = confirm ? draft ?? value : value;
   const invalid = submittedInvalid || field.trim() !== '' && readOracleValue(field.trim(), sides) === null;
   const apply = (roll: number, source: PlayRollDetails['source']) => {
@@ -227,9 +229,9 @@ function TrapRoll({ label, sides, value, inputRef, onChange, confirm = false }: 
     {confirm && <button type="submit" className="btn ghost" aria-label={`${label} 확인`}>확인</button>}
     <RollButton aria-label={`${label} 굴리기`} onClick={() => apply(rollDie(sides), 'app')} />
   </>;
-  return (
+  const entry = (
     <div className="field">
-      <label htmlFor={id}>{label}</label><PlayDieHint dice={`D${sides}`} sides={sides} />
+      <label htmlFor={id}>{label}</label>
       {confirm ? <form className="lock-trap-roll" data-play-roll noValidate onSubmit={(event) => {
         event.preventDefault();
         const roll = readOracleValue(field.trim(), sides);
@@ -239,6 +241,9 @@ function TrapRoll({ label, sides, value, inputRef, onChange, confirm = false }: 
       {invalid && <span id={`${id}-error`} className="field-err">{sides} 이하의 양의 정수를 입력하세요.</span>}
     </div>
   );
+  if (!tray || !confirm) return entry;
+  return <div className="dice-row"><span className="dice-row-name">{label}</span>
+    <DiceSlot field={input} value={readOracleValue(value, sides) === null ? undefined : value}>{entry}</DiceSlot></div>;
 }
 
 function TrapResponse({ environment, known, onDisarmed, onReport, confirm, resume }: {

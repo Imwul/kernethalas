@@ -16,12 +16,12 @@
 }
 
 .creature-combat-head h2 {
-  font: 21px/1.2 var(--f-ko-display);
+  font: var(--t-title)/1.2 var(--f-ko-display);
 }
 
 .creature-combat-head span {
   color: var(--ink-2);
-  font: 14px/1.55 var(--f-ui);
+  font: var(--t-ui)/1.55 var(--f-ui);
 }
 
 .creature-combat-meta {
@@ -39,21 +39,21 @@
 
 .creature-combat-meta dt {
   color: var(--faded);
-  font: 13px/1.4 var(--f-ui);
+  font: var(--t-label)/1.4 var(--f-ui);
 }
 
 .creature-combat-meta dd {
   margin: 0;
-  font: 16px/1.5 var(--f-ko);
+  font: var(--t-input)/1.5 var(--f-ko);
 }
 
 .creature-defenses {
   padding: var(--s2) var(--s3);
   border-inline-start: 2px solid var(--rule);
   background: var(--paper);
-  font: 14px/1.45 var(--f-ui);
+  font: var(--t-ui)/1.45 var(--f-ui);
 }
-.creature-defenses h3 { margin: 0 0 var(--s1); font: 700 14px/1.45 var(--f-ui); }
+.creature-defenses h3 { margin: 0 0 var(--s1); font: 700 var(--t-ui)/1.45 var(--f-ui); }
 .creature-defenses dl {
   display: flex;
   flex-wrap: wrap;
@@ -72,6 +72,26 @@
 .creature-defenses .resistant dt, .creature-defenses .immune dt { color: var(--copper-ink); }
 .creature-defenses .restored dt { color: var(--ochre); }
 
+/* The enemy's column on the play desk: name, numbers, what hurts it, what it does by itself. */
+.creature-enemy-panel {
+  gap: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--rule);
+  border-block-start: 3px solid var(--copper);
+  background: var(--paper);
+}
+.creature-enemy-kind { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s3); margin: 0; color: var(--ink-2); font: var(--t-ui)/1.5 var(--f-ui); }
+.creature-enemy-kind > span { font: inherit; }
+.creature-enemy-panel .play-combat-heading h3 { margin: 0; font-size: var(--t-title-l); }
+.creature-enemy-panel .creature-combat-meta { display: grid; gap: 2px; padding: 0; }
+.creature-enemy-panel .creature-combat-meta > div { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: baseline; gap: var(--s2); }
+.creature-enemy-panel .creature-combat-meta dd { font-size: var(--t-ui-l); }
+.creature-enemy-panel .creature-traits li { display: block; padding-block: 4px; }
+.creature-enemy-panel .creature-traits .xref { margin-inline-end: var(--s2); min-block-size: 0; }
+.creature-enemy-panel :is(.creature-defenses, .creature-traits, .creature-domain) { padding: var(--s2) 0 0; border: 0; border-block-start: 1px solid var(--rule-soft); }
+.creature-enemy-panel .creature-defenses dl { display: grid; gap: 4px; }
+.creature-enemy-more { display: grid; gap: var(--s2); padding-block-start: var(--s2); border-block-start: 1px solid var(--rule-soft); }
+
 .creature-roll-tools {
   container-type: inline-size;
   display: grid;
@@ -88,7 +108,7 @@
   align-items: center;
   gap: var(--s1) var(--s3);
   margin-block-end: var(--s2);
-  font: 14px/1.45 var(--f-ui);
+  font: var(--t-ui)/1.45 var(--f-ui);
 }
 .creature-action-discovery p { flex: 1 1 12rem; margin: 0; overflow-wrap: anywhere; }
 .creature-action-discovery .btn { margin-inline-start: auto; }
@@ -96,13 +116,15 @@
 .creature-combat-head > .xref { min-block-size: 44px; }
 .creature-combat-head > .xref { display: inline-flex; align-items: center; }
 .creature-flow:not([hidden]) { display: grid; gap: var(--s3); min-width: 0; margin-top: var(--s3); }
+.play-main .creature-flow { margin-top: 0; }
 .creature-flow > * { min-width: 0; margin-block: 0; }
 .creature-enemy-attack { display: grid; gap: var(--s2); min-width: 0; }
-.creature-attack-line { margin: 0; font: 14px/1.6 var(--f-ui); overflow-wrap: anywhere; }
-.creature-attack-line > span { margin-inline-end: var(--s1); color: var(--ink-2); font-size: 13px; }
+.creature-attack-line { margin: 0; font: var(--t-ui)/1.6 var(--f-ui); overflow-wrap: anywhere; }
+.creature-attack-line > span { margin-inline-end: var(--s1); color: var(--ink-2); font-size: var(--t-label); }
 .creature-attack-outcome { display: grid; gap: var(--s3); min-width: 0; margin-top: var(--s3); }
 .creature-attack-outcome:empty { display: none; }
-.creature-hit-location h4 { margin: 0 0 var(--s1); font: 700 14px/1.4 var(--f-ui); }
+.creature-hit-location h4 { margin: 0 0 var(--s1); font: 700 var(--t-ui)/1.4 var(--f-ui); }
+.creature-next { display: flex; flex-wrap: wrap; gap: var(--s2); margin-block-start: var(--s3); }
 .creature-attack-follow-up { display: grid; justify-items: start; gap: var(--s2); }
 .creature-attack-follow-up > .xref { display: inline-flex; align-items: center; min-height: 44px; }
 .creature-fixed-hit { margin: 0; padding: var(--s3); background: var(--paper); }
@@ -121,7 +143,7 @@
 }
 .creature-resolution-body > dl > div { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; gap: var(--s2); }
 .creature-resolution-body :is(dd, .creature-resistance-outcome, .creature-action-damage > p) { margin: 0; }
-.creature-resolution-body :is(dl, .creature-resistance-outcome, .creature-action-damage > p) { font: 14px/1.45 var(--f-ui); }
+.creature-resolution-body :is(dl, .creature-resistance-outcome, .creature-action-damage > p) { font: var(--t-ui)/1.45 var(--f-ui); }
 .creature-resolution-body dt { color: var(--ink-2); }
 .creature-target-resolution,
 .creature-area:not([hidden]),
@@ -145,7 +167,7 @@
   border: 1px solid var(--rule);
   border-radius: var(--radius);
   background: var(--bone);
-  font: 15px/1.4 var(--f-ui);
+  font: var(--t-ui-l)/1.4 var(--f-ui);
 }
 .creature-area-form .btn { margin-block-start: var(--s1); min-height: 44px; }
 .creature-area-damage-mode { justify-self: start; min-width: 0; }
@@ -160,7 +182,7 @@
 .creature-area h4 {
   margin: 0;
   overflow-wrap: anywhere;
-  font: 700 15px/1.4 var(--f-ui);
+  font: 700 var(--t-ui-l)/1.4 var(--f-ui);
 }
 .checkcalc-exchange {
   display: grid;
@@ -175,7 +197,7 @@
   min-width: 0;
 }
 .checkcalc-defense-mode .field { max-width: 100%; }
-.checkcalc-defense-mode select { width: 100%; min-height: 44px; font: 14px/1.35 var(--f-ui); }
+.checkcalc-defense-mode select { width: 100%; min-height: 44px; font: var(--t-ui)/1.35 var(--f-ui); }
 .creature-summon, .creature-summon-info, .creature-summon-check > div {
   display: grid;
   min-width: 0;
@@ -188,7 +210,7 @@
   background: var(--bone);
 }
 .creature-summon :is(p, fieldset) { margin: 0; }
-.creature-summon :is(p, label, legend) { font: 14px/1.45 var(--f-ui); }
+.creature-summon :is(p, label, legend) { font: var(--t-ui)/1.45 var(--f-ui); }
 .creature-summon-check {
   min-width: 0;
   padding: var(--s2);
@@ -229,7 +251,7 @@
 .creature-spoils h4 {
   margin: 0;
   color: var(--ink-2);
-  font: 700 14px/1.5 var(--f-ui);
+  font: 700 var(--t-ui)/1.5 var(--f-ui);
 }
 
 .creature-reaction-links {
@@ -259,7 +281,7 @@
 .creature-spoils-links .xref { min-height: 44px; padding-block: 10px; }
 .creature-other-stats .creature-combat-meta { padding: 0; }
 .creature-adaptation-source { padding: 0; }
-.creature-adaptation-source h3 { margin: 0; font: 700 14px/1.5 var(--f-ui); }
+.creature-adaptation-source h3 { margin: 0; font: 700 var(--t-ui)/1.5 var(--f-ui); }
 .creature-adaptation-source ul { margin-block: var(--s1) 0; padding-inline-start: var(--s4); }
 
 @container (min-width: 880px) {
@@ -279,9 +301,45 @@
   padding: var(--s2) var(--s3);
   border-inline-start: 2px solid var(--copper-ink);
   background: var(--paper);
-  font: 14px/1.5 var(--f-ui);
+  font: var(--t-ui)/1.5 var(--f-ui);
 }
-.creature-domain h3 { margin: 0; font: 700 14px/1.45 var(--f-ui); }
+.creature-domain h3 { margin: 0; font: 700 var(--t-ui)/1.45 var(--f-ui); }
 .creature-domain ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .creature-domain li { overflow-wrap: anywhere; }
 .creature-domain :is(li, span) { font-family: var(--f-ui); }
+
+/*
+ * On the play desk the exchange is one sheet of paper: the calculators inside it drop their own frames and follow each
+ * other as rows, separated by hairlines, with the same first column for names.
+ */
+.play-main .creature-roll-tools {
+  gap: var(--s3);
+  padding: var(--s3);
+  border: 1px solid var(--rule);
+  border-block-start: 3px solid var(--copper);
+  background: var(--paper);
+}
+.play-main .creature-flow :is(.checkcalc.roller, .oracle-instrument, .damage-calc) { padding: 0; border: 0; background: none; box-shadow: none; }
+.play-main .creature-flow :is(.oracle-instrument, .checkcalc.roller) { gap: var(--s2); }
+.play-main .creature-attack-outcome { gap: var(--s3); margin: 0; }
+.play-main .creature-attack-outcome > * { padding-block-start: var(--s3); border-block-start: 1px solid var(--rule-soft); }
+.play-main .creature-hit-location { display: grid; grid-template-columns: var(--row-name) minmax(0, 1fr); gap: var(--s2); }
+.play-main .creature-hit-location h4 { margin: 0; padding-block-start: 12px; }
+.play-main .creature-fixed-hit { padding: 10px 0; }
+.play-main .creature-next { margin: 0; padding-block-start: var(--s3); border-block-start: 1px solid var(--rule-soft); }
+.play-main .creature-attack-setup { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s4); }
+.play-main .creature-flow .creature-attack-line { padding-block-end: var(--s2); border-block-end: 1px solid var(--rule-soft); }
+/* What the attack is reads as a row: its label in the name column, the attack where the controls start. */
+@container (width >= 500px) {
+  .play-main .creature-attack-line { padding-inline-start: calc(var(--row-name) + var(--s2)); }
+  .play-main .creature-attack-line > span:first-child { float: inline-start; inline-size: var(--row-name); margin-inline: calc(-1 * (var(--row-name) + var(--s2))) 0; color: var(--ink); font: 700 var(--t-ui)/1.4 var(--f-ui); }
+}
+@container (width < 500px) {
+  .play-main .creature-hit-location { grid-template-columns: minmax(0, 1fr); }
+  .play-main .creature-hit-location h4 { padding: 0; }
+}
+/* All eight aim chips on one row of an upright tablet. */
+@container (width < 700px) {
+  .play-main .creature-attack-aim .choice-buttons { gap: 3px; }
+  .play-main .creature-attack-aim .choice-buttons button { padding-inline: 5px; min-inline-size: 44px; }
+}

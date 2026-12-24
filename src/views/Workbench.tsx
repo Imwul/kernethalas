@@ -181,7 +181,7 @@ function TablePane({ id, view, onViewChange }: { id: string; view?: OracleViewSt
   const update = onViewChange ?? ((change: OracleViewState) => setLocalView((previous) => ({ ...previous, ...change })));
   return (
     <div style={{ display: 'grid', gap: 10 }}>
-      <p className="usage" style={{ margin: 0, fontSize: 15 }}>
+      <p className="usage" style={{ margin: 0, fontSize: 'var(--t-ui-l)' }}>
         {t.usage}
       </p>
       <OracleBody t={t} value={reading.result ?? null} onValue={(value) => update({ result: value ?? undefined })}
@@ -422,7 +422,7 @@ export function Dock() {
     <aside className="dock" aria-label="작업대 도크">
       <div>
         <div className="section-head" style={{ marginBottom: 0 }}>
-          <h2 style={{ fontSize: 19 }}>펼친 항목</h2>
+          <h2 style={{ fontSize: 'var(--t-title-s)' }}>펼친 항목</h2>
           <Link to="/workbench" className="more">
             작업대 →
           </Link>

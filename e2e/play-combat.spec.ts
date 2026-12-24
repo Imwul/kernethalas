@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { choose, chosen } from './helpers/choice';
+import { addSame, openLineup, takeSide } from './helpers/combat';
+import { rollFromTray } from './helpers/dice';
+import { openPane } from './helpers/play-desk';
 
 test('play combat accepts a physical Overseer roll and supports Korean creature search', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
@@ -29,6 +32,7 @@ test('play combat accepts a physical Overseer roll and supports Korean creature 
   await expect(combat.getByRole('button', { name: '승리 후 전투 마치기' })).toBeVisible();
   await expect(combat.getByRole('button', { name: '전투만 마치기' })).toBeVisible();
 
+  await openLineup(combat);
   await combat.getByRole('button', { name: '조우 다시 선택' }).click();
   await expect(chosen(combat, '조우 방식')).toBeFocused();
   await expect(overseer).toHaveValue('');
@@ -53,7 +57,7 @@ test('duplicate combat targets keep separate action and damage rolls through swi
   await card.getByRole('textbox', { name: '직접 굴린 값' }).fill('1');
   await card.getByRole('textbox', { name: '직접 굴린 값' }).press('Enter');
   await expect(actionResult).toContainText('Bone Slam');
-  await card.getByRole('button', { name: 'PC 공격', exact: true }).click();
+  await takeSide(combat, 'PC 공격');
   const attack = card.getByRole('region', { name: '공격 판정 해석기' });
   await attack.getByRole('group', { name: '방어 방식' }).getByRole('button', { name: '자동 명중 · 굴림 없음' }).click();
   const damage = card.getByRole('region', { name: '피해 계산기', exact: true });
@@ -62,7 +66,7 @@ test('duplicate combat targets keep separate action and damage rolls through swi
   await damage.getByRole('combobox', { name: '피해 유형' }).selectOption('Piercing');
   await expect(damage.getByRole('status')).toHaveText('최종 피해 6 Piercing');
 
-  await combat.getByRole('button', { name: '같은 생물 추가' }).click();
+  await addSame(combat);
   const lineup = combat.getByRole('group', { name: '전투 대상', exact: true });
   const first = lineup.getByRole('button', { name: 'Necropede 1', exact: true });
   const second = lineup.getByRole('button', { name: 'Necropede 2', exact: true });
@@ -81,9 +85,11 @@ test('duplicate combat targets keep separate action and damage rolls through swi
   await second.click();
   await expect(actionResult).toContainText('Soul Drain');
 
+  await openLineup(combat);
   await combat.getByRole('button', { name: '다른 생물 추가' }).click();
   await combat.getByRole('searchbox', { name: '추가할 생물 이름' }).fill('Infernal Archon');
   await combat.getByRole('button', { name: 'Infernal Archon', exact: true }).last().click();
+  await openPane(combat, '조우 시작');
   await expect(combat.getByRole('textbox', { name: '적 최고 Mind' })).toHaveValue('50');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
@@ -138,7 +144,8 @@ test('the custom D20 table validates overlaps, allows gaps, and restores saved r
   await roll.press('Enter');
   await expect(combat.getByRole('heading', { name: 'Necropede', exact: true })).toBeFocused();
   await expect(combat.getByText('사용자 지정 조우표 D20 3')).toBeVisible();
+  await openLineup(combat);
   await combat.getByRole('button', { name: '조우 다시 선택' }).click();
-  await combat.getByRole('button', { name: 'D20 굴리기' }).click();
+  await rollFromTray(page, combat);
   await expect(combat.getByText('사용자 지정 조우표 D20 4')).toBeVisible();
 });

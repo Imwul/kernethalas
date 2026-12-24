@@ -1,3 +1,4 @@
+import { DiceSlot } from '../ui/DiceSlot';
 import { useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { EdgeToggle } from '../EdgeToggle';
 import { tableById } from '../../content';
@@ -6,7 +7,7 @@ import { d100FromValue, resolveCheck, rollDie, type Edge } from '../../lib/dice'
 import { followUpSteps, type RequiredExplorationRoll } from '../../lib/exploration-follow-up';
 import { EMPTY_DOOR_INVESTIGATION, type LockTarget } from '../../lib/lock-trap';
 import { readOracleValue } from '../../lib/oracle';
-import { paperMapKey, type PaperMapDoorReport, type PaperMapLocation } from '../../lib/paper-map';
+import { paperMapKey, type PaperMapDoorReport, type PaperMapLocation, type RoomSearches } from '../../lib/paper-map';
 import { activeDarkness } from '../../lib/play-domain';
 import { pcCheckModifiers } from '../../lib/play-check-modifiers';
 import { PlayDraftScope, usePlayDraftScope, usePlayDraftState, usePlayRoll, usePlayRollField, usePlayRollInput } from '../../lib/play-draft';
@@ -21,7 +22,6 @@ import { PhysicalSkillRoll, SkillCriticalDetails, skillCheckSucceeded } from '..
 import { TensionTool, type TensionDie, type TensionResult } from '../TensionTool';
 import { ExplorationFollowUp, type FollowUpReport } from './ExplorationFollowUp';
 import { PlayRoll } from './PlayRoll';
-import { PlayDieHint, PlayZeroKey } from './PlayDieHints';
 import { PlayStrip, PlayStripPane, stripPaneId } from './PlayPanels';
 import { SpoilsRoll } from './PlayWrapUp';
 import { formatSkillBreakdown, skillBreakdown, type SkillModifier } from '../../lib/play-skill';
@@ -38,6 +38,8 @@ export interface ExplorationActionReport {
   sheet: ActionSheetItem[];
   nextTension: TensionDie | null;
   darknessRolls: number[];
+  /** Scavenge checks and the deep search made on this visit. */
+  searches: RoomSearches;
   required: RequiredExplorationRoll[];
 }
 
@@ -67,7 +69,10 @@ interface Props {
   priorDarknessRolls?: number[];
   onReport: (report: ExplorationActionReport) => void;
   onCombat: (source: string) => void;
-  scavengeLimit?: 1 | 2 | 3;
+  /** Scavenge checks still open in this room. */
+  scavengeLimit?: number;
+  /** Searches made on an earlier visit; 'unknown' when the room is revisited without a saved map record. */
+  searchedBefore?: RoomSearches | 'unknown' | null;
   finishedSources: string[];
   mapLocation?: PaperMapLocation;
   mapExits?: number;
@@ -129,7 +134,7 @@ function lockSheet(prefix: string, report: PlayLockReport | null): ActionSheetIt
 }
 
 export function PlayExplorationActions({ room, actionsRef, initialSides, darknessEffectCount = 0, priorDarknessRolls = NO_DARKNESS_ROLLS, onReport, onCombat,
-  scavengeLimit = 1, finishedSources, mapLocation, mapExits = 0, onMapDoorSave, resumeExit, onResumeHandled, gearLedger }: Props) {
+  scavengeLimit = 1, searchedBefore = null, finishedSources, mapLocation, mapExits = 0, onMapDoorSave, resumeExit, onResumeHandled, gearLedger }: Props) {
   const scope = usePlayDraftScope();
   const [rolls, setRolls] = usePlayDraftState<ActionRoll[]>('action-tension', []);
   const [pane, setPane] = usePlayDraftState<ExplorationAction | null>('action-pane', null);
@@ -158,6 +163,7 @@ export function PlayExplorationActions({ room, actionsRef, initialSides, darknes
   const panelId = useId();
   const panel = useRef<HTMLElement>(null);
   const currentSearch = Math.min(searchAttempt, scavengeLimit);
+  const deepBefore = !!searchedBefore && searchedBefore !== 'unknown' && searchedBefore.deep;
   const reportSearch = useCallback((attempt: number, result: SearchReport) => {
     setScavenge((current) => JSON.stringify(current[attempt]) === JSON.stringify(result)
       ? current : { ...current, [attempt]: result });
@@ -332,6 +338,7 @@ export function PlayExplorationActions({ room, actionsRef, initialSides, darknes
       ...(hasLoot && lootItem ? [{ id: 'container-loot', text: lootItem, gear: lootGear }] : []),
       ...darknessRecords.flatMap(({ key }) => (followUps[key]?.items ?? []).map((item) => ({ ...item, id: `${key}-${item.id}` }))),
     ],
+    searches: { scavenge: room ? searchesUsed : 0, deep: room && deepStarted },
     nextTension,
     darknessRolls: rolls.flatMap(({ darkness }) => darkness === null ? [] : [darkness]),
     required,
@@ -480,6 +487,8 @@ export function PlayExplorationActions({ room, actionsRef, initialSides, darknes
         <>
           <PlayStripPane prefix={panelId} id="scavenge" open={pane === 'scavenge'}>
             <div className="play-explore-action-body">
+              {searchedBefore === 'unknown' && <p className="play-explore-note">방마다 한 번 · 이 방을 이미 뒤졌다면 다시 뒤질 수 없습니다.</p>}
+              {scavengeLimit < 1 && <p className="play-explore-note" role="status">이미 뒤진 방입니다. 뒤지기는 방마다 한 번입니다. <XRef id="scavenging">규칙</XRef></p>}
               {scavengeLimit > 1 && <div className="play-scavenge-attempts">
                 <p className="play-explore-note" role="status">{searchesUsed}/{scavengeLimit}회 사용</p>
                 <div className="seg" role="group" aria-label="방 뒤지기 시도 선택">
@@ -506,7 +515,9 @@ export function PlayExplorationActions({ room, actionsRef, initialSides, darknes
           <PlayStripPane prefix={panelId} id="deep" open={pane === 'deep'}>
             <div className="play-explore-action-body">
               <p className="play-explore-note">방마다 한 번 · 즉시 긴장 주사위 판정 · Exhaustion +2</p>
-              {!deepStarted && <button className="btn ghost play-explore-action-btn" type="button" onClick={() => setDeepStarted(true)}>깊은 수색 시작</button>}
+              {searchedBefore === 'unknown' && !deepStarted && <p className="play-explore-note">이 방에서 깊은 수색을 이미 했다면 다시 할 수 없습니다.</p>}
+              {deepBefore && !deepStarted && <p className="play-explore-note" role="status">이미 깊은 수색을 한 방입니다.</p>}
+              {!deepStarted && !deepBefore && <button className="btn ghost play-explore-action-btn" type="button" onClick={() => setDeepStarted(true)}>깊은 수색 시작</button>}
               {deepStarted && renderTension('deep', '깊은 수색 긴장 굴림')}
               {readyDeep && lock('container', setContainerReport)}
               {openContainer && <PlayRoll label="숨은 용기 내용물" table={CONTAINER_TABLE} value={contentsRoll} onValue={(roll) => {
@@ -647,15 +658,16 @@ function Scavenge({ attempt, multiple, encounterFinished, onReport, onCombat }: 
           onChange={(event) => setSkill(event.target.value)} placeholder="예: 55" /></label>
         <EdgeToggle value={edge} onChange={setEdge} />
         {rules.notes.length > 0 && !check && <p className="physical-check-exhausted">{rules.notes.join(' / ')}</p>}
-        <div className="field"><label htmlFor={`${id}-scavenge-roll`}>Scavenge D100</label><PlayDieHint dice="D100" sides={100} />
+        <DiceSlot field={diceField}>
+        <div className="field"><label htmlFor={`${id}-scavenge-roll`}>Scavenge D100</label>
           <input id={`${id}-scavenge-roll`} value={rawRoll} inputMode="numeric" {...diceField}
           aria-invalid={invalid || undefined} aria-describedby={invalid ? `${id}-scavenge-error` : undefined}
           onChange={(event) => { setRoll(event.target.value); setInvalid(false); }} placeholder="1–100" /></div>
         <div className="physical-check-actions">
-          <PlayZeroKey onInput={() => { setRoll('00'); setInvalid(false); }} />
           <button className="btn ghost" type="submit">판정</button>
           <RollButton onClick={() => applyCheck(breakdown ? rollDie(100) : null, 'app')}>D100 굴리기</RollButton>
         </div>
+        </DiceSlot>
         <SkillAdjustments skill="Scavenge" base={skill} onBase={setSkill} modifiers={modifiers} onModifiers={setModifiers} fixed={fixed} />
         {invalid && <p className="field-err" id={`${id}-scavenge-error`} role="alert">Skill 정수와 1–100 사이의 주사위(또는 00)를 입력하세요.</p>}
       </form>

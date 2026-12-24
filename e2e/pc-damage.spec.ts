@@ -37,7 +37,7 @@ test('event damage dice are added together and come off Toughness, then Health',
   await trackVitals(page, '12', '5');
   const explore = page.getByRole('region', { name: '장소 탐험', exact: true });
   await explore.getByRole('button', { name: '방', exact: true }).click();
-  await explore.getByRole('combobox', { name: '긴장 주사위 크기' }).selectOption('4');
+  await choose(explore, '긴장 주사위 크기', '4');
   await physical(explore, '긴장 주사위 굴린 값', '4');
   await physical(explore.getByRole('region', { name: '조우 판정', exact: true }), '직접 굴린 값', '1');
   await physical(explore.getByRole('region', { name: '이벤트', exact: true }), '직접 굴린 값', '85');
@@ -64,7 +64,7 @@ test('a failed trap avoidance rolls the trap damage and applies it', async ({ pa
   const explore = page.getByRole('region', { name: '장소 탐험', exact: true });
   await explore.getByRole('button', { name: '방', exact: true }).click();
   const entry = explore.getByRole('region', { name: '긴장 주사위', exact: true });
-  await entry.getByRole('combobox', { name: '긴장 주사위 크기' }).selectOption('6');
+  await choose(entry, '긴장 주사위 크기', '6');
   await physical(entry, '긴장 주사위 굴린 값', '2');
   const actions = explore.getByRole('region', { name: '선택 탐험 행동' });
   await openPane(actions, '문·함정 조사');

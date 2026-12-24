@@ -1,6 +1,6 @@
 .creature-traits {
   padding-inline: var(--s3);
-  font: 14px/1.45 var(--f-ui);
+  font: var(--t-ui)/1.45 var(--f-ui);
 }
 
 .creature-traits h3 {

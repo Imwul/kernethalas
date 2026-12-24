@@ -198,6 +198,7 @@ export const survivalEntries: Entry[] = [
       '캠프에서 처리하는 항목에는 기술 성장 판정, 아이템 Attune, 제작·요리, Amulet 교체와 수리가 있다.',
       'Rot에 감염됐다면 휴식할 때마다 Endurance를 판정한다.',
     ],
+    exceptions: ['Exhaustion 11 이상으로 쉬면 회복하는 Toughness가 절반이 된다(올림). 책은 회복 반감이 “모든 근원”에 적용된다고 하고 야영을 예외로 두지 않는다.'],
     notes: [{ type: 'ambiguity', text: 'Camp Check 실패와 Ration 부족 각각에는 혜택을 절반으로 줄이라는 규칙이 있다. 둘이 동시에 발생할 때의 합산 방식은 명시되어 있지 않다.', source: core(124) }],
     related: [req('camp-check'), req('camp-activities'), opt('skill-improvement'), opt('the-rot'), opt('rounding')],
     procedures: ['p-rest'],

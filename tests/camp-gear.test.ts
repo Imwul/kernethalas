@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { attunedName, baseIntegrity, repairTargets, repairableGear, unattunedMagicItems } from '../src/lib/camp-gear';
 import { defaultGearLocation, gearCheckRules, gearEffects, gearRulesFor } from '../src/lib/play-gear-effects';
-import { applyGearEffect, type GearItem } from '../src/lib/play-inventory';
+import { applyGearEffect, gearCount, gearFound, lootIntegrity, type GearItem } from '../src/lib/play-inventory';
 
 const item = (name: string, extra: Partial<GearItem> = {}): GearItem => ({ id: name, name, count: 1, location: 'pack', weight: 'normal', ...extra });
 
@@ -18,6 +18,12 @@ describe('camp gear links', () => {
     expect(repairableGear([item('Torch'), item('Plate', { integrity: 'D12' }), item('Mail', { integrity: 'D6' }),
       item('Old shield', { integrity: 'broken', count: 0 })]).map(({ item: { name } }) => name)).toEqual(['Mail', 'Old shield']);
     expect(repairTargets('D6')).toEqual(['D12', 'D10', 'D8']);
+    // Core p.83: one die up the chain, never above the initial die; armor that failed at D4 is beyond repair.
+    expect(repairTargets('D6', 'D8')).toEqual(['D8']);
+    expect(repairTargets('D4', 'D12')).toEqual(['D6']);
+    expect(repairTargets('D8', 'D8')).toEqual([]);
+    expect(repairTargets('broken', 'D12')).toEqual([]);
+    expect(repairableGear([item('Plate', { integrity: 'broken', count: 0 })])).toEqual([]);
   });
 
   it('puts a repaired broken item back at one and renames ledger items', () => {
@@ -84,5 +90,15 @@ describe('tracked Health, Toughness and Aether', async () => {
     ]);
     expect(rules.maxima).toEqual({ health: 5, toughness: 10, aether: -5 });
     expect(rules.situational).toMatchObject({ doorForce: 20, dodgeAfterDamage: 10 });
+  });
+
+  it('starts looted armor one Integrity stage below its maximum (Core p.83)', () => {
+    expect(lootIntegrity('Plate')).toEqual({ integrity: 'D10' });
+    expect(lootIntegrity('Armor Mail · Rare · Armor +1')).toEqual({ integrity: 'D6' });
+    expect(lootIntegrity('Torch')).toEqual({});
+    const found = applyGearEffect({ items: [], entries: [] }, gearFound('Plate'), 'loot', 'l');
+    expect('ledger' in found && found.ledger.items[0]).toMatchObject({ name: 'Plate', integrity: 'D10', count: 1 });
+    const bought = applyGearEffect({ items: [], entries: [] }, gearCount('Plate', 1), 'trade', 't');
+    expect('ledger' in bought && bought.ledger.items[0].integrity).toBeUndefined();
   });
 });

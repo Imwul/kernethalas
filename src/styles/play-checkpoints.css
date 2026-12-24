@@ -27,7 +27,7 @@
 .play-checkpoint-label > * { display: block; }
 .play-checkpoint-label > :is(span, time), .play-checkpoint-feedback {
   color: var(--ink-2);
-  font: 14px/1.5 var(--f-ui);
+  font: var(--t-ui)/1.5 var(--f-ui);
 }
 .play-checkpoint-label > *, .play-checkpoint-feedback { overflow-wrap: anywhere; }
 .play-checkpoint-review {
@@ -44,7 +44,7 @@
   inline-size: 100%;
   border-collapse: collapse;
   table-layout: fixed;
-  font: 14px/1.45 var(--f-ui);
+  font: var(--t-ui)/1.45 var(--f-ui);
 }
 .play-checkpoint-comparison :is(th, td) {
   padding: var(--s1);
@@ -55,7 +55,7 @@
 }
 .play-checkpoint-comparison thead th:first-child { inline-size: 30%; }
 .play-checkpoint-comparison thead { background: var(--bone-2); }
-.play-checkpoint-comparison-note { color: var(--ink-2); font: 14px/1.5 var(--f-ui); }
+.play-checkpoint-comparison-note { color: var(--ink-2); font: var(--t-ui)/1.5 var(--f-ui); }
 .play-checkpoint-fork { padding-block: var(--s1); }
 
 @media (max-width: 600px) {
@@ -71,11 +71,11 @@
   min-inline-size: 0;
 }
 .play-site-backup :is(h3, h4, p) { margin: 0; }
-.play-site-backup h3 { font: 600 15px/1.4 var(--f-ui); color: var(--ink); }
-.play-site-backup h4 { font: 600 14px/1.4 var(--f-ui); }
-.play-site-backup-status { display: grid; gap: 2px; font: 14px/1.5 var(--f-ui); color: var(--ink-2); }
+.play-site-backup h3 { font: 600 var(--t-ui-l)/1.4 var(--f-ui); color: var(--ink); }
+.play-site-backup h4 { font: 600 var(--t-ui)/1.4 var(--f-ui); }
+.play-site-backup-status { display: grid; gap: 2px; font: var(--t-ui)/1.5 var(--f-ui); color: var(--ink-2); }
 .play-site-backup-status [data-stale] { color: var(--oxblood-ink); font-weight: 600; }
-.play-site-backup-help { font: 14px/1.5 var(--f-ui); color: var(--ink-2); overflow-wrap: anywhere; }
+.play-site-backup-help { font: var(--t-ui)/1.5 var(--f-ui); color: var(--ink-2); overflow-wrap: anywhere; }
 .play-site-backup-undo {
   display: flex;
   flex-wrap: wrap;
@@ -84,7 +84,7 @@
   padding: var(--s2) var(--s3);
   border-inline-start: 2px solid var(--copper-ink);
   background: var(--copper-wash);
-  font: 14px/1.5 var(--f-ui);
+  font: var(--t-ui)/1.5 var(--f-ui);
 }
 .play-site-backup-undo .btn { min-block-size: 44px; }
-.play-checkpoints > summary .fold-flag { color: var(--oxblood-ink); font: 600 13px/1.4 var(--f-ui); }
+.play-checkpoints > summary .fold-flag { color: var(--oxblood-ink); font: 600 var(--t-label)/1.4 var(--f-ui); }

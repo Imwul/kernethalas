@@ -6,11 +6,14 @@ import { pooledDie, type RollResult } from '../lib/dice';
 import type { DamageType } from '../lib/damage';
 import { splitActionDamage, withDamageBonuses, type ActionDamagePool } from '../lib/damage-pool';
 import { PlayDraftScope, useClearPlayDraftScope, usePlayDraftState } from '../lib/play-draft';
+import { pcDamageReactions, PHOENIX_GLOVES_REACTION, reactedDamage } from '../lib/mastery-rules';
+import { usePlayCharacter } from '../lib/play-character';
 import type { NpcDefender } from '../lib/play-minions';
 import { useMinionDefenders } from '../lib/use-play-minions';
 import { CreatureAreaTargets, type CreatureAreaRole, type SharedActionDamage } from './CreatureAreaTargets';
 import { MinionActionDamage } from './MinionDamage';
 import { CreatureSummonRoll, type CombatSummonControls } from './CreatureSummonRoll';
+import { PcDamageApplication } from './DamageCalculator';
 import { DamageTypeGuide } from './DamageTypeGuide';
 import { PhysicalDiceRoll } from './PhysicalDiceRoll';
 import { PhysicalSkillRoll, skillCheckSucceeded } from './PhysicalSkillRoll';
@@ -152,7 +155,7 @@ function ActionTargetResolution({ rule, damage, target, shared, role = 'pc', sum
         {(susceptible || halfDamage) && (
           <PlayDraftScope name={`rolls-${revision}`} key={`rolls-${revision}`}>
             <ActionOutcomeRolls damage={damage} duration={susceptible ? rule.duration : undefined} scale={scale}
-              target={target} shared={shared} minionId={defender?.minionId} magical={magical} />
+              target={target} shared={shared} minionId={defender?.minionId} magical={magical} hitsPc={role === 'pc' && !defender} />
           </PlayDraftScope>
         )}
     </div>
@@ -161,7 +164,19 @@ function ActionTargetResolution({ rule, damage, target, shared, role = 'pc', sum
 
 type DamageScale = 'half' | 'normal' | 'double';
 
-function ActionOutcomeRolls({ damage, duration, scale, target, shared, minionId, magical }: {
+/** The PC takes an action's damage: their own reactions first, then Toughness and Health. */
+function ActionPcDamage({ amount, type }: { amount: number; type: DamageType }) {
+  const pc = usePlayCharacter();
+  if (!pc) return null;
+  const { reactions, sources } = pcDamageReactions(pc.mastery, type, pc.gear.phoenixGloves ? [PHOENIX_GLOVES_REACTION] : []);
+  const { damage, healed } = reactedDamage(amount, reactions);
+  return <>
+    {sources.length > 0 && <p className="damage-note" role="status">{sources.join(' · ')}</p>}
+    <PcDamageApplication amount={healed ? null : damage} type={type} restored={healed || null} />
+  </>;
+}
+
+function ActionOutcomeRolls({ damage, duration, scale, target, shared, minionId, magical, hitsPc }: {
   damage: readonly ActionDamage[];
   duration?: string;
   scale: DamageScale;
@@ -169,6 +184,7 @@ function ActionOutcomeRolls({ damage, duration, scale, target, shared, minionId,
   shared?: SharedActionDamage;
   minionId?: string;
   magical: boolean;
+  hitsPc: boolean;
 }) {
   const [durationRoll, setDurationRoll] = usePlayDraftState<RollResult | undefined>('duration', undefined);
   const { fixed, pool } = splitActionDamage(damage);
@@ -180,10 +196,11 @@ function ActionOutcomeRolls({ damage, duration, scale, target, shared, minionId,
         {minionId && <PlayDraftScope name={`fixed-${index}`}>
           <MinionActionDamage minionId={minionId} amount={scaled(amount, scale)} type={type} magical={magical} />
         </PlayDraftScope>}
+        {hitsPc && <PlayDraftScope name={`pc-fixed-${index}`}><ActionPcDamage amount={scaled(amount, scale)} type={type} /></PlayDraftScope>}
       </div>)}
       {pool && <PlayDraftScope name="damage-pool">
         <ActionDamageRoll pool={pool} scale={scale} target={target} shared={shared ? shared[0] ?? null : undefined}
-          minionId={minionId} magical={magical} />
+          minionId={minionId} magical={magical} hitsPc={hitsPc} />
       </PlayDraftScope>}
       {duration && <PhysicalDiceRoll label={target ? `지속 라운드 · ${target}` : '지속 라운드'} dice={duration} value={durationRoll}
         onValue={setDurationRoll} resultText={({ total }) => `${total}라운드`} />}
@@ -196,13 +213,14 @@ const damageText = (type: DamageType, amount: number, scale: DamageScale) =>
   `${type} 피해 ${scale === 'half' ? `${scaled(amount, scale)} (절반 · 올림)` : scale === 'double' ? `${scaled(amount, scale)} (대실패 2배)` : amount}`;
 
 /** Core p.81: a creature uses one die from its Damage Pool. With mixed damage types the player picks the die. */
-function ActionDamageRoll({ pool, scale, target, shared, minionId, magical }: {
+function ActionDamageRoll({ pool, scale, target, shared, minionId, magical, hitsPc }: {
   pool: ActionDamagePool;
   scale: DamageScale;
   target?: string;
   shared?: RollResult | null;
   minionId?: string;
   magical: boolean;
+  hitsPc: boolean;
 }) {
   const [rolled, setRolled] = usePlayDraftState<RollResult | undefined>('roll', undefined);
   const typeLabel = [...new Set(pool.types)].join(' + ');
@@ -224,6 +242,7 @@ function ActionDamageRoll({ pool, scale, target, shared, minionId, magical }: {
       {[...new Set(pool.types)].map((type) => <DamageTypeGuide key={type} type={type} />)}
       {minionId && landed && <MinionActionDamage minionId={minionId} amount={scaled(pooledDie(landed).amount, scale)}
         type={pool.types[pooledDie(landed).index]} magical={magical} />}
+      {hitsPc && landed && <ActionPcDamage amount={scaled(pooledDie(landed).amount, scale)} type={pool.types[pooledDie(landed).index]} />}
     </div>
   );
 }

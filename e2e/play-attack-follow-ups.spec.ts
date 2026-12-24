@@ -1,6 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { closeDrawer, openDrawer } from './helpers/play-desk';
 import { choose } from './helpers/choice';
+import { takeSide } from './helpers/combat';
+import { rollFromTray } from './helpers/dice';
 
 const button = (scope: Locator | Page, name: string | RegExp) => scope.getByRole('button', { name, exact: true });
 const textbox = (scope: Locator, name: string) => scope.getByRole('textbox', { name, exact: true });
@@ -28,13 +30,13 @@ test('a PC base attack gets one +10 and a pre-update manually adjusted score sta
   await textbox(sheet, 'Bladed Weapons 수치').fill('55');
   await closeDrawer(page);
   const { card } = await selectCreature(page, 'Astral Beast');
-  await button(card, 'PC 공격').click();
+  await takeSide(page, 'PC 공격');
   const check = card.getByRole('region', { name: '공격 판정 해석기' });
   const skill = textbox(check, '공격자 수치');
   const adjusted = check.getByRole('checkbox', { name: '공격 기본 +10이 이미 포함된 수치' });
   const result = check.getByRole('status', { name: '공격 판정 결과' });
   await expect(skill).toHaveValue('55');
-  await expect(check.getByLabel('공격자 계산 수치')).toHaveText('공격자 기본 55 · 공격 기본 +10 = 65');
+  await expect(check.getByLabel('공격자 계산 수치')).toHaveText('기본 55 · 공격 기본 +10 = 65');
   await textbox(check, '공격자 D100').fill('61');
   await textbox(check, '방어자 D100').fill('91');
   await expect(result).toContainText('공격자 명중');
@@ -80,12 +82,69 @@ test('a defense and a fumble each get one D10 right under the attack, with undo'
   await button(page, '직전 굴림 되돌리기').click();
   await expect(textbox(defense, '직접 굴린 값')).toBeVisible();
   await physical(defense, '1');
-  await button(fumble, 'D10 굴리기').click();
+  await rollFromTray(page, fumble);
   await expect(fumble.getByRole('status')).toBeVisible();
   await expect(textbox(fumble, '직접 굴린 값')).toHaveCount(0);
   // Nothing waits in a ledger: the D10 result is applied at the table.
   await expect(card.getByRole('region', { name: '처리 대기 중인 전투 효과' })).toHaveCount(0);
   await expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('a Defensive Move result goes into the next attack by itself and is spent there', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 850 });
+  await page.goto('/play');
+  const sheet = await openDrawer(page, '캐릭터');
+  await button(sheet.getByRole('group', { name: '공격 무기' }), 'Bladed').click();
+  await textbox(sheet, 'Bladed Weapons 수치').fill('55');
+  await closeDrawer(page);
+  const { card } = await selectCreature(page, 'Necropede');
+  await physical(card, '1');
+  const enemy = card.getByRole('region', { name: '적 공격' }).getByRole('region', { name: '공격 판정 해석기' });
+  await textbox(enemy, '공격자 D100').fill('71');
+  await textbox(enemy, '방어자 수치').fill('42');
+  await textbox(enemy, '방어자 D100').fill('12');
+  await physical(enemy.getByRole('group', { name: 'PC 방어 동작 D10', exact: true }), '1');
+  // The result is for a later check: the attack that produced it keeps its own numbers.
+  await expect(enemy.getByRole('status', { name: '공격 판정 결과' })).toContainText('방어 성공');
+
+  await takeSide(page, 'PC 공격');
+  const check = card.getByRole('region', { name: '공격 판정 해석기' }).last();
+  const sum = check.getByLabel('공격자 계산 수치');
+  await expect(sum).toHaveText('기본 55 · 공격 기본 +10 · PC 방어 동작 1 +10 = 75');
+  await textbox(check, '공격자 D100').fill('74');
+  await textbox(check, '방어자 D100').fill('91');
+  await expect(check.getByRole('status', { name: '공격 판정 결과' })).toContainText('공격자 명중');
+  // Still on the attack it went into after a reload, and gone from the one after.
+  await page.reload();
+  await expect(sum).toHaveText('기본 55 · 공격 기본 +10 · PC 방어 동작 1 +10 = 75');
+  await button(card, '새 공격 판정').click();
+  await expect(sum).toHaveText('기본 55 · 공격 기본 +10 = 65');
+});
+
+test('a won surprise gives the first PC attack +20, once', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 850 });
+  await page.goto('/play');
+  const sheet = await openDrawer(page, '캐릭터');
+  await button(sheet.getByRole('group', { name: '공격 무기' }), 'Bladed').click();
+  await textbox(sheet, 'Bladed Weapons 수치').fill('55');
+  await closeDrawer(page);
+  const { combat, card } = await selectCreature(page, 'Necropede');
+  const start = combat.getByRole('region', { name: '조우 시작 계산기' });
+  await choose(start, '조우 시작 방식', 'surprise');
+  await textbox(start, 'PC 최저 Stealth').fill('60');
+  await textbox(start, 'PC 기습 D100').fill('10');
+  await textbox(start, '적 기습 D100').fill('99');
+  await expect(start.getByRole('status', { name: '기습 결과' })).toContainText('기습 성공');
+
+  await takeSide(page, 'PC 공격');
+  const check = card.getByRole('region', { name: '공격 판정 해석기' }).last();
+  const sum = check.getByLabel('공격자 계산 수치');
+  await expect(sum).toHaveText('기본 55 · 공격 기본 +10 · 기습 성공 · 첫 공격 +20 = 85');
+  await textbox(check, '공격자 D100').fill('84');
+  await textbox(check, '방어자 D100').fill('91');
+  await expect(check.getByRole('status', { name: '공격 판정 결과' })).toContainText('공격자 명중');
+  await button(card, '새 공격 판정').click();
+  await expect(sum).toHaveText('기본 55 · 공격 기본 +10 = 65');
 });
 
 test('area checks use the player sheet only for the designated PC and keep each role on reload', async ({ page }) => {

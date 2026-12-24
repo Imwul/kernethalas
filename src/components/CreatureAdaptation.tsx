@@ -7,12 +7,14 @@ interface CreatureAdaptationProps {
   creature: CreatureRecord;
   levelText: string;
   onLevelChange: (value: string) => void;
+  /** The level comes from the character sheet, so there is nothing to type. */
+  hideLevel?: boolean;
 }
 
 const statIds = Object.keys(ADAPTED_STATS) as (keyof typeof ADAPTED_STATS)[];
 const shortStat = { health: 'Health', combatSkill: 'CS', magicResistance: 'MR' } as const;
 
-export function CreatureAdaptation({ creature, levelText, onLevelChange }: CreatureAdaptationProps) {
+export function CreatureAdaptation({ creature, levelText, onLevelChange, hideLevel = false }: CreatureAdaptationProps) {
   const fieldId = useId();
   const level = readCreatureLevel(levelText);
   const invalid = levelText.trim() !== '' && level === null;
@@ -29,7 +31,9 @@ export function CreatureAdaptation({ creature, levelText, onLevelChange }: Creat
 
   return (
     <>
-      {supportsAdaptation && (
+      {supportsAdaptation && hideLevel && activeTiers.length > 0 &&
+        <p className="creature-level">PC 레벨 {levelText} · {activeTiers.map(({ after }) => after).join('·')}레벨 초과 보정 적용</p>}
+      {supportsAdaptation && !hideLevel && (
         <div className="creature-level">
           <label htmlFor={fieldId}>PC 레벨</label>
           <input

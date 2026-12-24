@@ -15,7 +15,8 @@ import { isPlaySession, PLAY_SESSION_SLOT } from './play-session';
 import { PLAY_ROLL_INPUT_LIMIT, readPlayRollHistory, safePlaySlot, type PlayRollEntry } from './play-roll-history';
 import { isPlayPendingRolls, PLAY_PENDING_ROLLS_SLOT } from './play-pending-rolls';
 import { isSkillModifierList, isSkillPresetRecord, SKILL_PRESETS_SLOT } from './play-skill';
-import { isPlayCharacter, MADNESS_TIMING_SLOT, PLAY_CHARACTER_SLOT, SURVIVOR_BASELINE_SLOT } from './play-character';
+import { isSheetEffectRule, SHEET_EFFECTS_SLOT } from './skill-effects';
+import { isPlayCharacter, MADNESS_TIMING_SLOT, PLAY_CHARACTER_SLOT, SHEET_ORDER_SLOT, SURVIVOR_BASELINE_SLOT } from './play-character';
 import { isPlayTimeline, PLAY_TIMELINE_SLOT } from './play-timeline';
 import { isPlayMinions, PLAY_MINIONS_SLOT } from './play-minions';
 import { isGrowthSkill } from './skill-growth';
@@ -119,7 +120,8 @@ const encounterCheck = shape({ skill: isText, roll: isText, edge: optional(oneOf
 const roundTiming = oneOf(['start', 'end', 'round']);
 const mapLocation = shape({ domainId: isPositive, paperId: (value) => isText(value) && value.length <= 32 && !!paperMapKey(value),
   note: textWithLimit(400), area: oneOf(PLACE_TYPES), tags: list(oneOf(PAPER_MAP_TAGS)), tile: optional(isPaperMapTile),
-  doors: optional(isPaperMapDoorReports), clues: optional(isPaperMapClues) });
+  doors: optional(isPaperMapDoorReports), clues: optional(isPaperMapClues),
+  searched: optional(shape({ scavenge: between(0, 3), deep: isBoolean })), event: optional(isD100) });
 const carryCounts = shape({ normal: isText, heavy: isText, light: isText, coins: isText, gems: isText });
 const tradeDirection = oneOf(['buy', 'sell']);
 const tradeLine = shape({ direction: tradeDirection, name: isText, quantity: isPositive, price: isCount });
@@ -166,7 +168,8 @@ const ROOT_FIELDS: Record<string, Validator> = {
   [PLAY_MINIONS_SLOT]: isPlayMinions,
   characterWorkspace: nullable(oneOf(['create', 'sheet'])),
   introStart: nullable(shape({ damage: between(1, 6), sanity: between(1, 4) })),
-  [SURVIVOR_BASELINE_SLOT]: nullable(survivorBaseline), [MADNESS_TIMING_SLOT]: madnessTiming,
+  [SURVIVOR_BASELINE_SLOT]: nullable(survivorBaseline), [MADNESS_TIMING_SLOT]: madnessTiming, [SHEET_ORDER_SLOT]: list(isText),
+  [SHEET_EFFECTS_SLOT]: list(shape({ id: isText, rule: isSheetEffectRule })),
   confirmedBreather: isText, confirmedCamp: isText,
   [LINGERING_ENTRY_SLOT]: lingeringConditions, [LINGERING_RECORDED_SLOT]: nullable(lingeringConditions),
 };
@@ -180,6 +183,8 @@ const SCOPED_FIELDS: Record<string, Validator> = {
     recordedConditions: optional(nullable(lingeringConditions)), pendingGrowth, minions: optional(isPlayMinions),
   })) })),
   'sheet-log': list(paperChange),
+  'strain-handled': nullable(isCount),
+  'strain-failed': isBoolean,
   'forgiving-sanity': nullable(rollResult),
   'forgiving-health': nullable(rollResult),
   'forgiving-losses': recordOf(between(1, 9)),
@@ -190,6 +195,13 @@ const SCOPED_FIELDS: Record<string, Validator> = {
   'entry-light-mode': oneOf(['lit', 'dark', 'exempt']),
   'entry-light-resolve': nullable(oneOf(['critical', 'success', 'failure', 'fumble'])),
   'entry-dark-check': nullable(confirmedSkill),
+  'entry-possession-check': nullable(confirmedSkill),
+  'entry-possession-resolve': nullable(outcome),
+  'possession-released': nullable(isText),
+  'venomous-endurance': nullable(confirmedSkill),
+  'venomous-result': nullable(oneOf(['passed', 'failed'])),
+  'enemy-turns': recordOf(shape({ acted: recordOf(isCount), pcDone: isBoolean, first: optional(oneOf(['pc', 'enemy'])), reactions: list(isText) })),
+  'start-opening': recordOf(shape({ code: isText, usedBy: optional(isText) })),
   'breather-tension-check': nullable(tension),
   'force-tension': recordOf(tension),
   'action-tension': list(shape({ id: isText, result: tension, darkness: nullable(isD100), followUpId: optional(isText) })),
@@ -206,6 +218,7 @@ const SCOPED_FIELDS: Record<string, Validator> = {
   'encounter-roll': nullable(between(1, 20)),
   'event-roll': nullable(isD100),
   'paper-map-key': isText,
+  'searched-before': nullable(shape({ scavenge: between(0, 3), deep: isBoolean })),
   'paper-map-resume-exit': textWithLimit(48),
   'lineup': shape({
     targets: list(shape({ id: isText, creatureId: creature, source: isText, ordinal: optional(isPositive),
@@ -223,6 +236,7 @@ const SCOPED_FIELDS: Record<string, Validator> = {
   'start-mind': nullable(isText),
   'start-followers': isText,
   'start-resolve': encounterCheck,
+  'start-fear-record': nullable(shape({ lineId: isText, text: isText })),
   'start-stealth': encounterCheck,
   'start-perception': encounterCheck,
   'start-enemy-surprise': encounterRoll,
@@ -295,6 +309,7 @@ const SCOPED_FIELDS: Record<string, Validator> = {
     repairItems: optional(list(shape({ id: isText, name: isText, before: integrity, after: optional(oneOf(ARMOR_DICE)) }))) }),
   'camp-treated': lingeringConditions,
   'camp-lost-toughness': isText,
+  'camp-halved': nullable(isBoolean),
   'camp-sanity-die': isText,
   'magic-item': shape({ item: nullable(isPositive), base: nullable(isPositive), detail: nullable(isPositive),
     mastery: nullable(isPositive), attuned: oneOf(['', 'camp', 'reason', 'reason-roll']), rarity: nullable(isPositive),

@@ -21,6 +21,10 @@ export interface PcWeapon {
   quick: boolean;
   /** Two-Handed: cannot be one of a dual-wielded pair (Core p.84). */
   twoHanded: boolean;
+  /** Versatile: +1 damage while held in both hands (p.207). */
+  versatile?: boolean;
+  /** Defensive: +10 combat Skill when defending with it alongside a shield (p.207). */
+  defensive?: boolean;
 }
 
 const DAMAGE_TRAITS: Record<string, number> = { Powerful: 1, 'Two-Handed': 2 };
@@ -40,6 +44,8 @@ export function weaponProfile(weapon: StartingWeapon): PcWeapon | null {
     attackBonus: weapon.traits.includes('Simple') ? 10 : 0,
     quick: weapon.traits.includes('Quick'),
     twoHanded: weapon.traits.includes('Two-Handed'),
+    versatile: weapon.traits.includes('Versatile'),
+    defensive: weapon.traits.includes('Defensive'),
   };
 }
 

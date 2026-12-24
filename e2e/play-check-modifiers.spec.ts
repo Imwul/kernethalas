@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { closeDrawer, openDrawer, openPane } from './helpers/play-desk';
 import { choiceGroup, choose, chosen } from './helpers/choice';
+import { takeSide } from './helpers/combat';
 
 function button(scope: Page | Locator, name: string | RegExp) {
   return scope.getByRole('button', { name, exact: true });
@@ -57,6 +58,7 @@ test('Exhaustion defaults apply to PC checks and repeat attacks, while Madness c
 
   const combat = await selectEnemy(page);
   const start = combat.getByRole('region', { name: '조우 시작 계산기' });
+  await openPane(start, '조우 보정');
   await choose(start, '조우의 공포 특성', '4');
   await expect(disadvantage(start, 'Resolve 유불리')).toHaveAttribute('aria-pressed', 'true');
   await expect(disadvantage(start, 'PC Initiative 유불리')).toHaveAttribute('aria-pressed', 'true');
@@ -67,7 +69,7 @@ test('Exhaustion defaults apply to PC checks and repeat attacks, while Madness c
   await expect(start.getByRole('status', { name: 'Resolve 결과' })).toHaveText('실패 · Sanity 4 손실');
 
   const card = combat.getByRole('region', { name: '전투 카드' });
-  await button(card, 'PC 공격').click();
+  await takeSide(combat, 'PC 공격');
   const attack = card.getByRole('region', { name: '공격 판정 해석기' });
   const edge = disadvantage(attack, '공격자 유불리');
   await expect(edge).toHaveAttribute('aria-pressed', 'true');
@@ -117,6 +119,7 @@ test('opening mode replaces stale Initiative and Living Shadow respects Alert', 
   await expect(button(combat, /^조우 시작/)).toContainText('기습 성공 · PC 측 선공');
   await openPane(combat, '조우 시작');
   await expect(start.getByRole('status', { name: '기습 결과' })).toContainText('PC 측 첫 공격 +20');
+  await openPane(start, '조우 보정');
   await start.getByRole('checkbox', { name: '조우에 Alert 적 있음' }).check();
   await expect(chosen(start, '조우 시작 방식')).toHaveAttribute('data-value', 'initiative');
   await expect(mode.getByRole('button', { name: '적에게 기습당함' })).toBeDisabled();

@@ -24,7 +24,7 @@
 .bench-preset-feedback {
   margin: var(--s1) 0 0;
   color: var(--ink-2);
-  font: 14px/1.5 var(--f-ui);
+  font: var(--t-ui)/1.5 var(--f-ui);
 }
 
 .bench-preset-feedback:empty {
@@ -33,7 +33,7 @@
 
 .bench-open-feedback {
   flex: 1 1 100%;
-  font: 14px/1.5 var(--f-ui);
+  font: var(--t-ui)/1.5 var(--f-ui);
   color: var(--oxblood-ink);
 }
 
@@ -65,7 +65,7 @@
 }
 .bench-saved-row { align-items: center; padding: var(--s2) 0; border-top: 1px solid var(--rule-soft); }
 .bench-saved-row strong { display: block; overflow-wrap: anywhere; }
-.bench-saved-row span { color: var(--ink-2); font: 14px/1.45 var(--f-ui); }
+.bench-saved-row span { color: var(--ink-2); font: var(--t-ui)/1.45 var(--f-ui); }
 .bench-saved-controls, .bench-saved-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .bench-saved-confirm { grid-column: 1 / -1; }
 .bench-saved-confirm p { margin: 0; }
@@ -117,7 +117,7 @@
 
 /* empty ultrawide dock: pinned and recent items as one-tap panes */
 .dock-suggest { display: grid; gap: var(--s2); }
-.dock-suggest h3 { margin: 0; font: 600 14px/1.4 var(--f-ui); color: var(--ink-2); }
+.dock-suggest h3 { margin: 0; font: 600 var(--t-ui)/1.4 var(--f-ui); color: var(--ink-2); }
 .dock-suggest ul {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
@@ -137,12 +137,12 @@
   border-bottom: 1px dotted var(--rule);
   background: none;
   color: var(--ink);
-  font: 16px/1.35 var(--f-ko);
+  font: var(--t-input)/1.35 var(--f-ko);
   text-align: start;
   cursor: pointer;
 }
 .dock-suggest button > :nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.dock-suggest button > :last-child { color: var(--copper-ink); font: 16px var(--f-mono); }
+.dock-suggest button > :last-child { color: var(--copper-ink); font: var(--t-input) var(--f-mono); }
 .dock-suggest button:hover { background: var(--copper-wash); }
-.dock-suggest-kind { flex: none; width: 2.5em; color: var(--faded); font: 12px var(--f-ui); }
+.dock-suggest-kind { flex: none; width: 2.5em; color: var(--faded); font: var(--t-caption) var(--f-ui); }
 .dock:has(> .dock-suggest) { grid-template-rows: none; align-content: start; }

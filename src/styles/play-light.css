@@ -21,24 +21,3 @@
 }
 
 .play-entry-light > :is(p, .play-light) { margin: 0; }
-
-.play-travel-choices {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
-  gap: var(--s2);
-  margin-block: var(--s2);
-}
-
-.play-travel-choice {
-  display: flex;
-  flex-direction: column;
-  align-items: start;
-  gap: .35rem;
-  padding: var(--s2);
-  border: 1px solid var(--rule);
-  border-radius: 4px;
-  min-inline-size: 0;
-}
-
-.play-travel-choice p { margin: 0; }
-.play-travel-choice button { margin-block-end: .25rem; }

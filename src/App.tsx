@@ -9,7 +9,7 @@ import { ReferenceContext, type PreviewReference } from './components/ReferenceC
 import { ReferencePanel, type ReferenceFrame } from './components/ReferencePanel';
 import { ReadingSettings } from './components/ReadingSettings';
 import { Crest, IBeast, IBench, IDie, IDrawer, IPlan, IQuestion, IRecord, ISearch } from './components/icons';
-import { lazyView, RouteBoundary, RouteLoading } from './components/RouteBoundary';
+import { ErrorBoundary, lazyView, RouteLoading } from './components/RouteBoundary';
 import { Home } from './views/Home';
 import { NotFound } from './views/NotFound';
 import { CATEGORY_LABEL } from './content';
@@ -179,9 +179,9 @@ export function App() {
           </div>
         )}
         <main id="main" className="frame-main" tabIndex={-1}>
-          <RouteBoundary path={path}>
+          <ErrorBoundary name="이 페이지" resetKey={path}>
             <Suspense fallback={<RouteLoading />}>{route(path, openSearch)}</Suspense>
-          </RouteBoundary>
+          </ErrorBoundary>
           <footer className="footer">
             <span>
               비공식 팬 레퍼런스. <i>Ker Nethalas: Into the Midnight Throne — Gravebound Edition</i> © 2026 Blackoath Entertainment. 규칙 문장은 직접 쓴 한국어 요약이며 원본 룰북을 대체하지 않습니다.
@@ -193,7 +193,7 @@ export function App() {
         </main>
         {showDock && (
           <div className="frame-dock">
-            <Suspense fallback={null}><Dock /></Suspense>
+            <ErrorBoundary name="작업대 요약"><Suspense fallback={null}><Dock /></Suspense></ErrorBoundary>
           </div>
         )}
       </div>

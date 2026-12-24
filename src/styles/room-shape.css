@@ -48,7 +48,7 @@
 .room-shape-result figcaption {
   margin-block-start: var(--s1);
   color: var(--ink-2);
-  font: 13px/1.4 var(--f-ui);
+  font: var(--t-label)/1.4 var(--f-ui);
 }
 
 .ttable .room-shape-cell { width: 1%; }

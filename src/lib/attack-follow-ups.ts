@@ -14,9 +14,13 @@ export type AttackFollowUp = {
   targetId: string;
   targetName: string;
   status?: AttackFollowUpStatus;
+  /** The attack check whose result produced this roll: its effect is for a later check, never that one. */
+  origin?: string;
+  /** The attack check a 'used' effect went into, so the modifier stays on that check after it resolves. */
+  usedBy?: string;
 };
 
-type CheckEffect = {
+export type CheckEffect = {
   actor: 'pc' | 'enemy';
   check: 'attack' | 'defense';
 } & ({ skill: number } | { advantage: true });

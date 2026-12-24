@@ -137,6 +137,20 @@ export function PlayAdvancement({ onSheetChange, onJournalChange, onXpSpent }: {
       patchCharacter.sanityMax = Math.max(0, pc.character.sanityMax + maxChange);
       if (pc.character.sanity !== undefined) patchCharacter.sanity = Math.max(0, Math.min(patchCharacter.sanityMax, pc.character.sanity + sanityGain));
     }
+    // Health, Toughness and Aether: the rolled benefit and Battle Form raise the maximum and the current value alike.
+    const vitals = { ...pc.character.vitals };
+    const gain = { health: 0, toughness: battleFormGain, aether: 0 };
+    if (draft.die !== null && (draft.benefit === 'Health' || draft.benefit === 'Toughness' || draft.benefit === 'Aether')) {
+      gain[draft.benefit.toLowerCase() as keyof typeof gain] += draft.die;
+    }
+    for (const key of ['health', 'toughness', 'aether'] as const) {
+      if (!gain[key]) continue;
+      const max = vitals[`${key}Max`];
+      const now = vitals[key];
+      if (max !== undefined) vitals[`${key}Max`] = max + gain[key];
+      if (now !== undefined) vitals[key] = now + gain[key];
+    }
+    if (pc.character.vitals) patchCharacter.vitals = vitals;
     pc.update(patchCharacter);
     const raised: Record<string, number> = {};
     const raise = (name: string, raw: string) => {
@@ -165,6 +179,7 @@ export function PlayAdvancement({ onSheetChange, onJournalChange, onXpSpent }: {
   const unlocksPact = nextAbility?.name === 'Demonic Pact';
   const ownsBattleForm = (learnedTier('m-bulwark') ?? 0) >= 4
     || mastery?.id === 'm-bulwark' && canSpend && (tier ?? 0) >= 4;
+  const battleFormGain = unlocksBattleForm && level !== null ? level + 1 : !unlocksBattleForm && (draft.battleForm || ownsBattleForm) ? 2 : 0;
   const dice = draft.benefit && draft.benefit in ROLLED_BENEFITS
     ? ROLLED_BENEFITS[draft.benefit as keyof typeof ROLLED_BENEFITS] : undefined;
   const benefit = gainedBenefit(draft);
@@ -179,8 +194,7 @@ export function PlayAdvancement({ onSheetChange, onJournalChange, onXpSpent }: {
     ...(nextAbility?.tier === 1 ? featureGain?.notes.length ? featureGain.notes : [`${mastery!.feature.name} 특성 확인`] : []),
     ...(unlocksPact ? ['최대 Sanity −5 (Demonic Pact) · Frightened·Poisoned 면역'] : []),
     benefit,
-    ...(unlocksBattleForm ? [`Toughness 최대치 +${level + 1} (Battle Form 획득)`]
-      : draft.battleForm || ownsBattleForm ? ['Toughness 최대치 +2 (Battle Form)'] : []),
+    ...(battleFormGain ? [`Toughness 최대치 +${battleFormGain} (Battle Form${unlocksBattleForm ? ' 획득' : ''})`] : []),
   ] : null;
 
   return (
@@ -249,7 +263,7 @@ export function PlayAdvancement({ onSheetChange, onJournalChange, onXpSpent }: {
         {recorded && <p className="field-err" role="status">이번 장소에 같은 레벨업 기록이 있습니다.</p>}
         {changes && !recorded && <div className="mastery-result">
           <ul aria-label="시트에 옮길 레벨업 결과">{changes.map((line) => <li key={line}>{line}</li>)}</ul>
-          <button className="btn primary" type="button" onClick={() => commit(() => {
+          <button className="btn primary" type="button" data-play-next="" onClick={() => commit(() => {
             setRecords((previous) => [...previous, { id: crypto.randomUUID(), level, changes, summary: `레벨업 · ${changes.join(' · ')}`, xp }]);
             updateCharacter();
             setDraft(EMPTY_DRAFT);

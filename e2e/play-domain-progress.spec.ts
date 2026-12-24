@@ -74,6 +74,7 @@ test('physical Lair and Exit checks carry across rooms, undo, reload and the tri
   await expect(explore(page).getByRole('button', { name: '출구로 이동 확정' })).toHaveCount(0);
   await explore(page).getByRole('button', { name: '출구로 이동 선택' }).click();
   await explore(page).getByRole('button', { name: '출구로 이동 확정' }).click();
+  await page.getByRole('button', { name: '이 도메인으로 탐험 시작', exact: true }).click();
   await showDomain(page, '도메인 2');
   await closeDrawer(page);
   await page.getByRole('button', { name: '저널', exact: true }).click();
@@ -134,6 +135,7 @@ test('the introductory paper map uses its own encounter lookup and a marked exit
   await expect(explore(page).getByRole('region', { name: '출구 소모 주사위' })).toHaveCount(0);
   await explore(page).getByRole('button', { name: '출구로 이동 선택' }).click();
   await explore(page).getByRole('button', { name: '출구로 이동 확정' }).click();
+  await page.getByRole('button', { name: '이 도메인으로 탐험 시작', exact: true }).click();
   await showDomain(page, '도메인 2');
   await expect(effects.getByRole('combobox', { name: '도메인 전환' })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(3440);

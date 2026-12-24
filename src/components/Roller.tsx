@@ -1,3 +1,5 @@
+import { DiceSlot } from './ui/DiceSlot';
+import { useDiceTray } from '../lib/dice-tray';
 import { useId, useState, type ReactNode } from 'react';
 import type { OracleTable, TableRow } from '../content/schema';
 import { d100FromValue } from '../lib/dice';
@@ -8,7 +10,6 @@ import type { PlayRollDetails } from '../lib/play-roll-history';
 import { CopyButton, XRef } from './bits';
 import { RoomShapeDiagram, type RoomShapeState } from './RoomShapeDiagram';
 import { rangeText, rowTitle, showLabel } from './TableView';
-import { PlayDieHint, PlayZeroKey } from './play/PlayDieHints';
 import { RollButton } from './RollButton';
 
 interface Props {
@@ -27,10 +28,12 @@ interface Props {
   roomShape?: RoomShapeState;
   afterResult?: ReactNode;
   play?: boolean;
+  /** Beside the dice tray, a result of a word or two (a Hit Location) stands on the die's own row instead of a card. */
+  brief?: boolean;
 }
 
 export function Roller({ t, sides, value, onValue, only, onOnly, onShowRow, rollLabel, sourceForRow, showUnrolledViewToggle,
-  hideViewToggle = false, beforeRoll, roomShape, afterResult, play = false }: Props) {
+  hideViewToggle = false, beforeRoll, roomShape, afterResult, play = false, brief = false }: Props) {
   const id = useId();
   const key = `oracle:${t.id}`;
   const [manual, setManual] = usePlayRollInput(key);
@@ -41,10 +44,15 @@ export function Roller({ t, sides, value, onValue, only, onOnly, onShowRow, roll
   const canRoll = automaticRollSides(t) !== null;
   const row = value === null ? undefined : t.rows.find((r) => value >= r.min && value <= r.max);
   const showViewMode = !hideViewToggle && (value !== null || showUnrolledViewToggle);
-  const showResultActions = showViewMode || (!!row && (!play || !only));
+  const tray = useDiceTray();
+  // Beside the dice tray the view switch sits on the die's own row.
+  // The journal collects the desk's results by itself, so copying one line belongs to the reference pages.
+  const showCopy = !!row && !play && !tray;
+  const showResultActions = showViewMode && !tray || showCopy || !!row && !only;
   // The local overlay's original wording sits under every result; it adds nothing when it only repeats the label.
   const rawOriginal = row && (sourceForRow?.(row) ?? tableRowSource(t.id, row.min));
   const original = rawOriginal && !t.gloss && rawOriginal.trim().replace(/\.$/, '') !== row.label ? rawOriginal : undefined;
+  const inline = brief && !!tray && !!row;
   const digits = value !== null && sides === 100 ? d100FromValue(value) : null;
   const rollValue = (n: number, source: PlayRollDetails['source']) => {
     setInvalid(false);
@@ -59,31 +67,34 @@ export function Roller({ t, sides, value, onValue, only, onOnly, onShowRow, roll
     ...(t.columns ?? []).map((c) => `${c.ko} ${row.cols?.[c.key] ?? ''}`),
   ].join('\n') : '';
 
+  const viewMode = showViewMode && <div className="seg" role="group" aria-label="표 보기">
+    <button type="button" aria-pressed={only} onClick={() => onOnly(true)}>{value === null ? '표 접기' : '결과만'}</button>
+    <button type="button" aria-pressed={!only} onClick={() => onOnly(false)}>전체 표</button>
+  </div>;
+  const rollButton = canRoll && (
+    <RollButton onClick={() => {
+      const number = rollTable(t);
+      if (number !== null) rollValue(number, 'app');
+    }}>
+      {rollLabel ?? (value === null ? '굴리기' : '다시 굴리기')}
+    </RollButton>
+  );
+  const clearButton = value !== null && (
+    <button className="btn ghost" type="button" onClick={() => { onValue(null); setManual(''); setInvalid(false); }}>
+      지우기
+    </button>
+  );
   return (
     <section className="oracle-instrument" aria-label="표 굴리기">
       {beforeRoll}
       <div className="oracle-instrument-entry">
-      <div className="oracle-instrument-top">
+      {!tray && <div className="oracle-instrument-top">
         <div className="oracle-dice-spec">
           <span>{t.dice}</span>
           <span>1–{sides}</span>
         </div>
-        <div className="oracle-instrument-actions">
-          {canRoll && (
-            <RollButton onClick={() => {
-              const number = rollTable(t);
-              if (number !== null) rollValue(number, 'app');
-            }}>
-              {rollLabel ?? (value === null ? '굴리기' : '다시 굴리기')}
-            </RollButton>
-          )}
-          {value !== null && (
-            <button className="btn ghost" type="button" onClick={() => { onValue(null); setManual(''); setInvalid(false); }}>
-              지우기
-            </button>
-          )}
-        </div>
-      </div>
+        <div className="oracle-instrument-actions">{rollButton}{clearButton}</div>
+      </div>}
       {!canRoll && (
         <p className="oracle-roll-availability">
           {t.mode === 'local-only' && !oracleRowsAvailable(t)
@@ -91,7 +102,7 @@ export function Roller({ t, sides, value, onValue, only, onOnly, onShowRow, roll
             : '표 결과에 검증이 필요해 자동 굴림을 중지했습니다.'}
         </p>
       )}
-      <form className="manual oracle-manual" data-play-roll noValidate onSubmit={(e) => {
+      <form className={tray ? 'dice-row' : 'manual oracle-manual'} data-play-roll noValidate onSubmit={(e) => {
         e.preventDefault();
         const number = readOracleValue(manual.trim(), sides);
         if (number === null) {
@@ -100,7 +111,8 @@ export function Roller({ t, sides, value, onValue, only, onOnly, onShowRow, roll
         }
         rollValue(number, 'manual');
       }}>
-        <div className="oracle-manual-label"><label htmlFor={id}>직접 굴린 값</label><PlayDieHint dice={t.dice} sides={sides} /></div>
+        <DiceSlot field={field} value={inline ? value : undefined}>
+        <div className="oracle-manual-label"><label htmlFor={id}>직접 굴린 값</label></div>
         <input
           id={id}
           inputMode="numeric"
@@ -115,18 +127,21 @@ export function Roller({ t, sides, value, onValue, only, onOnly, onShowRow, roll
           aria-invalid={invalid || undefined}
           aria-describedby={invalid ? `${id}-error` : undefined}
         />
-        {sides === 100 && <PlayZeroKey onInput={() => { setManual('00'); setInvalid(false); }} />}
         <button className="btn ghost" type="submit">확인</button>
+        {tray && rollButton}
         {invalid && (
           <p className="field-err" id={`${id}-error`} role="alert">
             1에서 {sides} 사이의 정수를 입력하세요.{sides === 100 && ' 00도 입력할 수 있습니다.'}
           </p>
         )}
+        </DiceSlot>
+        {inline && <strong className="dice-row-result" role="status">{row.ko}</strong>}
+        {tray && <>{clearButton}{viewMode}</>}
       </form>
       </div>
 
-      <div className="oracle-result" role="status" aria-live="polite" data-idle={value === null && !canRoll || undefined}>
-        {value === null ? (
+      {!inline && <div className="oracle-result" role="status" aria-live="polite" data-idle={value === null && !canRoll || undefined}>
+        {value === null ? !tray && (
           <p className="oracle-result-idle">굴리기 버튼을 누르거나 직접 굴린 값을 입력하세요.</p>
         ) : (
           <>
@@ -160,7 +175,7 @@ export function Roller({ t, sides, value, onValue, only, onOnly, onShowRow, roll
             </div>
           </>
         )}
-      </div>
+      </div>}
 
       {afterResult}
       {!!row?.next?.length && (
@@ -179,11 +194,8 @@ export function Roller({ t, sides, value, onValue, only, onOnly, onShowRow, roll
 
       {showResultActions && (
         <div className="oracle-result-actions">
-          {showViewMode && <div className="seg" role="group" aria-label="표 보기">
-            <button type="button" aria-pressed={only} onClick={() => onOnly(true)}>{value === null ? '표 접기' : '결과만'}</button>
-            <button type="button" aria-pressed={!only} onClick={() => onOnly(false)}>전체 표</button>
-          </div>}
-          {row && !play && <CopyButton text={copyText} label="결과 복사" />}
+          {!tray && viewMode}
+          {showCopy && <CopyButton text={copyText} label="결과 복사" />}
           {!only && row && <button className="btn ghost" type="button" onClick={onShowRow}>해당 행으로</button>}
         </div>
       )}

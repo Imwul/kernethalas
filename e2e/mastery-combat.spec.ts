@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { choose, chosen } from './helpers/choice';
+import { confirmDie } from './helpers/dice';
+import { takeSide, turnPane } from './helpers/combat';
 
 async function seed(page: Page) {
   await page.addInitScript(() => {
@@ -36,9 +38,9 @@ test('Mastery rules reach the PC attack, its Damage Pool and the PC defense', as
   await choose(defense, '이번 라운드 PC 반응 순서', '3');
   await expect(defense.getByLabel('방어자 계산 수치')).toContainText('3번째 반응 (Perfect Blocking Stance) −20');
 
-  await card.getByRole('button', { name: 'PC 공격', exact: true }).click();
+  await takeSide(combat, 'PC 공격');
   await choose(card, '무기', 'Mace');
-  const pane = card.locator('#' + await card.getByRole('button', { name: 'PC 공격', exact: true }).getAttribute('aria-controls'));
+  const pane = turnPane(card);
   const line = pane.locator('.creature-attack-line');
   // Dedication: +D4 to the pool and +10 to the attack.
   await expect(line).toContainText('피해 풀 D6+D4 · 주사위 하나를 고름');
@@ -51,7 +53,7 @@ test('Mastery rules reach the PC attack, its Damage Pool and the PC defense', as
   await expect(line).toContainText('쌍수 피해 +1');
   await pane.getByRole('checkbox', { name: /쌍수/ }).uncheck();
   // Aiming at a Hit Location takes Disadvantage.
-  await choose(pane, '명중 부위', 'Head');
+  await choose(pane, '조준할 부위', 'Head');
   await expect(pane).toContainText('부위 조준 · 공격 Disadvantage');
 
   await choose(attack, '방어 방식', 'automatic');
@@ -59,17 +61,18 @@ test('Mastery rules reach the PC attack, its Damage Pool and the PC defense', as
   const damage = pane.getByRole('region', { name: '피해 계산기', exact: true });
   const roll = damage.getByRole('group', { name: /Mace 피해/ });
   await roll.getByRole('textbox', { name: '직접 굴린 값' }).fill('2 4');
-  await roll.getByRole('button', { name: '확인', exact: true }).click();
+  await confirmDie(roll);
   // The PC picks the die: highest first, any other on request.
-  await expect(damage.getByRole('textbox', { name: '선택 주사위' })).toHaveValue('4');
+  const counted = roll.locator('.loot-roll-result .readout');
+  await expect(counted).toHaveText('4');
   await roll.getByRole('radio').first().check();
-  await expect(damage.getByRole('textbox', { name: '선택 주사위' })).toHaveValue('2');
+  await expect(counted).toHaveText('2');
   await expect(chosen(damage, '공격 판정')).toHaveAttribute('data-value', '1');
   const face = roll.locator('.damage-pool-face .readout').first();
   await expect(face).toHaveCSS('font-family', /IM Fell English/);
   await expect(face).toHaveCSS('color', await roll.locator('.loot-roll-result .readout').evaluate((node) => getComputedStyle(node).color));
   await choose(pane, '무기', '맨손');
   await expect(line).toContainText('Stonefists · D6');
-  await expect(damage.getByRole('textbox', { name: '선택 주사위' })).toHaveValue('');
+  await expect(damage.locator('.loot-roll-result')).toHaveCount(0);
   await expect(damage.getByRole('combobox', { name: '피해 유형' })).toHaveValue('Bludgeoning');
 });

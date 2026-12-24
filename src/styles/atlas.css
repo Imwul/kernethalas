@@ -12,7 +12,7 @@
 
 .atlas-register h2 {
   color: var(--slate);
-  font: 400 1.3rem var(--f-ko-display);
+  font: 400 var(--t-title) var(--f-ko-display);
   margin: 0;
   padding: var(--s3) 0;
 }
@@ -41,12 +41,12 @@
 }
 
 .atlas-index-situation {
-  font: 0.9rem var(--f-ui);
+  font: var(--t-ui) var(--f-ui);
   color: var(--copper-ink);
 }
 
 .atlas-index-title {
-  font: 400 1.25rem var(--f-ko-display);
+  font: 400 var(--t-title) var(--f-ko-display);
 }
 
 .atlas-index-summary {
@@ -58,7 +58,7 @@
   grid-column: 2;
   grid-row: 1 / span 3;
   align-self: center;
-  font-size: 1.5rem;
+  font-size: var(--t-title-l);
 }
 
 .atlas-index-link:hover .atlas-index-title {
@@ -86,7 +86,7 @@
 
 .atlas-quick-tools h2 {
   margin: 0 0 var(--s2);
-  font: 400 1.15rem var(--f-ko-display);
+  font: 400 var(--t-title-s) var(--f-ko-display);
 }
 
 .atlas-quick-grid {
@@ -107,7 +107,7 @@
   border: 1px solid var(--rule-soft);
   color: var(--ink);
   background: var(--copper-wash);
-  font: 600 0.95rem var(--f-ui);
+  font: 600 var(--t-ui-l) var(--f-ui);
   text-align: start;
   text-decoration: none;
 }
@@ -120,14 +120,14 @@
 
 .atlas-quick-die {
   color: var(--ink-2);
-  font: 0.8rem var(--f-mono);
+  font: var(--t-label) var(--f-mono);
   white-space: nowrap;
 }
 
 .atlas-quick-condition {
   flex-basis: 100%;
   color: var(--ink-2);
-  font: 0.8rem / 1.35 var(--f-ui);
+  font: var(--t-label) / 1.35 var(--f-ui);
 }
 
 .atlas-quick-related {
@@ -166,7 +166,7 @@
   gap: 0.3em;
   min-height: 44px;
   max-width: 100%;
-  font-size: 0.95rem;
+  font-size: var(--t-ui-l);
   overflow-wrap: anywhere;
 }
 
@@ -283,13 +283,13 @@
 
 .atlas-inspector-title h2 {
   margin: 4px 0 var(--s2);
-  font: 400 1.35rem var(--f-ko-display);
+  font: 400 var(--t-title) var(--f-ko-display);
 }
 
 .atlas-inspector-title p,
 .atlas-step-body p {
   margin: 0;
-  font: 1rem / 1.65 var(--f-ko);
+  font: var(--t-input) / 1.65 var(--f-ko);
   overflow-wrap: anywhere;
 }
 
@@ -298,7 +298,7 @@
   align-items: baseline;
   flex-wrap: wrap;
   gap: 3px var(--s2);
-  font: 0.87rem var(--f-ui);
+  font: var(--t-ui) var(--f-ui);
   color: var(--faded);
 }
 
@@ -314,7 +314,7 @@
 
 .atlas-inspector-previous b {
   flex: 1 0 100%;
-  font: 0.9rem var(--f-ui);
+  font: var(--t-ui) var(--f-ui);
   font-weight: bold;
 }
 
@@ -374,7 +374,7 @@
 }
 
 .atlas-step-title {
-  font: 400 1.16rem / 1.35 var(--f-ko-display);
+  font: 400 var(--t-title-s) / 1.35 var(--f-ko-display);
   overflow-wrap: anywhere;
 }
 
@@ -403,7 +403,7 @@ button.atlas-step-head:hover .atlas-step-title {
 .atlas-branches b {
   display: block;
   margin-bottom: var(--s1);
-  font: bold 0.92rem var(--f-ui);
+  font: bold var(--t-ui-l) var(--f-ui);
 }
 
 .atlas-branches li + li {
@@ -424,7 +424,7 @@ button.atlas-step-head:hover .atlas-step-title {
   gap: 0 var(--s2);
   padding: var(--s2);
   overflow-wrap: anywhere;
-  font: 0.95rem / 1.35 var(--f-ui);
+  font: var(--t-ui-l) / 1.35 var(--f-ui);
 }
 
 .atlas-branches button:hover {
@@ -432,7 +432,7 @@ button.atlas-step-head:hover .atlas-step-title {
 }
 
 .atlas-branch-condition {
-  font-size: 0.88rem;
+  font-size: var(--t-ui);
   color: var(--ink-2);
   grid-column: 1;
 }
@@ -488,7 +488,7 @@ button.atlas-step-head:hover .atlas-step-title {
 
 .atlas-source-links li > span {
   color: var(--faded);
-  font-size: 0.875rem;
+  font-size: var(--t-ui);
 }
 
 @media (max-width: 520px) {

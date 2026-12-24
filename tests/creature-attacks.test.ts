@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { creatureById, creatures } from '../src/content/entries/creatures';
 import { creatureActionKo } from '../src/content/creature-actions';
 import {
-  creatureAttackDamage, creatureAttackPool, creaturePenetration, damageBonusText, formatAttackDamage, poolDieCount,
+  creatureAttackDamage, creatureAttackPool, creaturePenetration, damageBonusText, formatAttackDamage, hitCheck, poolDieCount,
 } from '../src/lib/creature-combat';
 import { withDamageBonuses } from '../src/lib/damage-pool';
 
@@ -81,5 +81,32 @@ describe('Magical action wording', () => {
     const misleading = creatures.flatMap((creature) => creature.actions.flatMap((entry, index) =>
       entry.tag === 'Magical' && /명중|맞은 대상/.test(creatureActionKo[creature.id]?.[index] ?? '') ? [`${creature.id} ${entry.name}`] : []));
     expect(misleading).toEqual([]);
+  });
+});
+
+describe('checks a hit asks of the PC', () => {
+  // The Korean text lists each creature's actions in the order of its action table.
+  const text = (id: string, name: string) => creatureActionKo[id]?.[creatureById.get(id)!.actions.findIndex((entry) => entry.name === name)] ?? '';
+  const asks = creatures.flatMap((creature) => creature.actions
+    .filter(({ tag }) => tag === 'Physical')
+    .map(({ name }) => ({ name: `${creature.name} · ${name}`, ko: text(creature.id, name) }))
+    .filter(({ ko }) => /판정해 실패하면/.test(ko)));
+
+  it('is read from every Physical action that asks for a Skill check', () => {
+    expect(asks.length).toBeGreaterThan(20);
+    expect(asks.filter(({ ko }) => !hitCheck(ko)).map(({ name }) => name)).toEqual([]);
+  });
+
+  it('names the Skill and what failing it does', () => {
+    expect(hitCheck(text('cr-giant-spider', 'Venomous Bite'))).toEqual({ skill: 'Endurance', effect: 'Poisoned (1) 상태가 된다' });
+    expect(hitCheck(text('cr-razorjaw', 'Claw Swipe'))).toEqual({ skill: 'Dodge', effect: 'Bleeding (1) 상태가 된다' });
+    expect(hitCheck(text('cr-dreadlord', 'Ethereal Scythe'))?.skill).toBe('Endurance');
+  });
+
+  it('leaves an attack alone that asks for no Skill check', () => {
+    expect(hitCheck(text('cr-bone-golem', 'Rending Strike'))).toBeNull();
+    expect(hitCheck('대상 하나에게 근접 공격을 해 명중하면 D6 Slashing 피해를 준다.')).toBeNull();
+    // The check comes first and the damage follows from it: nothing is left to roll after a hit.
+    expect(hitCheck('울부짖는다. 대상은 Resolve를 판정해 실패하면 Frightened (10) 상태가 된다.')).toBeNull();
   });
 });

@@ -8,35 +8,41 @@
   background: var(--paper);
 }
 
+/* Boxes are as wide as what goes in them: two digits, a type name. */
 .damage-fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 110px), 1fr));
-  align-items: start;
-  gap: var(--s2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--s2) var(--s3);
 }
+.damage-fields .field input { inline-size: 6rem; }
+.damage-fields .field select { inline-size: 9rem; }
+.damage-more { display: flex; flex-wrap: wrap; align-items: start; gap: var(--s2); min-width: 0; }
+.damage-more > .damage-refs { font: var(--t-ui)/1.4 var(--f-ui); }
+.damage-more > .toggle-section:has(> [aria-expanded='true']) { flex: 1 0 100%; }
 
 .damage-fields .field { min-width: 0; }
-.damage-fields .field > span { font: 13px/1.4 var(--f-ui); color: var(--ink-2); }
+.damage-fields .field > span { font: var(--t-label)/1.4 var(--f-ui); color: var(--ink-2); }
 .damage-fields input, .damage-fields select { min-height: 44px; }
-.damage-check { display: inline-flex; align-items: center; gap: var(--s1); min-width: 0; min-height: 44px; font: 14px/1.45 var(--f-ui); }
+.damage-check { display: inline-flex; align-items: center; gap: var(--s1); min-width: 0; min-height: 44px; font: var(--t-ui)/1.45 var(--f-ui); }
 .damage-check input { min-height: 0; }
 
 .damage-extra .damage-fields { padding: 0; }
 .damage-reactions { grid-column: 1 / -1; min-width: 0; margin: 0; border: 1px solid var(--rule-soft); }
-.damage-reactions legend { font: 13px var(--f-ui); }
+.damage-reactions legend { font: var(--t-label) var(--f-ui); }
 .damage-reactions .damage-check { margin-inline-end: var(--s2); }
-.damage-note { margin: 0; color: var(--ink-2); font: 14px/1.45 var(--f-ui); }
+.damage-note { margin: 0; color: var(--ink-2); font: var(--t-ui)/1.45 var(--f-ui); }
 .damage-attack-source { display: grid; gap: var(--s2); min-width: 0; }
-.damage-attack-source > p { margin: 0; font: 14px/1.6 var(--f-ui); overflow-wrap: anywhere; }
-.damage-attack-source > p > span { color: var(--ink-2); font-size: 13px; }
+.damage-attack-source > p { margin: 0; font: var(--t-ui)/1.6 var(--f-ui); overflow-wrap: anywhere; }
+.damage-attack-source > p > span { color: var(--ink-2); font-size: var(--t-label); }
 .damage-result { padding: var(--s2) var(--s3); border: 1px solid var(--rule-soft); background: var(--bone); }
 .damage-result dl { margin: 0; }
 .damage-result dl > div { display: flex; justify-content: space-between; gap: var(--s2); padding-block: var(--s1); border-bottom: 1px solid var(--rule-soft); }
-.damage-result dt, .damage-result dd { font: 14px/1.4 var(--f-ui); }
+.damage-result dt, .damage-result dd { font: var(--t-ui)/1.4 var(--f-ui); }
 .damage-result dd { margin: 0; }
-.damage-result p[role='status'] { margin: var(--s2) 0 0; color: var(--oxblood-ink); font: 700 16px/1.3 var(--f-ui); }
-.damage-result p[role='status'] strong { font: 400 27px/1 var(--f-display-i); }
-.damage-result p[role='status'] span { color: var(--ink-2); font: 14px/1.3 var(--f-ui); }
+.damage-result p[role='status'] { margin: var(--s2) 0 0; color: var(--oxblood-ink); font: 700 var(--t-input)/1.3 var(--f-ui); }
+.damage-result p[role='status'] strong { font: 400 var(--t-title-l)/1 var(--f-display-i); }
+.damage-result p[role='status'] span { color: var(--ink-2); font: var(--t-ui)/1.3 var(--f-ui); }
 .damage-result .damage-note { margin-top: var(--s2); }
 .damage-refs { display: flex; flex-wrap: wrap; gap: 0 var(--s3); }
 .damage-refs .xref { align-items: center; min-height: 44px; }
@@ -44,13 +50,17 @@
 .damage-entry-mode { justify-self: start; }
 .damage-entry-mode button, .damage-confirmed input { min-height: 44px; }
 .damage-confirmed { max-width: 15rem; }
+/* On the play desk the calculation reads as one line of steps, and the box around it is the card's own. */
+.play-main .damage-calc { gap: var(--s2); padding: var(--s2) var(--s3) var(--s3); border: 1px solid var(--rule); }
+.play-main .damage-result dl { display: flex; flex-wrap: wrap; gap: 0 var(--s4); }
+.play-main .damage-result dl > div { border: 0; }
 .pc-damage-application {
   display: grid;
   gap: var(--s2);
   border-top: 1px solid var(--rule-soft);
   padding-top: var(--s2);
 }
-.pc-damage-application h3 { margin: 0; font: 700 14px/1.4 var(--f-ui); }
+.pc-damage-application h3 { margin: 0; font: 700 var(--t-ui)/1.4 var(--f-ui); }
 .pc-damage-application > .damage-fields { align-items: end; }
 .pc-damage-loss {
   display: grid;
@@ -67,8 +77,8 @@
   padding: var(--s2);
   border: 1px solid var(--rule-soft);
 }
-.pc-damage-loss dt { font: 13px/1.4 var(--f-ui); }
-.pc-damage-loss dd { margin: 0; color: var(--oxblood-ink); font: 400 21px/1.2 var(--f-display-i); }
+.pc-damage-loss dt { font: var(--t-label)/1.4 var(--f-ui); }
+.pc-damage-loss dd { margin: 0; color: var(--oxblood-ink); font: 400 var(--t-title)/1.2 var(--f-display-i); }
 .damage-paper {
   display: flex;
   flex-wrap: wrap;
@@ -78,3 +88,21 @@
 }
 .damage-paper p { flex: 1 1 16rem; margin: 0; overflow-wrap: anywhere; }
 .damage-paper .btn { min-height: 44px; }
+
+/* On the play desk every step of the damage starts in the same column as the dice above it. */
+@container (width >= 500px) {
+  .play-main .damage-calc > :is(.damage-fields, .damage-more, .damage-note, .damage-result) { margin-inline-start: calc(var(--row-name) + var(--s2)); }
+  .play-main .pc-damage-application { grid-template-columns: var(--row-name) minmax(0, 1fr); align-items: center; column-gap: var(--s2); }
+  .play-main .pc-damage-application > * { grid-column: 2; }
+  .play-main .pc-damage-application > h3 { grid-column: 1; grid-row: 1; }
+  .play-main .pc-damage-application > .check-row { grid-column: 1 / -1; }
+  .play-main .pc-damage-application > .btn { justify-self: start; }
+}
+@container (width >= 700px) {
+  .play-main .pc-damage-application:has(> .damage-fields + .pc-damage-loss) { grid-template-columns: var(--row-name) auto auto minmax(0, 1fr); }
+  .play-main .pc-damage-application > .damage-fields + .pc-damage-loss { grid-column: 3; align-self: end; }
+  .play-main .pc-damage-application > .pc-damage-loss + .btn { grid-column: 4; align-self: end; }
+  .play-main .pc-damage-application:has(> .damage-fields + .pc-damage-loss) > .damage-note { grid-column: 2 / -1; }
+}
+.play-main .pc-damage-loss { display: flex; flex-wrap: wrap; gap: 0 var(--s4); }
+.play-main .pc-damage-loss > div { gap: var(--s2); }

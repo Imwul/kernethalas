@@ -45,6 +45,9 @@ const spoils = (id = 'spoils'): FollowStep => ({ kind: 'spoils', id });
 const darkness = () => table('t-growing-darkness');
 const madness = () => table('t-madness');
 
+/** Event 70: the curse stays on the character until a magic item is destroyed. */
+const POSSESSED_STEP = 'possessed';
+export const POSSESSED_LINE_ID = `event-70-${POSSESSED_STEP}`;
 const DEATH_VISION = '다음에 Health가 0이 될 때 그 피해 무시 (1회)';
 
 function when(id: string, value: Answer, steps: FollowStep[]) {
@@ -53,6 +56,14 @@ function when(id: string, value: Answer, steps: FollowStep[]) {
 
 function test(skill: string, success: FollowStep[] = [], failure: FollowStep[] = [], id = 'check') {
   return [check(id, skill), ...when(id, 'success', success), ...when(id, 'failure', failure)];
+}
+
+/**
+ * Core p.92: whatever would make the PC lose Sanity calls for a Resolve check first, and only a failure costs it. Rows that
+ * name their own Resolve check (38, 40, 56, 63, 68) already have it; event 47 and Growing Darkness 7 rule it out.
+ */
+function loseSanity(id = 'sanity', text: Extract<FollowAction, { kind: 'paper' }>['text'] = 'Sanity −1'): FollowStep[] {
+  return test('Resolve', [], [paper(id, text)], `${id}-resolve`);
 }
 
 function optional(label: string, steps: FollowStep[], decline: FollowStep[] = []) {
@@ -82,17 +93,17 @@ const EVENT_STEPS: Record<number, FollowStep[]> = {
   43: test('Perception', [paper('weapon', '부적을 달면 이 방의 무기 피해 풀 +D4 Fire')]),
   44: test('Reason', [xp(10)], [damage('2D4', 'Acid')]),
   45: [...test('Perception', [spoils()], [], 'perception'), ...test('Dodge', [], [paper('condition', 'Bleeding (1)')])],
-  46: optional('부상자 돕기', [paper('bandage', 'Bandage −1', gearCount('Bandage', -1)), ...test('Medicine', [xp(20)], [paper('failed', 'Sanity −1')])], [paper('ignored', 'Sanity −1')]),
+  46: optional('부상자 돕기', [paper('bandage', 'Bandage −1', gearCount('Bandage', -1)), ...test('Medicine', [xp(20)], loseSanity('failed'))], loseSanity('ignored')),
   47: optional('문양 해독하기', test('Reason', [xp(20)], [sanity()])),
   48: optional('웅덩이에 손 넣기', test('Acrobatics', [spoils()], [darkness()])),
   49: optional('구멍에 팔 넣기', test('Athletics', [spoils()], [damage('2D6', 'Slashing')])),
   50: test('Resolve', [xp(20)], [choice('response', '실패 효과', [['darkness', '짙어지는 어둠'], ['madness', 'Madness']]),
     ...when('response', 'darkness', [darkness()]), ...when('response', 'madness', [madness()])]),
   51: [choice('response', '영묘에서 할 일', [['pray', '기도한다'], ['defile', '모독한다']]),
-    ...when('response', 'pray', [sanity('D4', '+')]), ...when('response', 'defile', [paper('defile', 'Sanity −1'), spoils()])],
+    ...when('response', 'pray', [sanity('D4', '+')]), ...when('response', 'defile', [...loseSanity('defile'), spoils()])],
   52: test('Resolve', [xp(10)], [damage('3D4', 'Slashing')]),
   53: optional('시신 내려 주기', [paper('exhaustion', 'Exhaustion +2'), sanity('D4', '+')], [darkness()]),
-  54: test('Reason', [xp(10)], [paper('sanity', 'Sanity −1')]),
+  54: test('Reason', [xp(10)], loseSanity()),
   // Core event 56: the benefit is not tied to the Resolve result.
   56: test('Resolve', [paper('death-vision', DEATH_VISION)], [sanity('D6'), paper('death-vision-failed', DEATH_VISION)]),
   57: test('Endurance', [paper('damage-pool', '다음 근접 공격 피해 풀 +D8 Cold')]),
@@ -100,7 +111,7 @@ const EVENT_STEPS: Record<number, FollowStep[]> = {
     ...when('response', 'judge', test('Resolve', [spoils('first'), spoils('second')])),
     ...when('response', 'break', [paper('cleared', '활성 어둠 효과 하나 해제')])],
   59: [delta('exhaustion', 'Exhaustion 감소', 'D4', 'Exhaustion', '−')],
-  60: test('Dodge', [], [paper('sanity', 'Sanity −1')]),
+  60: test('Dodge', [], loseSanity()),
   61: test('Reason', [paper('overseer', '이 도메인 Overseer 첫 라운드 Stunned')]),
   62: test('Reason', [paper('skill', 'Bladed Weapons +1')]),
   63: test('Resolve', [xp(10)], [paper('sanity', 'Sanity −1'), paper('exhaustion', 'Exhaustion +1')]),
@@ -109,14 +120,14 @@ const EVENT_STEPS: Record<number, FollowStep[]> = {
   66: test('Stealth', [xp(20)], [paper('item', '벨트 또는 손에 든 아이템 한 개 버리기')]),
   68: test('Resolve', [sanity('D4', '+')], [paper('failed', 'Sanity −1')]),
   69: test('Resolve', [xp(10)], [delta('coins', '동전 도난', 'D100', '동전', '−')]),
-  70: test('Resolve', [xp(20)], [paper('possessed', '빙의 · 새 방마다 Sanity −1 · 마법 아이템 파괴로 해제')]),
+  70: test('Resolve', [xp(20)], [paper(POSSESSED_STEP, '빙의 · 새 방에 들어갈 때마다 Resolve 판정 · 마법 아이템 하나를 파괴하면 해제')]),
   71: test('Acrobatics', [], [damage('2D6', 'Force')]),
   72: test('Perception', [spoils()]),
   73: test('Stealth', [sanity('D4', '+')], [paper('exhaustion', 'Exhaustion +2'), darkness()]),
   74: test('Perception', [delta('potions', '물약 수량', 'D4', '물약', '+'), link('t-potions')], [paper('potion', '물약 +1', gearCount('물약', 1)), link('t-potions')]),
   75: test('Perception', [spoils()], [combat()]),
   76: test('Reason', [delta('coins', '동전 획득', '2D100', '동전', '+')]),
-  77: test('Perception', [spoils()], [paper('sanity', 'Sanity −1')]),
+  77: test('Perception', [spoils()], loseSanity()),
   78: optional('감옥 문 열기', test('Athletics', [spoils()])),
   79: test('Medicine', [paper('herbs', '회복 약초 +1 · 먹을 때 Wounds 2D6 회복')]),
   80: optional('진흙 건너기', test('Athletics', [], [paper('exhaustion', '이번 시도 Exhaustion +1')])),
@@ -128,7 +139,7 @@ const EVENT_STEPS: Record<number, FollowStep[]> = {
   86: [choice('response', '두 문의 선택', [['left', '왼쪽 문'], ['right', '오른쪽 샘에서 마시기']]),
     ...when('response', 'left', [paper('lair', '은신처 주사위 한 단계 감소')]),
     ...when('response', 'right', [darkness(), delta('toughness', 'Toughness 회복', 'D10', 'Toughness', '+')])],
-  87: test('Athletics', [delta('coins', '동전 획득', '3D20', '동전', '+')], [paper('sanity', 'Sanity −1')]),
+  87: test('Athletics', [delta('coins', '동전 획득', '3D20', '동전', '+')], loseSanity()),
   88: test('Perception', [], [combat('기습 조우로')]),
   89: optional('검은 열매 먹기', [rolled('berry', '열매 효과', 'D6', (total) => total <= 3 ? 'Exhaustion −5' : 'Poison 피해 굴림'),
     { ...damage('2D4', 'Poison'), when: (answers) => Number(answers.berry) >= 4 }]),
@@ -159,7 +170,6 @@ export function followUpSteps(kind: 'event' | 'darkness', row: number, darknessE
     case 7: return optional('Sanity가 최대보다 낮나요?', [paper('sanity', 'Sanity −1')]);
     case 9: return [delta('aether', '최대 Aether 감소', 'D4', '최대 Aether', '−')];
     case 11: return [delta('toughness', '최대 Toughness 감소', 'D6', '최대 Toughness', '−')];
-    case 21: return [paper('spellward', 'Spellward −5')];
     case 25: return [{ kind: 'belt', id: 'belt' }];
     case 27: return test('Resolve', [], [sanity()]);
     case 31: return [count('count', '동료·Minion 수'), ...when('count', 0, [damage('D8', 'Psychic')]),
@@ -169,7 +179,8 @@ export function followUpSteps(kind: 'event' | 'darkness', row: number, darknessE
       })];
     case 33: return [count('count', '해제한 어둠 효과 수', darknessEffectCount),
       paper('health', (answers) => Number(answers.count) > 0 ? `Health −${answers.count}` : ''),
-      paper('sanity', (answers) => Number(answers.count) > 0 ? `Sanity −${answers.count}` : '')];
+      ...loseSanity('sanity', (answers) => `Sanity −${answers.count}`).map((step): FollowStep => ({ ...step,
+        when: (answers) => Number(answers.count) > 0 && (!step.when || step.when(answers)) }))];
     case 53: return test('Endurance', [], [damage('3D4', 'Poison')]);
     case 57: return [paper('skill', '선택한 Skill −10')];
     case 63: return test('선택한 무기 Skill', [xp(10)], [damage('D10', 'Slashing')]);

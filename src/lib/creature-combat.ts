@@ -180,3 +180,9 @@ export function formatAttackDamage(pool: CreatureAttackPool, penetration = 0) {
     penetration > 0 && `Armor ${penetration} 무시`,
   ].filter(Boolean).join(' · ');
 }
+
+/** What a hit asks of its target besides damage, always written after the damage itself: "명중한 대상은 Endurance를 판정해 실패하면 Poisoned (1) 상태가 된다." */
+export function hitCheck(actionText: string): { skill: string; effect: string } | null {
+  const found = /(?:명중|피해를 준다).*?대상(?:은|이 PC라면) ([A-Z][A-Za-z]+)(?:를|을|도|에)? ?판정해 실패하면,? ([^.]+)\./.exec(actionText);
+  return found ? { skill: found[1], effect: found[2] } : null;
+}

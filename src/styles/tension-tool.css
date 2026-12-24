@@ -26,7 +26,7 @@
 }
 
 .tension-manual .field { min-width: 0; }
-.tension-manual .field > span { color: var(--ink-2); font: 13px/1.4 var(--f-ui); }
+.tension-manual .field > span { color: var(--ink-2); font: var(--t-label)/1.4 var(--f-ui); }
 .tension-manual input { width: 100%; }
 .tension-manual :is(input, select, button) { min-height: 44px; }
 .tension-manual .field-err { grid-column: 1 / -1; margin: 0; }
@@ -50,12 +50,12 @@
 .tension-value {
   justify-items: center;
   color: var(--ink-2);
-  font: 0.8rem var(--f-mono);
+  font: var(--t-label) var(--f-mono);
 }
 
 .tension-next {
   justify-items: start;
-  font: 15px/1.45 var(--f-ui);
+  font: var(--t-ui-l)/1.45 var(--f-ui);
 }
 
 .tension-refs {

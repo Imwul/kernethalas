@@ -2,6 +2,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { closeDrawer, openDrawer, openPane } from './helpers/play-desk';
 import { choose } from './helpers/choice';
 import { skillRoll } from './helpers/skill-roll';
+import { confirmDie } from './helpers/dice';
+import { openLineup, takeSide } from './helpers/combat';
 
 const textbox = (scope: Locator, name: string) => scope.getByRole('textbox', { name, exact: true });
 const go = (page: Page, name: string) => page.getByRole('navigation', { name: '플레이 단계' }).getByRole('button', { name, exact: true }).click();
@@ -69,7 +71,7 @@ test('camp attunes and repairs ledger gear, rolls the attuned properties and rea
   await wrap.getByRole('group', { name: 'Attune · 마법 아이템 조율' }).getByRole('checkbox', { name: 'Ring · 미조율' }).check();
   const repair = wrap.getByRole('group', { name: 'Repair · 장비 수리' });
   await repair.getByRole('checkbox', { name: 'Mail · 내구도 D4' }).check();
-  await expect(repair.getByRole('button', { name: 'D8 · 원래 값' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(repair.getByRole('button', { name: 'D6', exact: true })).toHaveAttribute('aria-pressed', 'true');
   const ledger = wrap.getByRole('list', { name: '야영 활동 합계' }).or(wrap.locator('.camp-ledger').first());
   await expect(ledger.first()).toContainText('Attunement Crystal 1');
   await expect(ledger.first()).toContainText('Crafting Supplies 2');
@@ -86,7 +88,7 @@ test('camp attunes and repairs ledger gear, rolls the attuned properties and rea
   await go(page, '저널');
   const journal = page.getByRole('group', { name: '종이 시트에 반영' });
   await expect(journal.getByRole('checkbox', { name: /^Ring · Uncommon .*\(야영 조율\)$/ })).toBeVisible();
-  await expect(journal.getByRole('checkbox', { name: 'Mail 수리 · 내구도 D4 → D8 (야영)' })).toBeVisible();
+  await expect(journal.getByRole('checkbox', { name: 'Mail 수리 · 내구도 D4 → D6 (야영)' })).toBeVisible();
 });
 
 test('worn magic properties raise the matching check and show on the character tab', async ({ page }) => {
@@ -145,21 +147,21 @@ test('tracked Health and Toughness take recorded damage and add worn maximums', 
   await choose(combat, '조우 방식', 'search');
   await combat.getByRole('searchbox', { name: '생물 이름', exact: true }).fill('Fangvine');
   await combat.getByRole('button', { name: 'Fangvine', exact: true }).click();
-  await combat.getByRole('region', { name: '전투 바로가기', exact: true }).getByRole('button', { name: '적 행동 D6', exact: true }).click();
+  await takeSide(combat, '적 행동');
   const card = combat.getByRole('region', { name: '전투 카드' });
   await textbox(card, '직접 굴린 값').fill('3');
-  await card.getByRole('button', { name: '확인', exact: true }).click();
+  await confirmDie(card);
   const attack = card.getByRole('region', { name: '적 공격' });
   await textbox(attack, '방어자 수치').fill('50');
   await textbox(attack, '공격자 D100').fill('31');
   await textbox(attack, '방어자 D100').fill('79');
   const location = card.getByRole('region', { name: 'PC 명중 부위' });
   await textbox(location, '직접 굴린 값').fill('10');
-  await location.getByRole('button', { name: '확인', exact: true }).click();
+  await confirmDie(location);
   const damage = card.getByRole('region', { name: 'PC 받는 피해 계산기' });
   const pool = damage.getByRole('group', { name: /Thorned Assault 피해/ });
   await textbox(pool, '직접 굴린 값').fill('4');
-  await pool.getByRole('button', { name: '확인', exact: true }).click();
+  await confirmDie(pool);
   await textbox(damage, '대상 부위 Armor').fill('0');
   // The tracked Toughness fills the field.
   await expect(textbox(damage, '현재 Toughness')).toHaveValue('2');
@@ -214,23 +216,25 @@ test('using ledger items applies their effects to the tracked character and the 
   await use.getByRole('listitem').filter({ hasText: 'Heal 물약 마시기' }).getByRole('button', { name: '사용' }).click();
   const heal = use.getByRole('group', { name: /Heal 물약 마시기 · 회복량 D6\+2/ });
   await textbox(heal, '직접 굴린 값').fill('4');
-  await heal.getByRole('button', { name: '확인', exact: true }).click();
-  await expect(use.getByRole('list', { name: '사용 결과' })).toContainText('Health +6 (Heal 물약)');
+  await confirmDie(heal);
+  await expect(use.getByRole('list', { name: '사용 결과' })).toContainText('Wounds +6 (Heal 물약)');
   await use.getByRole('button', { name: '사용하고 장부에서 1개 빼기' }).click();
-  await expect(textbox(vitals, '현재 Health')).toHaveValue('12');
+  // Wounds fill Toughness first, then Health.
+  await expect(textbox(vitals, '현재 Toughness')).toHaveValue('25');
+  await expect(textbox(vitals, '현재 Health')).toHaveValue('7');
 
   await use.getByRole('listitem').filter({ hasText: 'Draught of Vitality 마시기' }).getByRole('button', { name: '사용' }).click();
   const draught = use.getByRole('group', { name: /Draught of Vitality 마시기 · D4/ });
   await textbox(draught, '직접 굴린 값').fill('3');
-  await draught.getByRole('button', { name: '확인', exact: true }).click();
+  await confirmDie(draught);
   await use.getByRole('button', { name: '사용하고 장부에서 1개 빼기' }).click();
   await expect(textbox(vitals, '최대 Health')).toHaveValue('17');
-  await expect(textbox(vitals, '현재 Health')).toHaveValue('15');
+  await expect(textbox(vitals, '현재 Health')).toHaveValue('10');
 
   await use.getByRole('listitem').filter({ hasText: '자수정 반지 끼기' }).getByRole('button', { name: '사용' }).click();
   const ring = use.getByRole('group', { name: /자수정 반지 끼기 · 임시 Toughness 2D10/ });
   await textbox(ring, '직접 굴린 값').fill('5 6');
-  await ring.getByRole('button', { name: '확인', exact: true }).click();
+  await confirmDie(ring);
   await use.getByRole('button', { name: '사용하고 장부에서 1개 빼기' }).click();
   await expect(vitals).toContainText('임시 Toughness 11');
   // Used items are gone from the list.
@@ -256,14 +260,15 @@ test('the domain Overseer Influence changes the creatures fought there but not t
   await choose(combat, '조우 방식', 'search');
   await combat.getByRole('searchbox', { name: '생물 이름', exact: true }).fill('Necropede');
   await combat.getByRole('button', { name: 'Necropede', exact: true }).click();
-  const card = combat.getByRole('region', { name: '전투 카드' });
-  await expect(card.getByRole('region', { name: '이 도메인의 영향' })).toContainText('Combat Skill +10 (Skilled)');
+  const enemy = combat.getByRole('region', { name: '적 정보' });
+  await expect(enemy.getByRole('region', { name: '이 도메인의 영향' })).toContainText('Combat Skill +10 (Skilled)');
 
+  await openLineup(combat);
   await combat.getByRole('button', { name: '다른 생물 추가' }).click();
   await combat.getByRole('searchbox', { name: '추가할 생물 이름' }).fill('Dreadlord');
   await combat.getByRole('button', { name: 'Dreadlord', exact: true }).click();
   await combat.getByRole('button', { name: /^Dreadlord/ }).first().click();
-  await expect(card.getByRole('region', { name: '이 도메인의 영향' })).toHaveCount(0);
+  await expect(enemy.getByRole('region', { name: '이 도메인의 영향' })).toHaveCount(0);
 });
 
 test('camp posts its gear changes to the ledger from the camp result in one step', async ({ page }) => {

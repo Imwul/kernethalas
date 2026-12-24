@@ -1,4 +1,5 @@
 import { useContext, useState } from 'react';
+import { TEMP_LINE_ID } from '../../lib/character-progress';
 import { splitPcDamage } from '../../lib/damage';
 import { itemUses, type ItemOutcome, type ItemUse, type TimedItemEffect } from '../../lib/item-use';
 import { CHARACTER_LOG_SLOT, usePlayCharacter, type PlayCharacter } from '../../lib/play-character';
@@ -24,7 +25,7 @@ function useCharacterLog() {
   return (lines: string[]) => {
     if (!play || !lines.length) return;
     play.write(play.generation, CHARACTER_LOG_SLOT, (previous: PaperChange[]) =>
-      [...previous, ...lines.map((text) => ({ id: `item-${crypto.randomUUID()}`, text }))], []);
+      [...previous, ...lines.map((text) => ({ id: `${/^임시 /.test(text) ? TEMP_LINE_ID : 'item-'}${crypto.randomUUID()}`, text }))], []);
   };
 }
 
@@ -73,7 +74,7 @@ function ItemUseForm({ item, use, onDone }: { item: GearItem; use: ItemUse; onDo
   const checked = !use.check || draft.passed !== undefined;
   const chosen = !use.chooseSkill || !!draft.skill;
   const ready = rolled && checked && chosen && !spent;
-  const result: ItemOutcome | null = ready ? use.outcome(draft.rolls, { passed: draft.passed, skill: draft.skill }) : null;
+  const result: ItemOutcome | null = ready ? use.outcome(draft.rolls, { passed: draft.passed, skill: draft.skill, half: pc?.halfHealing }) : null;
   const tough = pc?.vitals.toughness === undefined ? undefined : pc.vitals.toughness + (pc.vitals.tempToughness ?? 0);
   const preview = result ? [
     ...result.lines,
@@ -88,15 +89,13 @@ function ItemUseForm({ item, use, onDone }: { item: GearItem; use: ItemUse; onDo
       log([...result.lines, ...(result.damage ? [damageLine(result.damage.amount, result.damage.type, use.title, tough)] : []),
         ...result.notes.map((note) => `${use.title} · ${note}`)]);
       const raise = result.maxRaise;
-      if (raise?.health || raise?.aether || raise?.sanity || result.temp || result.abilityPoints) {
+      if (raise?.health || raise?.aether || raise?.sanity || result.abilityPoints) {
         const vitals = { ...pc.character.vitals };
         const add = (field: keyof NonNullable<PlayCharacter['vitals']>, amount = 0) => {
           if (amount && vitals[field] !== undefined) vitals[field] = (vitals[field] ?? 0) + amount;
         };
         add('healthMax', raise?.health); add('health', raise?.health);
         add('aetherMax', raise?.aether); add('aether', raise?.aether);
-        if (result.temp?.toughness) vitals.tempToughness = (vitals.tempToughness ?? 0) + result.temp.toughness;
-        if (result.temp?.sanity) vitals.tempSanity = (vitals.tempSanity ?? 0) + result.temp.sanity;
         const sanity = raise?.sanity && pc.character.sanityMax !== undefined
           ? { sanityMax: pc.character.sanityMax + raise.sanity, ...(pc.character.sanity !== undefined ? { sanity: pc.character.sanity + raise.sanity } : {}) } : {};
         pc.update({ vitals, ...sanity, ...(result.abilityPoints ? { bonusPoints: (pc.character.bonusPoints ?? 0) + result.abilityPoints } : {}) });
@@ -165,7 +164,7 @@ function ActiveItemEffects() {
               <button type="button" className="btn ghost" onClick={() => commit(() => effects.remove(effect.id), playAction(`${effect.name} 효과 끝`))}>끝내기</button>
             </div>
             {!!effect.regen && <button type="button" className="btn ghost" onClick={() => commit(() => {
-              log([`Health +1 (${effect.name} · 라운드 회복)`]);
+              log([`Wounds +1 (${effect.name} · 라운드 회복)`]);
               if (effect.regen! <= 1) effects.remove(effect.id);
               else effects.patch(effect.id, { regen: effect.regen! - 1 });
             }, playAction(`${effect.name} 라운드 회복`))}>라운드 회복 +1 · 남은 {effect.regen}</button>}

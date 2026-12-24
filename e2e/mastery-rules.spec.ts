@@ -1,7 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { closeDrawer, openDrawer, openPane } from './helpers/play-desk';
-import { choose } from './helpers/choice';
+import { choose, chosen } from './helpers/choice';
 import { detectTrap } from './helpers/skill-roll';
+import { expectNextDie } from './helpers/dice';
 
 const button = (scope: Page | Locator, name: string | RegExp) => scope.getByRole('button', { name, exact: true });
 const textbox = (scope: Locator, name: string) => scope.getByRole('textbox', { name, exact: true });
@@ -43,12 +44,13 @@ test('learned Masteries change the Tension Die, detection and trap avoidance', a
   await domain.getByRole('button', { name: '새 도메인', exact: true }).click();
   await expect(domain).toContainText('긴장 D10 · XP +50');
   await domain.getByRole('button', { name: 'D10으로 새 도메인 시작', exact: true }).click();
+  await page.getByRole('button', { name: '이 도메인으로 탐험 시작', exact: true }).click();
   await closeDrawer(page);
   const explore = page.getByRole('region', { name: '장소 탐험', exact: true });
   await explore.getByRole('button', { name: '방', exact: true }).click();
   const entry = explore.getByRole('region', { name: '긴장 주사위', exact: true });
   // Avoid Danger: the Tension Die starts at D10.
-  await expect(entry.getByRole('combobox', { name: '긴장 주사위 크기' })).toHaveValue('10');
+  await expect(chosen(entry, '긴장 주사위 크기')).toHaveAttribute('data-value', '10');
   await physical(entry, '긴장 주사위 굴린 값', '7');
 
   const actions = explore.getByRole('region', { name: '선택 탐험 행동' });
@@ -92,7 +94,7 @@ test('Divine Guidance requires the replacement roll and refreshes on a confirmed
   await button(page, '다음 장소').click();
   const pending = page.getByRole('region', { name: '이동 전에 마칠 판정', exact: true });
   await button(pending, 'Divine Guidance · 이벤트 D100').click();
-  await expect(textbox(event, '직접 굴린 값')).toBeFocused();
+  await expectNextDie(textbox(event, '직접 굴린 값'));
   await physical(event, '직접 굴린 값', '40');
   await button(explore, /^D100 40 .*다시 보기/).click();
   await expect(event).toContainText('Divine Guidance · 이전 결과 D100 55');

@@ -10,7 +10,7 @@
   padding: var(--s2);
   border: 1px solid var(--rule-soft);
   background: var(--paper);
-  font: 14px/1.45 var(--f-ui);
+  font: var(--t-ui)/1.45 var(--f-ui);
 }
 .play-skill-panel > .play-skill-terms { margin: 0; }
 .play-skill-preset, .play-skill-terms { display: grid; gap: var(--s2); min-width: 0; }
@@ -19,7 +19,6 @@
 .play-skill-buttons :is(.btn, .linkbtn), .play-skill-terms :is(input, select, .btn) { min-height: 44px; }
 .play-skill-terms { padding: 0; list-style: none; margin-block: var(--s2); }
 .play-skill-terms > li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: var(--s1); }
-.play-skill-total, .play-roll-log .play-skill-total { color: var(--copper-ink); font: 14px/1.45 var(--f-ui); overflow-wrap: anywhere; }
+.play-skill-total, .play-roll-log .play-skill-total { color: var(--copper-ink); font: var(--t-ui)/1.45 var(--f-ui); overflow-wrap: anywhere; }
 .play-roll-log .play-skill-total { display: block; }
-.checkcalc-side > .play-skill-adjustments > :is(.play-skill-toggle, .play-skill-panel),
 .survival-card .play-skill-adjustments > .play-skill-panel { margin-block-start: var(--s2); }

@@ -1,5 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { choose } from './helpers/choice';
+import { takeSide } from './helpers/combat';
+import { confirmDie, diceTray } from './helpers/dice';
 
 async function enterRoll(scope: Locator, roll: string) {
   await scope.getByRole('textbox', { name: '직접 굴린 값' }).fill(roll);
@@ -87,7 +89,7 @@ test('both sides failing gives the defender 1 damage, and untyped damage still c
   await expect(incoming.getByRole('region', { name: 'PC 피해 적용' }).locator('dd')).toHaveText(['−1', '0']);
 });
 
-test('in play, the enemy shortcut starts from its action roll and the attack carries its damage type', async ({ page }) => {
+test('in play, the enemy turn starts from its action roll and the attack carries its damage type', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/play');
   await page.getByRole('navigation', { name: '플레이 단계' }).getByRole('button', { name: '조우·전투', exact: true }).click();
@@ -95,22 +97,26 @@ test('in play, the enemy shortcut starts from its action roll and the attack car
   await choose(combat, '조우 방식', 'search');
   await combat.getByRole('searchbox', { name: '생물 이름', exact: true }).fill('Fangvine');
   await combat.getByRole('button', { name: 'Fangvine', exact: true }).click();
-  const shortcuts = combat.getByRole('region', { name: '전투 바로가기', exact: true });
-  await shortcuts.getByRole('button', { name: 'PC 공격', exact: true }).click();
-  await shortcuts.getByRole('button', { name: '적 행동 D6', exact: true }).click();
+  await takeSide(combat, 'PC 공격');
+  await expect(diceTray(page).locator('#play-jump-roll-target')).toContainText('공격자');
+  await takeSide(combat, '적 행동');
   const card = combat.getByRole('region', { name: '전투 카드' });
-  const actionRoll = card.getByRole('textbox', { name: '직접 굴린 값' });
-  await expect(actionRoll).toBeFocused();
-  await actionRoll.fill('3');
-  await card.getByRole('button', { name: '확인', exact: true }).click();
+  // The tray waits for the enemy's action die, so the roll goes in there.
+  await expect(diceTray(page).locator('#play-jump-roll-target')).toHaveText('행동 · D6');
+  await diceTray(page).getByRole('textbox', { name: '다음 굴림 결과 입력' }).fill('3');
+  await diceTray(page).getByRole('textbox', { name: '다음 굴림 결과 입력' }).press('Enter');
   const attack = enemyAttack(card);
   await expect(attack.locator('.creature-attack-line')).toContainText('Thorned Assault · D6 Piercing');
   await field(attack, '방어자 수치').fill('50');
   await field(attack, '공격자 D100').fill('31');
   await field(attack, '방어자 D100').fill('79');
-  await enterRoll(card.getByRole('region', { name: 'PC 명중 부위' }), '10');
+  const hit = card.getByRole('region', { name: 'PC 명중 부위' });
+  await field(hit, '직접 굴린 값').fill('10');
+  await confirmDie(hit);
   const damage = card.getByRole('region', { name: 'PC 받는 피해 계산기' });
-  await enterRoll(damage.getByRole('group', { name: /Thorned Assault 피해/ }), '4');
+  const pool = damage.getByRole('group', { name: /Thorned Assault 피해/ });
+  await field(pool, '직접 굴린 값').fill('4');
+  await confirmDie(pool);
   await field(damage, '대상 부위 Armor').fill('0');
   await field(damage, '현재 Toughness').fill('2');
   await expect(damage.getByRole('region', { name: 'PC 피해 적용' }).locator('dd')).toHaveText(['−2', '−2']);
