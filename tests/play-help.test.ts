@@ -53,3 +53,15 @@ describe('free dice expressions', () => {
     expect(readDiceExpression('2D')).toBeNull();
   });
 });
+
+describe('enemy Health on the desk', () => {
+  it('takes each exchange once, so a corrected or undone exchange corrects the total', async () => {
+    const { enemyHealthLeft } = await import('../src/lib/enemy-health');
+    expect(enemyHealthLeft(6, {})).toBe(6);
+    expect(enemyHealthLeft(6, { a: 3 })).toBe(3);
+    expect(enemyHealthLeft(6, { a: 5 })).toBe(1);
+    expect(enemyHealthLeft(6, { a: 5, b: 4 })).toBe(0);
+    // Restored healing (negative) never goes past the start.
+    expect(enemyHealthLeft(6, { a: 2, b: -5 })).toBe(6);
+  });
+});

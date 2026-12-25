@@ -22,6 +22,7 @@ import { usePlayCharacter } from '../lib/play-character';
 import { PlayDraftScope, useClearPlayDraftScope, usePlayDraftState, usePlayRoll } from '../lib/play-draft';
 import type { PhysicalAttackResult } from '../lib/attack-defense';
 import { attackWeapon, UNARMED, UNARMED_SKILL, type PcWeapon } from '../lib/play-weapons';
+import { EnemyHealthContext, useEnemyHealthLeft, useEnemyHealthState } from '../lib/enemy-health';
 import { pcAttackPool } from '../lib/pc-attack';
 import { conditionsInText, usePlayOngoingEffects } from '../lib/play-effects';
 import { conditionImmunity, NO_MASTERY_RULES } from '../lib/mastery-rules';
@@ -54,8 +55,10 @@ export const COMBAT_SIDE_SLOT = 'creature-side';
 
 const NO_WEAPONS: readonly PcWeapon[] = [];
 
-export function CreatureCombatCard({ creature, entry, targetName, summons, showEncounterStart = true, showAftermath = true, desk = false, allowApplyingConditions = true, weapons = NO_WEAPONS, packmates }: {
+export function CreatureCombatCard({ creature, entry, targetName, summons, showEncounterStart = true, showAftermath = true, desk = false, allowApplyingConditions = true, weapons = NO_WEAPONS, packmates, onDefeated }: {
   creature: CreatureRecord;
+  /** The enemy's Health kept on the desk reached 0. */
+  onDefeated?: () => void;
   /** Weapons the PC carries (gear ledger): the PC's attack takes damage type, Speed and traits from one of them. */
   weapons?: readonly PcWeapon[];
   /** Other living Pack creatures of this kind; their +5 each is already in the creature's Combat Skill. */
@@ -195,8 +198,11 @@ export function CreatureCombatCard({ creature, entry, targetName, summons, showE
   const minionDefenders = useMinionDefenders();
   const [defenderId, setDefenderId] = usePlayDraftState('creature-defender', 'pc');
   const minionDefender = minionDefenders.find(({ id }) => id === defenderId);
+  // On the desk the card keeps the enemy's Health from the damage put on it; at 0 the fight can end from the tray.
+  const enemyHealth = useEnemyHealthState(combatName, desk && allowApplyingConditions ? adjustment.stats.health.value : null, onDefeated);
 
   return (
+    <EnemyHealthContext.Provider value={enemyHealth}>
     <section className="creature-combat" aria-label="전투 카드">
       {!desk && <>
         <header className="creature-combat-head">
@@ -319,6 +325,7 @@ export function CreatureCombatCard({ creature, entry, targetName, summons, showE
       {showAftermath && <CreatureAftermath creature={creature} spoils={spoils} />}
       {!desk && <CreatureOtherStats creature={creature} />}
     </section>
+    </EnemyHealthContext.Provider>
   );
 }
 
@@ -405,9 +412,13 @@ export function CreatureEnemyPanel({ creature, entry, packmates, source, childre
 }) {
   const discovery = useContext(PlayDiscoveryMode);
   const fielded = useFieldedStats(creature);
+  const max = fielded.adjustment.stats.health.value;
+  const left = useEnemyHealthLeft(max);
   return (
     <section className="creature-combat creature-enemy-panel" aria-label="적 정보">
       {children}
+      {left !== null && max !== null && <p className="creature-enemy-health" role="status" data-down={left === 0 || undefined}>
+        남은 Health <strong>{left}</strong> / {max}{left === 0 && ' · 처치'}</p>}
       <p className="creature-enemy-kind"><span>{creatureKind(creature)} · 개체 수 {creature.number}</span><span>{source}</span>{discovery && <XRef id={entry.id}>도감 전체 보기</XRef>}</p>
       <CreatureCombatInfo creature={creature} entry={entry} packmates={packmates} fielded={fielded} />
       <div className="creature-enemy-more">

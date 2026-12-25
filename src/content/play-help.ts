@@ -309,7 +309,7 @@ export const PLAY_HELP: PlayHelpItem[] = [
   },
   {
     id: 'app-unknown', stages: [], app: true, q: '앱이 다루지 않는 상황이 나왔어요',
-    a: '"도구" 서랍의 자유 굴림으로 필요한 주사위나 판정을 굴리고, 체력·Sanity 같은 수치는 캐릭터 서랍의 "상태"에서 직접 고칩니다. 결과는 저널의 메모에 적어 두면 장소 기록에 함께 남습니다.',
+    a: '"이럴 땐?" 서랍의 자유 굴림으로 필요한 주사위나 판정을 굴리고, 체력·Sanity 같은 수치는 캐릭터 서랍의 "상태"에서 직접 고칩니다. 결과는 저널의 메모에 적어 두면 장소 기록에 함께 남습니다.',
     refs: [], keys: '예외 직접 수동 이상한 상황 없는 규칙 자유 굴림',
   },
   {
@@ -324,8 +324,8 @@ export const PLAY_HELP: PlayHelpItem[] = [
   },
   {
     id: 'app-enemy-health', stages: ['combat'], app: true, q: '적의 Health는 어디서 관리하나요?',
-    a: '적 Health는 종이에 적어 깎습니다. 전투 카드의 Health는 지금 레벨에 맞춘 시작값이고, 피해 칸은 이번 공격의 최종 피해를 보여 줍니다. 적이 0이 되면 "승리 후 전투 마치기"를 누릅니다. 적이 여럿이면 쓰러진 적을 "처치"로 표시하면 다음 적으로 넘어갑니다.',
-    refs: ['combat-end', 'encounter-difficulty'], keys: '적 체력 Health 처치 승리 전투 끝내기',
+    a: 'PC의 공격 피해가 나오면 "적 Health에서 빼기"로 깎을 수 있고, 남은 값은 적 이름 아래에 보입니다. 주사위를 고치면 "반영한 값 고치기"로 맞추고, 0이 되면 그 적은 처치로 표시됩니다. 종이로 관리한다면 이 단계는 건너뛰고, 쓰러진 적을 직접 "처치"로 표시합니다.',
+    refs: ['combat-end', 'encounter-difficulty'], keys: '적 체력 Health 처치 승리 전투 끝내기 빼기 남은',
   },
   {
     id: 'app-stop', stages: ['journal'], app: true, q: '오늘은 여기까지 하고 싶어요',

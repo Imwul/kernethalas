@@ -343,3 +343,8 @@
   .play-main .creature-attack-aim .choice-buttons { gap: 3px; }
   .play-main .creature-attack-aim .choice-buttons button { padding-inline: 5px; min-inline-size: 44px; }
 }
+
+/* The enemy's Health kept on the desk, once damage has been taken off it */
+.creature-enemy-health { margin: 0; color: var(--ink-2); font: var(--t-ui)/1.4 var(--f-ui); }
+.creature-enemy-health strong { color: var(--oxblood-ink); font: 400 var(--t-title)/1 var(--f-display); }
+.creature-enemy-health[data-down] strong { color: var(--ink-2); }

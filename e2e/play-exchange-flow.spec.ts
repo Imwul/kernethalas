@@ -77,6 +77,10 @@ test('an exchange runs from the enemy action to the next attack in the tray, wit
   await type(page, '95');
   await type(page, '11');
   await type(page, '4');
+  // The desk keeps the enemy's Health when asked: taking the damage off is the next step, then the enemy's turn.
+  await expect(target(page)).toContainText('적 Health에서 2 빼기');
+  await nextStep(page).click();
+  await expect(page.getByRole('region', { name: '적 정보' }).getByRole('status').first()).toContainText('남은 Health');
   await expect(target(page)).toContainText('적의 새 행동');
   await card.getByRole('button', { name: '새 공격 판정' }).click();
   // The second attack asks for both dice again, and the same dice do not bring back the first one's hit.

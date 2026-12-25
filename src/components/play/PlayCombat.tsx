@@ -478,7 +478,7 @@ export function PlayCombat({ initialKind = 'encounter', domainOverseer, domainOv
                 <PlayDraftScope key={`target-${selected.id}`} name={`target-${selected.id}`}>
                   <CreatureCombatCard desk creature={selected.creature} targetName={selected.label}
                     entry={entryById.get(selected.creature.id)!} summons={summons} showEncounterStart={false} showAftermath={false} weapons={weapons}
-                    allowApplyingConditions={fighting && !selected.status} />
+                    allowApplyingConditions={fighting && !selected.status} onDefeated={() => setTargetStatus(selected.id, 'defeated')} />
                 </PlayDraftScope>
               </AttackFollowUpProvider>
               </OpeningAttackContext.Provider>

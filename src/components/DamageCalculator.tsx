@@ -8,7 +8,8 @@ import { darkenedDamage } from '../lib/pc-damage';
 import { formatAttackDamage, poolDieCount, type CreatureAttackPool } from '../lib/creature-combat';
 import { pooledDie, type RollResult } from '../lib/dice';
 import { useDiceTray } from '../lib/dice-tray';
-import { usePlayDraft, usePlayDraftState, usePlayRoll } from '../lib/play-draft';
+import { usePlayDraft, usePlayDraftScope, usePlayDraftState, usePlayRoll } from '../lib/play-draft';
+import { useEnemyHealth, type EnemyHealth } from '../lib/enemy-health';
 import { woundsText } from '../lib/character-progress';
 import { CHARACTER_LOG_SLOT, usePlayCharacter } from '../lib/play-character';
 import { conditionImmunity, NO_MASTERY_RULES, PHOENIX_GLOVES_REACTION, pcDamageReactions } from '../lib/mastery-rules';
@@ -66,6 +67,9 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
   /** Damage the exchange already set (both sides failed: 1), entered as confirmed damage that Armor does not reduce. */
   fixed?: number;
 }) {
+  // The enemy's Health on the desk, when the combat card keeps it (one entry per exchange).
+  const enemy = useEnemyHealth();
+  const scope = usePlayDraftScope();
   const [rollText, setRollText] = usePlayDraftState('damage-roll', attack && !attack.dice ? String(attack.mod) : '');
   const [type, setType] = usePlayDraftState<DamageChoice | ''>('damage-type', attack?.type ?? '');
   const [modifierText, setModifierText] = usePlayDraftState('damage-modifier', attack?.dice && attack.mod ? String(attack.mod) : '');
@@ -317,6 +321,9 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
       {!pc && minionId && <MinionDamageApply minionId={minionId}
         amount={!confirmed && !invalid && result?.restored ? result.amount : incomingAmount}
         restored={!confirmed && !invalid && !!result?.restored} />}
+      {!pc && !minionId && !npcAttacker && enemy && <EnemyHealthApply enemy={enemy} id={scope}
+        amount={!confirmed && !invalid && result?.restored ? result.amount : incomingAmount}
+        restored={!confirmed && !invalid && !!result?.restored} />}
       {(!tray || confirmed) && refs}
     </section>
   );
@@ -499,5 +506,28 @@ function DamageBreakdown({ result, armor, critical, weak, type, reactions, reduc
         <p className="damage-note">Acid 피해를 입은 부위는 캠프 수리 전까지 Armor −1.</p>
       )}
     </div>
+  );
+}
+
+/** The damage this exchange put on the enemy, taken off the Health the combat card keeps; at 0 the enemy is defeated. */
+function EnemyHealthApply({ enemy, id, amount, restored }: { enemy: EnemyHealth; id: string; amount: number | null; restored: boolean }) {
+  if (amount === null || (amount === 0 && enemy.taken[id] === undefined)) return null;
+  const value = restored ? -amount : amount;
+  const applied = enemy.taken[id];
+  const done = applied === value;
+  const before = Math.max(0, Math.min(enemy.max, enemy.left + (applied ?? 0)));
+  const after = Math.max(0, Math.min(enemy.max, before - value));
+  return (
+    <section className="pc-damage-application enemy-health-application" aria-label={`${enemy.name} Health`}>
+      <dl className="pc-damage-loss">
+        <div><dt lang="en">{enemy.name} Health</dt><dd>{done ? `${enemy.left}/${enemy.max}` : `${before} → ${after}`}</dd></div>
+      </dl>
+      {done ? <p className="damage-note" role="status">{enemy.left === 0 ? 'Health 0 · 처치로 표시했습니다. 승리 후 전투를 마칠 수 있습니다.'
+        : `반영함 · 남은 Health ${enemy.left}/${enemy.max}`}</p>
+        : <button type="button" className="btn primary" data-play-next="" onClick={() => enemy.apply(id, value)}>
+          {applied !== undefined ? `반영한 값 고치기 · ${restored ? `+${amount}` : `−${amount}`}`
+            : restored ? `적 Health +${amount} 회복 반영` : `적 Health에서 ${amount} 빼기`}</button>}
+      {!done && applied === undefined && <p className="damage-note">적 Health를 종이로 관리한다면 이 단계는 건너뛰어도 됩니다.</p>}
+    </section>
   );
 }
