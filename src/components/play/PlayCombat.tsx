@@ -417,7 +417,8 @@ export function PlayCombat({ initialKind = 'encounter', domainOverseer, domainOv
           </div>}
           <div className="play-fight" data-play-closed={done ? '' : undefined}>
             <PlayDraftScope key={`target-${selected.id}`} name={`target-${selected.id}`}>
-              <CreatureEnemyPanel creature={selected.creature} entry={entryById.get(selected.creature.id)!} packmates={selected.packmates} source={selected.source}>
+              <CreatureEnemyPanel creature={selected.creature} entry={entryById.get(selected.creature.id)!} packmates={selected.packmates} source={selected.source}
+                targetName={selected.label} trackHealth={fighting && !selected.status} onDefeated={() => setTargetStatus(selected.id, 'defeated')}>
                 <header className="play-combat-heading">
                   <h3 ref={combatHeading} tabIndex={-1} lang="en">{selected.label}</h3>
                   {done ? onNewEncounter && <button type="button" className="btn ghost" onClick={onNewEncounter}>새 조우 시작</button>
@@ -439,7 +440,8 @@ export function PlayCombat({ initialKind = 'encounter', domainOverseer, domainOv
                 {fighting && !selected.status && <EnemyGoals creature={selected.creature} />}
               </CreatureEnemyPanel>
             </PlayDraftScope>
-            <div className="play-fight-turn">
+            {/* A defeated or departed enemy keeps its dice for corrections, but the tray no longer asks for them. */}
+            <div className="play-fight-turn" data-play-closed={selected.status ? '' : undefined}>
               {fighting && <PlayDraftScope key={roundScope} name={roundScope}><CombatLingeringAlert /></PlayDraftScope>}
               <PlayStrip label="조우 준비 도구" prefix={toolStrip} value={tool} onChange={setTool} items={setupItems} />
               <div className="play-start-notes" ref={setStartNotes} />

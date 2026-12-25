@@ -1,7 +1,7 @@
 import { PhysicalDiceRoll } from './PhysicalDiceRoll';
 import { PhysicalSkillRoll, skillCheckSucceeded } from './PhysicalSkillRoll';
 import { CORRUPTING_TRAIT, domainNotes, FRENZIED_TRAIT, vitalDice } from '../lib/domain-influence';
-import { useContext, useId, useRef, type ReactNode } from 'react';
+import { useContext, useId, useRef, useState, type ReactNode } from 'react';
 import { entryById, tableById, titleOf } from '../content';
 import { creatureActionRule } from '../content/creature-action-rules';
 import { creatureDefenses } from '../content/creature-defenses';
@@ -22,7 +22,7 @@ import { usePlayCharacter } from '../lib/play-character';
 import { PlayDraftScope, useClearPlayDraftScope, usePlayDraftState, usePlayRoll } from '../lib/play-draft';
 import type { PhysicalAttackResult } from '../lib/attack-defense';
 import { attackWeapon, UNARMED, UNARMED_SKILL, type PcWeapon } from '../lib/play-weapons';
-import { EnemyHealthContext, useEnemyHealthLeft, useEnemyHealthState } from '../lib/enemy-health';
+import { EnemyHealthContext, useEnemyHealthLeft, useEnemyHealthState, type EnemyHealth } from '../lib/enemy-health';
 import { pcAttackPool } from '../lib/pc-attack';
 import { conditionsInText, usePlayOngoingEffects } from '../lib/play-effects';
 import { conditionImmunity, NO_MASTERY_RULES } from '../lib/mastery-rules';
@@ -401,8 +401,12 @@ function CreatureOtherStats({ creature }: { creature: CreatureRecord }) {
 }
 
 /** The enemy's side of the play desk: who it is and its numbers, in a column that stays put while the exchange moves on. */
-export function CreatureEnemyPanel({ creature, entry, packmates, source, children }: {
+export function CreatureEnemyPanel({ creature, entry, packmates, source, children, targetName, trackHealth = false, onDefeated }: {
   creature: CreatureRecord;
+  targetName?: string;
+  /** The fight is on and this enemy still stands: damage from outside an attack result can be taken off its Health. */
+  trackHealth?: boolean;
+  onDefeated?: () => void;
   entry: Entry;
   packmates?: number;
   /** How it joined the fight: the table and roll, or added by name. */
@@ -414,11 +418,13 @@ export function CreatureEnemyPanel({ creature, entry, packmates, source, childre
   const fielded = useFieldedStats(creature);
   const max = fielded.adjustment.stats.health.value;
   const left = useEnemyHealthLeft(max);
+  const health = useEnemyHealthState(targetName ?? creature.name, trackHealth ? max : null, onDefeated);
   return (
     <section className="creature-combat creature-enemy-panel" aria-label="적 정보">
       {children}
       {left !== null && max !== null && <p className="creature-enemy-health" role="status" data-down={left === 0 || undefined}>
         남은 Health <strong>{left}</strong> / {max}{left === 0 && ' · 처치'}</p>}
+      {health && <EnemyHealthAdjust health={health} />}
       <p className="creature-enemy-kind"><span>{creatureKind(creature)} · 개체 수 {creature.number}</span><span>{source}</span>{discovery && <XRef id={entry.id}>도감 전체 보기</XRef>}</p>
       <CreatureCombatInfo creature={creature} entry={entry} packmates={packmates} fielded={fielded} />
       <div className="creature-enemy-more">
@@ -601,5 +607,28 @@ function CreatureAftermath({ creature, spoils }: { creature: CreatureRecord; spo
         </section>
       )}
     </section>
+  );
+}
+
+/** Damage or healing that did not come from an attack result here (a spell, a Minion, a trap), taken off the enemy's Health by hand. */
+function EnemyHealthAdjust({ health }: { health: EnemyHealth }) {
+  const [text, setText] = useState('');
+  const amount = /^\d{1,3}$/.test(text.trim()) ? Number(text.trim()) : null;
+  const apply = (sign: 1 | -1) => {
+    if (!amount) return;
+    health.apply(`hand-${Date.now().toString(36)}`, sign * amount);
+    setText('');
+  };
+  return (
+    <TogglePanel className="creature-health-adjust" label="다른 피해·회복 반영">
+      <p className="damage-note">주문·소환수·함정처럼 공격 결과 밖에서 생긴 피해를 적 Health에 반영합니다.</p>
+      <div className="creature-health-adjust-row">
+        <label className="field"><span>양</span>
+          <input inputMode="numeric" value={text} placeholder="예: 4" aria-label={`${health.name} Health에 반영할 양`}
+            onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') apply(1); }} /></label>
+        <button type="button" className="btn" disabled={!amount} onClick={() => apply(1)}>피해 빼기</button>
+        <button type="button" className="btn ghost" disabled={!amount} onClick={() => apply(-1)}>회복 더하기</button>
+      </div>
+    </TogglePanel>
   );
 }

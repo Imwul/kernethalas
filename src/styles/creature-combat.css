@@ -348,3 +348,5 @@
 .creature-enemy-health { margin: 0; color: var(--ink-2); font: var(--t-ui)/1.4 var(--f-ui); }
 .creature-enemy-health strong { color: var(--oxblood-ink); font: 400 var(--t-title)/1 var(--f-display); }
 .creature-enemy-health[data-down] strong { color: var(--ink-2); }
+.creature-health-adjust-row { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s2); }
+.creature-health-adjust-row .field { inline-size: 6rem; }

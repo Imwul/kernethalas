@@ -53,3 +53,31 @@ test('damage taken off the enemy Health on the desk ends the fight from the tray
   await expect(left).toHaveText('남은 Health 0 / 6 · 처치');
   await expect(target(page)).toContainText('승리 후 전투 마치기');
 });
+
+test('damage from outside an attack result comes off the enemy Health by hand, and healing goes back', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 1024 });
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('kn-play-room-v1')) localStorage.setItem('kn-play-room-v1', JSON.stringify({ slots: {
+      pcCharacter: { name: 'Dusk', level: 1, weapon: 'Bladed Weapons', defense: 'Dodge' }, skillPresets: { Perception: 50, Dodge: 50, 'Bladed Weapons': 60 } } }));
+  });
+  await page.goto('/play');
+  await page.getByRole('navigation', { name: '플레이 단계' }).getByRole('button', { name: '조우·전투', exact: true }).click();
+  const tools = page.getByRole('region', { name: '조우와 전투 도구' });
+  await tools.locator('[data-value="search"]').first().click();
+  await tools.getByRole('searchbox').first().fill('Blightfang Rats');
+  await tools.getByRole('button', { name: 'Blightfang Rats', exact: true }).last().click();
+  await type(page, '50', '40');
+  const panel = page.getByRole('region', { name: '적 정보' });
+  await panel.getByRole('button', { name: '다른 피해·회복 반영' }).click();
+  const amount = panel.getByRole('textbox', { name: 'Blightfang Rats Health에 반영할 양' });
+  await amount.fill('4');
+  await panel.getByRole('button', { name: '피해 빼기' }).click();
+  await expect(panel.locator('.creature-enemy-health')).toHaveText('남은 Health 2 / 6');
+  await amount.fill('1');
+  await panel.getByRole('button', { name: '회복 더하기' }).click();
+  await expect(panel.locator('.creature-enemy-health')).toHaveText('남은 Health 3 / 6');
+  await amount.fill('3');
+  await amount.press('Enter');
+  await expect(panel.locator('.creature-enemy-health')).toHaveText('남은 Health 0 / 6 · 처치');
+  await expect(target(page)).toContainText('승리 후 전투 마치기');
+});
