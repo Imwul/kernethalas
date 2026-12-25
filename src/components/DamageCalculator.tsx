@@ -321,6 +321,8 @@ export function DamageCalculator({ impact, unlocatedArmor, defenses, initialCrit
       {!pc && minionId && <MinionDamageApply minionId={minionId}
         amount={!confirmed && !invalid && result?.restored ? result.amount : incomingAmount}
         restored={!confirmed && !invalid && !!result?.restored} />}
+      {!pc && !minionId && npcAttacker && incomingAmount !== null && incomingAmount > 0 && <p className="damage-note">
+        적 Health를 앱에서 관리한다면 적 정보의 “다른 피해·회복 반영”에서 이 피해를 빼 주세요.</p>}
       {!pc && !minionId && !npcAttacker && enemy && <EnemyHealthApply enemy={enemy} id={scope}
         amount={!confirmed && !invalid && result?.restored ? result.amount : incomingAmount}
         restored={!confirmed && !invalid && !!result?.restored} />}

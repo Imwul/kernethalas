@@ -394,6 +394,8 @@ function AbilityForm({ ability, targets, records, onRecord, onDominate }: {
         </PlayDraftScope>}
         {allResolved && <div className="mastery-result">
           <ul aria-label="시트에 옮길 능력 결과">{changes.map(({ text }, index) => <li key={index}>{text}</li>)}</ul>
+          {results.some(({ result }) => (result?.damage ?? 0) > 0) && <p className="mastery-note">
+            적 Health를 앱에서 관리한다면, 기록한 뒤 적 정보의 “다른 피해·회복 반영”에서 이 피해를 빼 주세요.</p>}
           <button type="button" className="btn primary" data-play-next onClick={() => commit(() => {
             const affected = results.filter(({ result }) => result?.applies).map(({ id }) => id);
             const hold = ability.sustained && cost.aether > 0 ? { id: ability.id, name: ability.name, reserved: cost.aether } : undefined;
