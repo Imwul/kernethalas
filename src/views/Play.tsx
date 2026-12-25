@@ -2,7 +2,7 @@ import { masteryRules } from '../lib/mastery-rules';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { tableById } from '../content';
 import { creatureById, type CreatureRecord } from '../content/entries/creatures';
-import { CopyButton, XRef } from '../components/bits';
+import { CopyButton } from '../components/bits';
 import { ErrorBoundary } from '../components/RouteBoundary';
 import { PlayAdvancement } from '../components/play/PlayAdvancement';
 import {
@@ -79,6 +79,8 @@ import { StatusIcon, type StatusKind } from '../components/StatusIcon';
 import { DiceTray } from '../lib/dice-tray';
 import { navigate, useLocation } from '../lib/router';
 import { SKILL_GROWTH_SLOT, usePendingSkillGrowth, useSkillCriticalHistory } from '../lib/skill-growth';
+import { PlayHelp } from '../components/play/PlayHelp';
+import { PlayFreeTools } from '../components/play/PlayFreeTools';
 import '../styles/play.css';
 import '../styles/play-workflow.css';
 import '../styles/play-desk-tools.css';
@@ -991,7 +993,13 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
         place={placeName.trim() || paperId || `장소 ${roomNumber}`} stage={stage.label} onRestore={restoreCheckpoint}
         currentLight={lightRemaining(readPlayLight(draft.slots), supplies.lightEntries)}
         onNeedsBackup={setNeedsBackup} /> },
-    { id: 'tool', label: '도구', title: '고정 도구', content: <PlayPinnedTool /> },
+    // Rules forgotten at the table, and what the app does not model: the stage's questions answered in place, free checks
+    // and dice, and a pinned reference tool, one tap from any screen.
+    { id: 'tool', label: '이럴 땐?', title: '이럴 땐? · 도움말과 자유 굴림', content: <>
+      <PlayHelp stage={active} references={stage.references} heading={false} />
+      <PlayDraftScope name="free-tools"><PlayFreeTools onNote={(line) => setNote((old) => old.trim() ? `${old.trimEnd()}\n${line}` : line)} /></PlayDraftScope>
+      <PlayPinnedTool />
+    </> },
   ];
 
   // One check in one scope, shown on whichever stage is open.
@@ -1291,10 +1299,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
               </dl>
             ) : <p className="play-empty">확인한 장소와 결과가 여기에 표시됩니다.</p>}
           </section>}
-          {stage.references.length > 0 && <section className="play-context-refs">
-            <h2>현재 단계의 규칙</h2>
-            <div className="play-refs">{stage.references.map((id) => <XRef key={id} id={id} />)}</div>
-          </section>}
+          {drawer !== 'tool' && <PlayHelp stage={active} references={stage.references} />}
         </aside>
       </div>
       {/* The dice tray: the next roll any tool asks for is entered here, at the same place on every stage. */}

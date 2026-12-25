@@ -556,7 +556,7 @@ export function PlayCombat({ initialKind = 'encounter', domainOverseer, domainOv
                 onCustomSetSelect(id);
                 setCustomGap(null);
               }} onChange={onCustomSetsChange} />
-              <EncounterRoll key={customSet.id} customSetId={customSet.id} submitLabel="생물 선택" onResult={(roll) => () => {
+              <EncounterRoll key={`roll-${customSet.id}`} customSetId={customSet.id} submitLabel="생물 선택" onResult={(roll) => () => {
                 const row = customSet.rows.find(({ min, max }) => min <= roll && roll <= max);
                 const creature = row ? creatureById.get(row.creatureId) : undefined;
                 if (creature) selectCreature(creature, `${customSet.name} D20 ${roll}`, 1, true);
@@ -566,7 +566,7 @@ export function PlayCombat({ initialKind = 'encounter', domainOverseer, domainOv
                 <span className="readout">{customGap}</span>
                 <strong>이 범위에 지정한 생물이 없습니다.</strong>
               </div>}
-              <PlayCustomEncounterEditor key={customSet.id} rows={customSet.rows} onChange={(rows) => {
+              <PlayCustomEncounterEditor key={`editor-${customSet.id}`} rows={customSet.rows} onChange={(rows) => {
                 onCustomSetsChange(customSets.map((set) => set.id === customSet.id ? { ...set, rows } : set));
                 setCustomGap(null);
               }} />

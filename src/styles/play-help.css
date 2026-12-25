@@ -1,0 +1,72 @@
+/* "이럴 땐?" — questions for the stage in front of the player, answered in place. */
+.play-help { display: grid; gap: var(--s2); min-width: 0; }
+.play-help :where(p, li, span, label, h3) { font-family: var(--f-ui); }
+.play-help-search { display: grid; gap: var(--s1); min-width: 0; }
+.play-help-search > label { color: var(--ink-2); font: var(--t-label)/1.4 var(--f-ui); }
+.play-help-search input { inline-size: 100%; min-block-size: 44px; font: var(--t-input)/1.3 var(--f-ui); }
+.play-help-scope > .choice-buttons button { min-height: 36px; padding-inline: 10px; }
+@media (pointer: coarse) { .play-help-scope > .choice-buttons button { min-height: 44px; } }
+
+.play-help-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.play-help-list > li { min-width: 0; border-block-start: 1px solid var(--rule-soft); }
+.play-help-q {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 600 var(--t-ui)/1.45 var(--f-ui);
+  text-align: start;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.play-help-q::before { content: '+'; content: '+' / ''; flex: none; inline-size: 14px; color: var(--copper-ink); font: 400 var(--t-ui)/1 var(--f-mono); }
+.play-help-q[aria-expanded='true']::before { content: '−'; content: '−' / ''; }
+.play-help-q:hover { color: var(--copper-ink); }
+.play-help-q:focus-visible { outline-offset: -2px; }
+.play-help-a { display: grid; gap: var(--s2); padding: 0 0 var(--s3) 22px; }
+.play-help-a[hidden] { display: none; }
+.play-help-a > p { margin: 0; color: var(--ink); font: var(--t-ui-l)/1.65 var(--f-ui); word-break: keep-all; overflow-wrap: anywhere; }
+.play-help-refs { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s3); }
+.play-help-refs > span { color: var(--ink-2); font: var(--t-label)/1.4 var(--f-ui); }
+.play-help-refs .xref { display: inline-flex; align-items: center; min-height: 40px; font: var(--t-ui)/1.4 var(--f-ui); }
+@media (pointer: coarse) { .play-help-refs .xref { min-height: 44px; } }
+
+.play-help-more { display: grid; justify-items: start; gap: var(--s2); }
+.play-help-more .btn { min-height: 44px; max-inline-size: 100%; text-align: start; overflow-wrap: anywhere; }
+.play-help-steps { display: grid; gap: var(--s1); padding-block-start: var(--s2); border-block-start: 1px solid var(--rule); }
+.play-help-steps > h3 { margin: 0; color: var(--ink-2); font: 700 var(--t-label)/1.4 var(--f-ui); }
+
+/* inside the drawer the section loses the context column's card */
+.play-drawer .play-help { padding: 0; border: 0; background: none; }
+
+/* "도구" drawer: free checks and dice for what the app does not model */
+.play-free-tools { display: grid; gap: var(--s4); min-width: 0; }
+.play-free-tools :where(p, h3, label, small) { font-family: var(--f-ui); }
+.play-free-note { margin: 0; color: var(--ink-2); font: var(--t-ui)/1.6 var(--f-ui); }
+.play-free-block { display: grid; gap: var(--s2); min-width: 0; padding-block-start: var(--s3); border-block-start: 1px solid var(--rule); }
+.play-free-block > h3 { margin: 0; font: 700 var(--t-ui)/1.4 var(--f-ui); }
+.play-free-block > .field { display: grid; gap: var(--s1); min-width: 0; }
+.play-free-block > .field > label { color: var(--ink-2); font: var(--t-label)/1.4 var(--f-ui); }
+.play-free-block :is(select, input:not([type='checkbox'])) { min-block-size: 44px; }
+.play-free-dice button[aria-pressed='true'] { border-color: var(--copper-ink); background: var(--copper-wash); color: var(--ink); font-weight: 700; }
+.play-free-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.play-free-actions:empty { display: none; }
+.play-free-actions .btn { min-block-size: 44px; }
+
+/*
+ * In the side column only while it really is a side column: where the context drops under the stage (phones, an
+ * upright iPad, a fight on a tablet) the questions stay one tap away in the "이럴 땐?" drawer instead of lengthening
+ * the page.
+ */
+.play-context > .play-help { display: none; }
+@container play-desk (width >= 1100px) {
+  .play-desk:not([data-stage='combat']):not([data-drawer]) .play-context > .play-help { display: grid; }
+}
+@container play-desk (width >= 1800px) {
+  .play-desk:not([data-drawer]) .play-context > .play-help { display: grid; }
+}

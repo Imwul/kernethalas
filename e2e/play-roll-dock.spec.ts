@@ -103,7 +103,7 @@ test('the tray points at a missing score instead of guessing it', async ({ page 
   await attack.getByRole('textbox', { name: '공격자 D100', exact: true }).fill('31');
   await expect(target(page)).toContainText('방어자');
   await type(page, '79');
-  await expect(dock(page).getByRole('status')).toHaveText('먼저 입력할 값 · 방어자 수치');
+  await expect(dock(page).getByRole('status')).toContainText('먼저 입력할 값 · 방어자 수치');
   await expect(attack.getByRole('textbox', { name: '방어자 수치', exact: true })).toBeFocused();
   await attack.getByRole('textbox', { name: '방어자 수치', exact: true }).fill('45');
   await expect(attack.getByRole('status', { name: '공격 판정 결과' })).toContainText('공격자 명중');

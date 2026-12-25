@@ -65,7 +65,7 @@ test('an Initiative roll waits for the Perception score and the tray says which'
   await expect(dock.getByRole('textbox', { name: '다음 굴림 결과 입력' })).toHaveAttribute('placeholder', '1–100');
   await dock.getByRole('textbox', { name: '다음 굴림 결과 입력' }).fill('44');
   await dock.getByRole('textbox', { name: '다음 굴림 결과 입력' }).press('Enter');
-  await expect(dock.getByRole('status')).toHaveText('먼저 입력할 값 · PC 최고 Perception');
+  await expect(dock.getByRole('status')).toContainText('먼저 입력할 값 · PC 최고 Perception');
   await expect(combat.getByRole('textbox', { name: 'PC 최고 Perception' })).toBeFocused();
 });
 

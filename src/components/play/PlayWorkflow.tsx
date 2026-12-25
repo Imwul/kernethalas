@@ -215,6 +215,8 @@ export function PlayActionBar({ stage, onHistory, onPick }: {
   const picked = useRef<string | null>(null);
   const refresh = useRef(() => {});
   const wantsEntry = useRef(false);
+  /** A die typed before the score it is checked against: Enter in that score field sends the same die again. */
+  const waiting = useRef<{ input: HTMLInputElement; text: string } | null>(null);
   const latestPick = useRef(onPick);
   latestPick.current = onPick;
   const barRef = useRef<HTMLElement>(null);
@@ -314,24 +316,33 @@ export function PlayActionBar({ stage, onHistory, onPick }: {
     picked.current = null;
     focusNextPlayAction(stage);
   };
-  useEffect(() => { setNote(''); }, [target?.key]);
+  useEffect(() => { setNote(''); waiting.current = null; }, [target?.key]);
 
-  /** Usually a score the check needs (Spellward 수치, 공격자 수치) is empty: points at that field, not the die. */
-  const pointAtMissing = (field: HTMLElement, anchor: HTMLElement) => {
+  /**
+   * Usually a score the check needs (Spellward 수치, 공격자 수치) is empty: points at that field, not the die. The die
+   * already typed is kept, in the tray and for Enter in that field, so it never has to be typed twice.
+   */
+  const pointAtMissing = (field: HTMLElement, anchor: HTMLElement, text?: string) => {
     const missing = Array.from(anchor.querySelectorAll<HTMLInputElement>('input:not([type="checkbox"]):not([type="radio"]):not([data-play-roll-field])'))
       .find((input) => input !== field && canReach(input) && input.value.trim() === '');
     if (!missing) return false;
     const name = spokenText(missing.labels?.[0]) || missing.getAttribute('aria-label');
-    setNote(name ? `먼저 입력할 값 · ${name}` : '이 판정에 필요한 값을 도구에서 확인하세요.');
+    if (text) {
+      waiting.current = { input: missing, text };
+      setEntry(text);
+    }
+    setNote(name ? `먼저 입력할 값 · ${name}${text ? ` · 넣고 Enter를 누르면 굴린 ${text}(으)로 판정합니다` : ''}`
+      : '이 판정에 필요한 값을 도구에서 확인하세요.');
     focusControl(missing);
     return true;
   };
 
   // The dock takes the result for whichever tool asks next, so the player never hunts for the field.
-  const enter = (text: string) => {
+  const enter = (text: string, backToTray = false) => {
     const field = element.current;
     if (!(field instanceof HTMLInputElement) || !field.isConnected || !text) return;
-    const keepTyping = document.activeElement === entryRef.current;
+    waiting.current = null;
+    const keepTyping = backToTray || document.activeElement === entryRef.current;
     const anchor = field.closest<HTMLElement>('form, fieldset, section') ?? field;
     const fieldKey = field.dataset.playRollField;
     setEntry('');
@@ -339,7 +350,7 @@ export function PlayActionBar({ stage, onHistory, onPick }: {
       const stuck = field.isConnected && (field.getAttribute('aria-invalid') === 'true'
         || (field.dataset.playRollField === fieldKey && field.matches('[data-play-roll-pending]') && field.value.trim() !== ''));
       if (stuck) {
-        if (pointAtMissing(field, anchor)) return;
+        if (pointAtMissing(field, anchor, text)) return;
         setEntry(text);
         const problem = field.closest('form, .dice-channel')?.querySelector('.field-err')?.textContent?.trim();
         setNote(problem || '굴림 범위와 주사위 개수를 확인하세요.');
@@ -376,6 +387,23 @@ export function PlayActionBar({ stage, onHistory, onPick }: {
     const step = element.current;
     if (step && step.isConnected && !(step instanceof HTMLInputElement)) step.click();
   };
+
+  // Enter in the score the tray pointed at sends the die typed before it.
+  const latestEnter = useRef(enter);
+  latestEnter.current = enter;
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const pending = waiting.current;
+      if (event.key !== 'Enter' || event.isComposing || !pending || event.target !== pending.input || !pending.input.value.trim()) return;
+      event.preventDefault();
+      event.stopPropagation();
+      waiting.current = null;
+      // Let the score reach the tool's state before the die is sent.
+      requestAnimationFrame(() => latestEnter.current(pending.text, true));
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, []);
 
   // Hardware keyboards (iPad, laptop): N jumps to the next action, U undoes the last roll.
   const shortcuts = useRef({ jump, undo: draft.undoRoll, canUndo: draft.canUndo, rolling: false });

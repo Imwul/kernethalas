@@ -54,7 +54,7 @@ test('a pinned reference tool preserves controls across phases without recording
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/play');
   const pinned = page.locator('.play-pinned-tool');
-  await openDrawer(page, '도구');
+  await openDrawer(page, '이럴 땐?');
   const tools = pinned.getByRole('combobox', { name: '플레이에 고정할 도구' });
   await tools.selectOption('p-tension');
   const tension = pinned.locator('.tension-tool');
@@ -64,14 +64,14 @@ test('a pinned reference tool preserves controls across phases without recording
   await expect(tension.getByRole('status')).toContainText('D8 결과3');
   await page.getByRole('button', { name: '이번 장소 굴림 이력으로 이동' }).click();
   await expect(region(page, '이번 장소 굴림 이력')).toContainText('이 장소의 판정을 확인하면');
-  await openDrawer(page, '도구');
+  await openDrawer(page, '이럴 땐?');
   for (const width of [320, 1366, 3440]) {
     await page.setViewportSize({ width, height: 800 });
     await expect(tension.getByRole('status')).toContainText('D8 결과3');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
   await page.reload();
-  await openDrawer(page, '도구');
+  await openDrawer(page, '이럴 땐?');
   await expect(tools).toHaveValue('p-tension');
 });
 
