@@ -55,6 +55,16 @@ export const PLAY_HELP: PlayHelpItem[] = [
     refs: ['rounding', 'setting-camp'], keys: '반올림 올림 내림 절반',
   },
   {
+    id: 'terms', stages: [], q: 'Wounds, Temporary, Sustained, ⅃는 무슨 뜻인가요?',
+    a: '"X Wounds 회복"은 Toughness를 먼저 최대까지 채우고 남은 만큼 Health를 회복한다는 뜻입니다. Temporary는 쓰거나 쉴 때까지 남고 최대치를 넘을 수 있습니다. Sustained 능력은 켜 둔 동안 비용만큼 최대 Aether가 줄어듭니다. ⅃는 현재 레벨입니다.',
+    refs: ['game-terms', 'healing'], keys: '용어 Wounds Temporary Sustained 레벨 기호',
+  },
+  {
+    id: 'resistance', stages: [], q: 'Endurance·Resolve·Spellward는 Skill과 무엇이 다른가요?',
+    a: '세 가지 저항은 D100으로 판정하지만 Skill이 아닙니다. 따로 선언하지 않고 쓰며, Stunned나 Paralyzed 상태에서도 굴립니다. Endurance는 독·피로·환경, Resolve는 공포와 Sanity 손실, Spellward는 주문과 Magical 행동을 막습니다. 써서 성장하지 않습니다.',
+    refs: ['resistances'], keys: '저항 Endurance Resolve Spellward 차이',
+  },
+  {
     id: 'once-per-rest', stages: ['wrapup'], q: '"휴식당 1회" 능력은 언제 다시 쓰나요?',
     a: 'Once per Rest는 숨 고르기나 야영 중 먼저 오는 휴식 뒤 다시 쓸 수 있습니다. Once per Camp Rest는 야영을 해야 돌아옵니다.',
     refs: ['once-per-rest'], keys: '휴식당 1회 야영당 쿨타임 재사용',
@@ -303,14 +313,34 @@ export const PLAY_HELP: PlayHelpItem[] = [
     refs: [], keys: '예외 직접 수동 이상한 상황 없는 규칙 자유 굴림',
   },
   {
+    id: 'app-scores', stages: [], app: true, q: '판정할 때마다 수치를 넣어야 해요',
+    a: '"캐릭터" 서랍의 기본 칸에 Skill과 저항 수치, 공격 무기와 방어 기술을 넣어 두면 판정마다 자동으로 채워집니다. 방어구 감점은 앱이 따로 빼니 종이 시트의 기본값을 그대로 넣으세요. 트레이가 "먼저 입력할 값"을 알려 주면 그 칸을 채우고 Enter를 누르면 됩니다.',
+    refs: [], keys: '수치 Skill 입력 자동 캐릭터 기본값 비어',
+  },
+  {
     id: 'app-tray', stages: [], app: true, q: '아래 트레이는 무엇을 하나요?',
     a: '지금 필요한 굴림 하나를 보여 줍니다. 실물 주사위 값을 입력하거나 "굴리기"를 누르면 그 도구에 결과가 들어가고 다음 굴림으로 넘어갑니다. 굴릴 것이 없으면 다음 단계를 "진행" 버튼으로 보여 줍니다.',
     refs: [], keys: '트레이 입력 굴리기 진행 다음',
   },
   {
+    id: 'app-enemy-health', stages: ['combat'], app: true, q: '적의 Health는 어디서 관리하나요?',
+    a: '적 Health는 종이에 적어 깎습니다. 전투 카드의 Health는 지금 레벨에 맞춘 시작값이고, 피해 칸은 이번 공격의 최종 피해를 보여 줍니다. 적이 0이 되면 "승리 후 전투 마치기"를 누릅니다. 적이 여럿이면 쓰러진 적을 "처치"로 표시하면 다음 적으로 넘어갑니다.',
+    refs: ['combat-end', 'encounter-difficulty'], keys: '적 체력 Health 처치 승리 전투 끝내기',
+  },
+  {
     id: 'app-stop', stages: ['journal'], app: true, q: '오늘은 여기까지 하고 싶어요',
     a: '"오늘 여기까지"(휴대폰은 ⋯ 메뉴 안)에서 다음에 할 일을 적어 두면, 다음에 열 때 그 자리에서 이어집니다. 기록은 이 기기에 저장되니 다른 기기로 옮기려면 "저장" 서랍에서 저장 지점을 만들어 내보냅니다.',
     refs: [], keys: '종료 저장 이어하기 백업 오늘 여기까지',
+  },
+  {
+    id: 'app-backup', stages: ['journal'], app: true, q: '기록이 날아갈까 걱정돼요',
+    a: '기록은 이 기기의 브라우저에 저장되고, 새로 고치거나 닫았다 열어도 남습니다. 브라우저 데이터를 지우면 사라지니, "저장" 서랍의 "전체 백업 내려받기"로 파일을 받아 두세요. 저장 탭에 붉은 점이 보이면 아직 백업하지 않은 기록이 있다는 뜻입니다.',
+    refs: [], keys: '백업 저장 파일 데이터 사라짐 기기 옮기기',
+  },
+  {
+    id: 'app-wrong-step', stages: ['journal'], app: true, q: '"다음 장소"를 너무 일찍 눌렀어요',
+    a: '새 장소에서 아직 아무것도 굴리지 않았다면 탐험 화면 맨 위의 "이전 장소로 되돌리기"로 그대로 돌아갑니다. 이미 굴렸다면 지난 장소는 저널 기록과 "이력"에 남아 있으니, 빠진 결과는 종이에 옮기고 저널 메모에 적어 둡니다.',
+    refs: [], keys: '다음 장소 잘못 되돌리기 실수 이전 장소',
   },
   {
     id: 'app-error', stages: [], app: true, q: '화면에 오류가 났어요',

@@ -1051,11 +1051,17 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
             trigger={<>보기{(focusMode || keepAwake || discovery) && <span className="play-tray-badge">
               {[focusMode, keepAwake, discovery].filter(Boolean).length}</span>}</>}>
             <div className="play-header-toggles">
-              <button className="play-toggle" type="button" aria-pressed={focusMode} onClick={toggleFocusMode}>집중 보기</button>
-              <button className="play-toggle" type="button" aria-pressed={discovery} onClick={toggleDiscovery}>발견 모드</button>
+              <button className="play-toggle" type="button" aria-pressed={focusMode} onClick={toggleFocusMode}
+                aria-label="집중 보기" aria-describedby="play-toggle-focus"><span className="play-toggle-text">집중 보기
+                  <small id="play-toggle-focus">끝낸 굴림을 한 줄로 접어 지금 할 일만 남깁니다.</small></span></button>
+              <button className="play-toggle" type="button" aria-pressed={discovery} onClick={toggleDiscovery}
+                aria-label="발견 모드" aria-describedby="play-toggle-discovery"><span className="play-toggle-text">발견 모드
+                  <small id="play-toggle-discovery">적 행동표, Overseer, 처치 보상을 굴리거나 찾기 전까지 가립니다.</small></span></button>
               {wakeLockSupported() && <button className="play-toggle" type="button" aria-pressed={keepAwake}
+                aria-label="화면 켜 두기" aria-describedby="play-toggle-awake"
                 title={keepAwake && !screenAwake ? '브라우저가 화면 켜 두기를 허용하지 않았습니다.' : undefined}
-                onClick={toggleKeepAwake}>화면 켜 두기</button>}
+                onClick={toggleKeepAwake}><span className="play-toggle-text">화면 켜 두기
+                  <small id="play-toggle-awake">{keepAwake && !screenAwake ? '이 브라우저는 화면 켜 두기를 허용하지 않았습니다.' : '플레이하는 동안 화면이 꺼지지 않게 합니다.'}</small></span></button>}
             </div>
           </PlayPopover>
           {!showWorkspace && <button className="btn ghost play-session-open" type="button" ref={sessionButton} aria-expanded={sessionEditing || !!pause}

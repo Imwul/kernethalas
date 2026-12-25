@@ -206,8 +206,15 @@
   .play-dock-entry, .play-dock-step, .play-dock-free { grid-column: 1 / -1; grid-row: 2; }
   .play-dock-entry input { flex: 1 1 auto; inline-size: auto; }
   .play-dock .btn { min-block-size: 44px; }
-  .play-dock .play-action-bar-tools .btn { padding-inline: var(--s2); }
+  .play-dock .play-action-bar-tools .btn { min-inline-size: 44px; padding-inline: var(--s2); }
   .play-dock-tool-text, .play-dock-roll-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .play-dock .btn.roll { min-inline-size: 48px; padding-inline: var(--s2); }
   :root[data-route='play'] .footer { margin-block-end: 9rem; }
 }
+
+/* The view menu says what each switch changes: an iPad has no hover to ask. */
+.play-view-menu .play-toggle { align-items: flex-start; justify-content: flex-start; padding-block: 10px; text-align: start; white-space: normal; }
+.play-view-menu .play-toggle::before { margin-block-start: 4px; }
+.play-toggle-text { display: grid; gap: 2px; min-inline-size: 0; color: var(--ink); font: 600 var(--t-ui)/1.35 var(--f-ui); }
+.play-toggle-text > small { color: var(--ink-2); font: 400 var(--t-label)/1.45 var(--f-ui); }
+.play-view-menu .play-popover-body { inline-size: min(18rem, calc(100vw - 2 * var(--gutter))); min-inline-size: 0; }

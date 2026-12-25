@@ -24,7 +24,7 @@ export function findPlayHelp(query: string, items: readonly PlayHelpItem[] = PLA
 export function playHelpFor(stage: PlayHelpStage, scope: Scope) {
   return PLAY_HELP.filter((item) => scope === 'app' ? item.app
     : scope === 'any' ? !item.app && item.stages.length === 0
-      : !item.app && item.stages.includes(stage));
+      : item.stages.includes(stage));
 }
 
 /**
