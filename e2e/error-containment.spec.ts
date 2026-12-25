@@ -30,4 +30,14 @@ test('a bug in one stage says so and leaves the other stages, the tray and the r
   await expect(failure.getByRole('button', { name: '오류 내용 복사' })).toBeVisible();
   await stages.getByRole('button', { name: '탐험', exact: true }).click();
   await expect(page.getByRole('img', { name: /29번 방 모양/ })).toBeVisible();
+
+  // The broken record breaks the stage again on reopening; clearing that stage's input lets play go on.
+  await stages.getByRole('button', { name: '휴식·정리', exact: true }).click();
+  await failure.getByRole('button', { name: '다시 열기' }).click();
+  await expect(failure.getByRole('button', { name: '이 화면의 입력 비우고 다시 열기' })).toBeVisible();
+  await failure.getByRole('button', { name: '이 화면의 입력 비우고 다시 열기' }).click();
+  await expect(failure).toHaveCount(0);
+  await expect(page.getByRole('region', { name: '휴식과 전리품 정리' })).toBeVisible();
+  await stages.getByRole('button', { name: '탐험', exact: true }).click();
+  await expect(page.getByRole('img', { name: /29번 방 모양/ })).toBeVisible();
 });

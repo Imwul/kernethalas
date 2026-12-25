@@ -178,6 +178,8 @@
 .play-dock .play-action-bar-tools .btn:disabled { opacity: 0.4; background: transparent; }
 .play-dock-step.btn.primary { min-inline-size: 7rem; box-shadow: 2px 2px 0 #000; }
 .play-dock .play-action-bar-tools { display: flex; flex-wrap: nowrap; gap: var(--s1); justify-self: end; }
+.play-dock .play-dock-free { justify-self: start; border-color: var(--tray-line); background: transparent; color: var(--tray-ink); box-shadow: none; }
+.play-dock .play-dock-free:hover { background: var(--tray-raised); }
 .play-dock .play-jump-roll { min-inline-size: min(16rem, 100%); }
 @media (min-width: 2000px) {
   .play-dock {
@@ -201,7 +203,7 @@
   }
   .play-dock .play-jump-roll { grid-column: 1; grid-row: 1; min-height: 44px; }
   .play-dock .play-action-bar-tools { grid-column: 2; grid-row: 1; }
-  .play-dock-entry, .play-dock-step { grid-column: 1 / -1; grid-row: 2; }
+  .play-dock-entry, .play-dock-step, .play-dock-free { grid-column: 1 / -1; grid-row: 2; }
   .play-dock-entry input { flex: 1 1 auto; inline-size: auto; }
   .play-dock .btn { min-block-size: 44px; }
   .play-dock .play-action-bar-tools .btn { padding-inline: var(--s2); }

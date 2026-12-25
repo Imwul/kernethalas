@@ -58,9 +58,14 @@ export class ErrorBoundary extends Component<{
   name: string;
   /** A change (another page, another creature) means there is something new to try. */
   resetKey?: string | null;
+  /**
+   * The last resort when saved input itself breaks this part again on every opening: clears that part's input (which
+   * the caller keeps undoable) and opens it fresh.
+   */
+  onClear?: () => void;
   children: ReactNode;
-}, { failure: Failure | null }> {
-  state = { failure: null as Failure | null };
+}, { failure: Failure | null; retried: boolean }> {
+  state = { failure: null as Failure | null, retried: false };
 
   static getDerivedStateFromError(error: unknown) {
     return { failure: { error: error instanceof Error ? error : new Error(String(error)), where: '' } };
@@ -72,12 +77,12 @@ export class ErrorBoundary extends Component<{
   }
 
   componentDidUpdate(previous: { resetKey?: string | null }) {
-    if (previous.resetKey !== this.props.resetKey && this.state.failure) this.setState({ failure: null });
+    if (previous.resetKey !== this.props.resetKey && this.state.failure) this.setState({ failure: null, retried: false });
   }
 
   render() {
-    const { failure } = this.state;
-    const { name } = this.props;
+    const { failure, retried } = this.state;
+    const { name, onClear } = this.props;
     if (!failure) return this.props.children;
     if (failure.error instanceof PageLoadError) return (
       <div className="route-failed" role="alert">
@@ -89,9 +94,14 @@ export class ErrorBoundary extends Component<{
       <div className="route-failed" role="alert">
         <p><strong>{name}에서 오류가 났습니다.</strong> 연결 문제가 아니라 사이트의 버그입니다. 지금까지의 기록은 이 기기에 그대로 있습니다.</p>
         <p>직전 굴림 뒤에 생겼다면 그 굴림을 되돌린 다음 다시 열어 보세요.</p>
+        {onClear && retried && <p>다시 열어도 같은 오류가 나면 이 화면에 입력한 값만 비우고 열 수 있습니다. 캐릭터, 장비, 다른 단계의 기록은 그대로이고, 비운 직후에는 아래 트레이의 “되돌리기”로 되살릴 수 있습니다.</p>}
         <p className="route-failed-detail" lang="en">{failure.error.message}</p>
         <div className="route-failed-actions">
-          <button type="button" className="btn" onClick={() => this.setState({ failure: null })}>다시 열기</button>
+          <button type="button" className="btn" onClick={() => this.setState({ failure: null, retried: true })}>다시 열기</button>
+          {onClear && retried && <button type="button" className="btn ghost" onClick={() => {
+            onClear();
+            this.setState({ failure: null, retried: false });
+          }}>이 화면의 입력 비우고 다시 열기</button>}
           <button type="button" className="btn ghost" onClick={() => location.reload()}>페이지 새로 고침</button>
           <CopyButton label="오류 내용 복사" text={`${name} · ${location.pathname}\n${failure.error.name}: ${failure.error.message}\n${failure.where}`} />
         </div>

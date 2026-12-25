@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { parseDice, rollDie } from '../../lib/dice';
 import { PICK_DIE_EVENT, pickDie, setTrayTarget } from '../../lib/dice-tray';
 import { usePlayDraft } from '../../lib/play-draft';
@@ -6,6 +6,9 @@ import { planRollCorrection, type PlayRollEntry } from '../../lib/play-roll-hist
 import { shortSessionText, type SessionPoint } from '../../lib/play-session';
 import { PLAY_DRAWER_EVENT, PLAY_DRAWER_ID } from './PlayDrawer';
 import { RollButton } from '../RollButton';
+import { titleOf } from '../../content';
+import { ruleForRoll } from '../../lib/roll-rules';
+import { ReferenceContext } from '../ReferenceContext';
 
 const FIELD = 'input[data-play-roll-field]';
 const ACTION = '[data-play-next]';
@@ -197,13 +200,16 @@ function entryHint(die?: string) {
 
 type DockTarget = { label: string; die?: string; kind: 'roll' | 'step'; key: string; zero?: boolean; picked?: boolean };
 
-export function PlayActionBar({ stage, onHistory, onPick }: {
+export function PlayActionBar({ stage, onHistory, onPick, onTools }: {
   stage: Stage;
   onHistory: () => void;
+  /** Opens the drawer with the stage's questions and the free check and dice. */
+  onTools?: () => void;
   /** The player tapped a die in a card: the desk remembers it as the place to come back to. */
   onPick?: (field: string) => void;
 }) {
   const draft = usePlayDraft()!;
+  const preview = useContext(ReferenceContext);
   const [target, setTarget] = useState<DockTarget | null>(null);
   const [entry, setEntry] = useState('');
   const [note, setNote] = useState('');
@@ -427,6 +433,9 @@ export function PlayActionBar({ stage, onHistory, onPick }: {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // What the shown roll or step is for, one tap away (the stage's procedure when the label names no rule).
+  const rule = ruleForRoll(target?.label ?? '', stage);
+
   return (
     <section className="play-action-bar play-dock" aria-label="다음 행동 바로가기" ref={barRef} data-kind={target?.kind ?? 'idle'}>
       <button className="play-jump-roll" ref={jumpRef} aria-label={target ? '다음 행동' : '현재 단계로 이동'}
@@ -451,9 +460,12 @@ export function PlayActionBar({ stage, onHistory, onPick }: {
         <RollButton className="play-dock-roll" aria-label="다음 굴림 자동 굴리기" onClick={rollForMe}>
           <span className="play-dock-roll-text">굴리기</span></RollButton>
       </form>}
+      {!target && onTools && <button className="btn ghost play-dock-free" type="button" onClick={onTools}>자유 굴림 · 도움말</button>}
       {target?.kind === 'step' && <button className="btn primary play-dock-step" type="button" aria-label="다음 단계 진행"
         aria-describedby="play-jump-roll-target" onClick={runStep}>진행</button>}
       <div className="play-action-bar-tools">
+        {rule && <button className="btn ghost play-dock-rule" type="button" aria-label={`이 ${target?.kind === 'step' ? '단계' : '굴림'}의 규칙 · ${titleOf(rule).ko}`}
+          title={titleOf(rule).ko} onClick={(event) => preview?.(rule, { opener: event.currentTarget })}><span aria-hidden="true">?</span><span className="play-dock-tool-text">규칙</span></button>}
         <button className="btn ghost" type="button" aria-label="직전 굴림 되돌리기" aria-keyshortcuts="U" title="단축키 U"
           disabled={!draft.canUndo} onClick={draft.undoRoll}><span aria-hidden="true">↶</span><span className="play-dock-tool-text">되돌리기</span></button>
         <button className="btn ghost play-dock-history" type="button" aria-label="이번 장소 굴림 이력으로 이동" onClick={onHistory}>굴림 이력</button>

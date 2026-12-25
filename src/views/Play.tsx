@@ -51,7 +51,7 @@ import { LINGERING_CONDITIONS, LINGERING_ENTRY_SLOT, PLAY_EFFECT_CHANGES_SLOT, P
 import { PAPER_MAP_SLOT, paperMapKey, type PaperMapLocation } from '../lib/paper-map';
 import { archiveMapClueSources } from '../lib/paper-map-clues';
 import { PLAY_PENDING_ROLLS_SLOT, type PendingPlayRoll } from '../lib/play-pending-rolls';
-import { playAction, playRollStage, type PlayRollEntry } from '../lib/play-roll-history';
+import { playAction, playRollStage, type PlayRollEntry, type PlaySlots } from '../lib/play-roll-history';
 import { carrySessionIntent, EMPTY_SESSION, isPlaySession, PLAY_SESSION_SLOT, SESSION_INTENT_LIMIT, shortSessionText,
   type PlaySession, type SessionPause } from '../lib/play-session';
 import { appendPlayTimeline, createPlayTimelineEntry, PLAY_TIMELINE_SLOT, type PlayTimelineEntry } from '../lib/play-timeline';
@@ -93,6 +93,14 @@ const STAGES = [
 ] as const;
 
 type StageId = typeof STAGES[number]['id'];
+/** What each short name in the desk bar means, for a player who forgot (shown on hover; a tap opens the character state). */
+const VITAL_HINTS: Record<string, string> = {
+  health: 'Health · 0이 되면 사망합니다. Toughness가 0이 된 뒤 남은 피해를 받습니다.',
+  toughness: 'Toughness · 피해를 먼저 받는 수치입니다. 전투 뒤 D4, 야영에서 전부 회복합니다.',
+  aether: 'Aether · Mastery 능력에 쓰는 기력입니다.',
+  sanity: 'Sanity · 잃기 전에 Resolve를 판정합니다. 0이 되면 광기 표를 굴립니다.',
+  exhaustion: 'Exhaustion · 11부터 회복 절반, 16부터 모든 판정 Disadvantage, 21 이상이면 사망합니다.',
+};
 type DrawerId = 'character' | 'history' | 'gear' | 'ongoing' | 'pending' | 'domain' | 'save' | 'tool';
 /** Below this desk width the drawer covers the page instead of docking beside it. */
 /** iPad Air 13" in portrait gives the desk 968px; from there the drawer sits beside the stage instead of covering it. */
@@ -238,6 +246,8 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
   const [sessionEditing, setSessionEditing] = useState(false);
   const sessionId = useId();
   const sessionButton = useRef<HTMLButtonElement>(null);
+  /** The place just left, while nothing has been rolled in the new one. */
+  const [leftPlace, setLeftPlace] = useState<{ slots: PlaySlots; history: PlayRollEntry[]; label: string; discarded: boolean } | null>(null);
   // On phones the session button lives in the "⋯" menu, so focus returns to that menu's trigger.
   const focusSessionEntry = () => {
     const button = sessionButton.current;
@@ -698,6 +708,8 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
     const character = cursed ? { ...(folded as PlayCharacterRecord | undefined), possessed: true } : folded;
     const light = carry ? carryPlayLight(draft.slots, sheet) : readPlayLight(draft.slots);
     const nextTimeline = carry ? archiveCurrentPlace() : timeline;
+    // Kept until the first roll in the new place, so a "다음 장소" pressed too soon can be taken back whole.
+    setLeftPlace({ slots: draft.slots, history: draft.history, label: sessionPlace, discarded: discard });
     draft.replaceRoom({ domains: nextDomains, domainId: nextDomain, roomNumber: roomNumber + 1,
       roomLedgerId: crypto.randomUUID(), initialTension: tension, [SKILL_GROWTH_SLOT]: pendingGrowth,
       [PAPER_MAP_SLOT]: archiveMapClueSources(paperMap, draft.slots, discard), [PLAY_TIMELINE_SLOT]: nextTimeline, [PLAY_EFFECTS_SLOT]: ongoing,
@@ -718,6 +730,15 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
     closeOverlayDrawer();
     resetReports();
     focusStage('explore');
+  };
+  const returnToLeftPlace = () => {
+    if (!leftPlace) return;
+    const { slots, history } = leftPlace;
+    setLeftPlace(null);
+    draft.replaceRoom(slots, history);
+    resetReports();
+    closeOverlayDrawer();
+    focusStage(playRollStage(slots.active));
   };
   const restoreCheckpoint = async ({ slots, history, encounters, gear: ledger }: PlayCheckpointData) => {
     if (!await gear.change(() => ({ ledger }))) return false;
@@ -961,6 +982,10 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
     </div>}
   </>;
 
+  /** The error screen's last resort: this stage's own input goes, in one undoable step. */
+  const clearStage = (label: string, prefixes: string[]) => () => draft.commitRoll(() => {
+    for (const prefix of prefixes) draft.dropScope(draft.generation, prefix);
+  }, playAction(`${label} 화면 입력 비우기`));
   const activeOngoing = ongoing.conditions.length + ongoing.abilities.length;
   const characterLevel = (draft.slots[PLAY_CHARACTER_SLOT] as PlayCharacterRecord | undefined)?.level;
   const domainPanel = (setup = false) => <PlayDomain key={domain.id} setup={setup} domain={domain} domains={domains} activeEffects={effects} defeated={defeated} domainPlaceId={String(roomNumber)}
@@ -1085,7 +1110,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
         </div>
         {characterAlerts.length + characterVitals.length > 0 && <div className="play-alerts" role="group" aria-label="캐릭터 상태와 경고">
           {characterVitals.map(({ id, label }) => <button key={id} type="button" className="play-alert-chip" data-level="info"
-            onClick={() => openCharacterSection('state')}>{label}</button>)}
+            title={VITAL_HINTS[id]} onClick={() => openCharacterSection('state')}>{label}</button>)}
           {characterAlerts.map(({ id, label, level, icon, onClick }) => <button key={id} type="button" className="play-alert-chip" data-level={level}
             onClick={onClick}><StatusIcon kind={icon} />{label}</button>)}
         </div>}
@@ -1107,7 +1132,16 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
           )}
           <section className="play-stage" id="play-stage-explore" aria-labelledby="play-explore" hidden={active !== 'explore'}>
             {stageHeading('explore')}
-            <ErrorBoundary name="장소 탐험 화면" resetKey={String(revision)}>
+            {leftPlace && !draft.history.length && <div className="play-left-place" role="status">
+              <p>{leftPlace.discarded ? `새로 시작했습니다 · ${leftPlace.label} 입력은 지웠습니다.` : `다음 장소로 넘어왔습니다 · ${leftPlace.label} 기록은 저널에 남았습니다.`}
+                {' '}아직 이 장소에서 굴린 것이 없어 그대로 되돌아갈 수 있습니다.</p>
+              <div className="play-left-place-actions">
+                <button type="button" className="btn ghost" onClick={returnToLeftPlace}>
+                  {leftPlace.discarded ? '지우기 전으로 되돌리기' : '이전 장소로 되돌리기'}</button>
+                <button type="button" className="linkbtn" onClick={() => setLeftPlace(null)}>알림 닫기</button>
+              </div>
+            </div>}
+            <ErrorBoundary name="장소 탐험 화면" resetKey={String(revision)} onClear={clearStage('장소 탐험', ['explore/'])}>
             <EffectNotice effects={effects} types={EXPLORE_EFFECTS} />
             {active === 'explore' && sanityStrain}
             {domain.progress?.mode === 'intro' && <PlayDraftScope name="intro-domain">
@@ -1147,7 +1181,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
           </section>
           <section className="play-stage" id="play-stage-combat" aria-labelledby="play-combat" hidden={active !== 'combat'}>
             {stageHeading('combat')}
-            <ErrorBoundary name="조우·전투 화면" resetKey={String(revision)}>
+            <ErrorBoundary name="조우·전투 화면" resetKey={String(revision)} onClear={clearStage('조우·전투', ['combat/'])}>
             <EffectNotice effects={effects} types={COMBAT_EFFECTS} influence={influence} />
             {active === 'combat' && sanityStrain}
             {returnRetreat && !battles[combatId] ? <div className="play-explore-next">
@@ -1176,7 +1210,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
           </section>
           <section className="play-stage" id="play-stage-wrapup" aria-labelledby="play-wrapup" hidden={active !== 'wrapup'}>
             {stageHeading('wrapup')}
-            <ErrorBoundary name="휴식·정리 화면" resetKey={String(revision)}>
+            <ErrorBoundary name="휴식·정리 화면" resetKey={String(revision)} onClear={clearStage('휴식·정리', ['wrap/', 'equipment/', 'advancement/'])}>
             <ExhaustionHealNote applied />
             <EffectNotice effects={effects} types={REST_EFFECTS} />
             {active === 'wrapup' && sanityStrain}
@@ -1303,7 +1337,7 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
         </aside>
       </div>
       {/* The dice tray: the next roll any tool asks for is entered here, at the same place on every stage. */}
-      {!showWorkspace && <PlayActionBar stage={active} onHistory={goToRollHistory}
+      {!showWorkspace && <PlayActionBar stage={active} onHistory={goToRollHistory} onTools={() => openDrawer('tool')}
         onPick={(field) => { lastRollField.current[active] = field; }} />}
     </div>
     </PlayDiscoveryMode.Provider>

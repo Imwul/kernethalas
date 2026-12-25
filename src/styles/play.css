@@ -370,3 +370,18 @@ details.play-domain { margin-block: 0 var(--s3); }
   .play-desk[data-drawer] .play-context > .play-drawer { grid-column: 1; grid-row: 1 / span 3; }
   .play-desk[data-drawer] .play-context > :is(.play-context-facts, .play-context-refs) { display: block; grid-column: 2; }
 }
+
+/* Just moved on: the place left behind can be taken back until the first roll here. */
+.play-left-place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+  margin-block-end: var(--s3);
+  padding: var(--s2) var(--s3);
+  border-inline-start: 3px solid var(--copper);
+  background: var(--paper);
+}
+.play-left-place > p { flex: 1 1 20rem; margin: 0; font: var(--t-ui)/1.6 var(--f-ui); }
+.play-left-place-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.play-left-place-actions .btn, .play-left-place-actions .linkbtn { min-block-size: 44px; }
