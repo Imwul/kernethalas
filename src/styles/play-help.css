@@ -36,6 +36,9 @@
 .play-help-refs .xref { display: inline-flex; align-items: center; min-height: 40px; font: var(--t-ui)/1.4 var(--f-ui); }
 @media (pointer: coarse) { .play-help-refs .xref { min-height: 44px; } }
 
+.play-help-now { display: grid; gap: var(--s1); padding: var(--s2) var(--s2) 0; border-inline-start: 3px solid var(--copper); background: var(--copper-wash); }
+.play-help-now > h3 { margin: 0; color: var(--copper-ink); font: 700 var(--t-label)/1.4 var(--f-ui); overflow-wrap: anywhere; }
+.play-help-now .play-help-list > li:first-child { border-block-start: 0; }
 .play-help-more { display: grid; justify-items: start; gap: var(--s2); }
 .play-help-more .btn { min-height: 44px; max-inline-size: 100%; text-align: start; overflow-wrap: anywhere; }
 .play-help-steps { display: grid; gap: var(--s1); padding-block-start: var(--s2); border-block-start: 1px solid var(--rule); }

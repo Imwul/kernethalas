@@ -36,3 +36,24 @@ function subscribe(listener: () => void) {
 export function useIsTrayTarget(field: string) {
   return useSyncExternalStore(subscribe, () => target === field, () => false);
 }
+
+/** What the tray shows now (a roll or a step), so the "이럴 땐?" questions can put the matching ones first. */
+let shown = '';
+const shownListeners = new Set<() => void>();
+
+export function setTrayShown(label: string, kind: 'roll' | 'step' | '' = 'roll') {
+  const next = label ? `${kind}\u0000${label}` : '';
+  if (next === shown) return;
+  shown = next;
+  shownListeners.forEach((listener) => listener());
+}
+
+/** The label the tray shows, and whether it is a roll or a step. */
+export function useTrayShown() {
+  const value = useSyncExternalStore((listener) => {
+    shownListeners.add(listener);
+    return () => { shownListeners.delete(listener); };
+  }, () => shown, () => '');
+  const [kind, label = ''] = value.split('\u0000');
+  return { label, step: kind === 'step' };
+}

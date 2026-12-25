@@ -993,14 +993,14 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
     onUpdate={updateDomain} onSwitch={switchDomain} tensionStart={tensionStart} onDismiss={(id) => setDismissed((old) => [...old, id])}
     timeline={timeline} onTimelineChange={setTimeline} />;
   const drawerTabs: DrawerTab<DrawerId>[] = [
-    { id: 'character', label: '캐릭터', title: '캐릭터 기본값', badge: characterLevel ? `Lv${characterLevel}` : undefined,
+    { id: 'character', label: '캐릭터', title: '캐릭터 기본값', hint: '레벨, Skill, 무기, Mastery, Health·Sanity·Exhaustion을 보고 고칩니다.', badge: characterLevel ? `Lv${characterLevel}` : undefined,
       content: characterView !== 'sheet' && <PlayCharacter onCreate={openCharacterCreator} /> },
-    { id: 'history', label: '이력', title: '굴림 이력', badge: draft.history.length || undefined,
+    { id: 'history', label: '이력', title: '굴림 이력', hint: '이 장소에서 굴린 것. 잘못 넣은 굴림을 그 자리부터 다시 입력합니다.', badge: draft.history.length || undefined,
       content: <PlayRollHistory key={revision} paperCommitted={paperCommitted} onCorrection={goToRecordedField} /> },
-    { id: 'gear', label: '장비', title: '장비 장부', badge: gear.ledger.items.length || undefined,
+    { id: 'gear', label: '장비', title: '장비 장부', hint: '가진 아이템과 개수, 착용 칸, 내구도. 쓰거나 얻은 것이 여기 반영됩니다.', badge: gear.ledger.items.length || undefined,
       content: <PlayInventory state={gear} changes={gearChanges} roomId={roomLedgerId} /> },
-    { id: 'ongoing', label: '상태', title: '이어지는 상태·능력', badge: activeOngoing || undefined, content: <PlayOngoingEffects /> },
-    { id: 'pending', label: '보류', title: '보류한 굴림', badge: pendingRolls.length || undefined,
+    { id: 'ongoing', label: '상태', title: '이어지는 상태·능력', hint: '출혈·중독 같은 상태와 켜 둔 능력, 다음 장소까지 이어지는 효과.', badge: activeOngoing || undefined, content: <PlayOngoingEffects /> },
+    { id: 'pending', label: '보류', title: '보류한 굴림', hint: '지금 굴리지 않고 미뤄 둔 판정. 나중에 그 자리로 돌아가 굴립니다.', badge: pendingRolls.length || undefined,
       content: <PlayPendingRolls open={drawer === 'pending'} stage={active} roomId={roomLedgerId} wrapBattleId={wrapId}
         place={`${domain.name.trim() || `도메인 ${domain.id}`} · ${placeName.trim() || paperId || `장소 ${roomNumber}`}`}
         rolls={pendingRolls} onChange={setPendingRolls} onJump={(roll, after) => {
@@ -1011,16 +1011,16 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
           }
           goToRecordedField(roll, after);
         }} /> },
-    { id: 'domain', label: '도메인', title: domain.name.trim() || `도메인 ${domain.id}`, badge: effects.length || undefined,
+    { id: 'domain', label: '도메인', hint: 'Overseer와 영향력, 짙어지는 어둠, 은신처·출구 진행.', title: domain.name.trim() || `도메인 ${domain.id}`, badge: effects.length || undefined,
       content: domainPanel() },
-    { id: 'save', label: '저장', title: '플레이 저장·이어하기', flag: needsBackup ? '백업 필요' : undefined,
+    { id: 'save', label: '저장', title: '플레이 저장·이어하기', hint: '저장 지점 만들기, 다른 기기로 옮기기, 백업 파일.', flag: needsBackup ? '백업 필요' : undefined,
       content: <PlayCheckpoints data={{ slots: draft.slots, gear: gear.ledger, encounters: customSets, history: draft.history }}
         place={placeName.trim() || paperId || `장소 ${roomNumber}`} stage={stage.label} onRestore={restoreCheckpoint}
         currentLight={lightRemaining(readPlayLight(draft.slots), supplies.lightEntries)}
         onNeedsBackup={setNeedsBackup} /> },
     // Rules forgotten at the table, and what the app does not model: the stage's questions answered in place, free checks
     // and dice, and a pinned reference tool, one tap from any screen.
-    { id: 'tool', label: '이럴 땐?', title: '이럴 땐? · 도움말과 자유 굴림', content: <>
+    { id: 'tool', label: '이럴 땐?', hint: '룰을 잊었을 때의 질문, 앱이 다루지 않는 판정과 주사위.', title: '이럴 땐? · 도움말과 자유 굴림', content: <>
       <PlayHelp stage={active} references={stage.references} heading={false} />
       <PlayDraftScope name="free-tools"><PlayFreeTools onNote={(line) => setNote((old) => old.trim() ? `${old.trimEnd()}\n${line}` : line)} /></PlayDraftScope>
       <PlayPinnedTool />
@@ -1099,8 +1099,8 @@ function PlayDesk({ focusMode, toggleFocusMode }: { focusMode: boolean; toggleFo
         </nav>
         <div className="play-tray" role="group" aria-label="플레이 서랍">
           <span className="play-tray-label" aria-hidden="true">장부</span>
-          {drawerTabs.map(({ id, label, badge, flag }) => (
-            <button key={id} type="button" className="play-tray-item" aria-expanded={drawer === id} aria-controls={PLAY_DRAWER_ID}
+          {drawerTabs.map(({ id, label, badge, flag, hint }) => (
+            <button key={id} type="button" className="play-tray-item" aria-expanded={drawer === id} aria-controls={PLAY_DRAWER_ID} title={hint}
               onClick={() => toggleDrawer(id)}><DrawerTabLabel label={label} badge={badge} flag={flag} /></button>
           ))}
           <button type="button" className="play-tray-all" aria-expanded={drawer !== null} aria-controls={PLAY_DRAWER_ID}

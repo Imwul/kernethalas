@@ -112,6 +112,16 @@ export const PLAY_HELP: PlayHelpItem[] = [
     refs: ['locks-traps', 'p-locks-traps', 'traps'], keys: '자물쇠 함정 잠김 문 Thievery 해체',
   },
   {
+    id: 'overseer', stages: ['explore'], q: '새 도메인에 들어왔어요',
+    a: '첫 방·통로에서 D10으로 Overseer와 그 영향력을 각각 정합니다. 영향력은 그 도메인의 모든 적을 강화하지만 Overseer 자신에게는 붙지 않고, Overseer를 처치하면 사라집니다.',
+    refs: ['overseer-influence', 'q-overseer-influence-who', 'domains'], keys: '도메인 Overseer 영향력 Influence',
+  },
+  {
+    id: 'doors', stages: ['explore'], q: '이 방에 문이 있는지 모르겠어요',
+    a: '공식 지도 타일에는 문이 그려져 있습니다. 다른 타일을 쓰거나 무작위로 정하려면 D10을 굴려 1–5면 문이 있습니다. 문이 있으면 자물쇠·함정 절차를 따릅니다.',
+    refs: ['doors', 'locks-traps'], keys: '문 출입구 D10',
+  },
+  {
     id: 'scavenge', stages: ['explore'], q: '방을 뒤지고 싶어요',
     a: '방마다 한 번 Scavenge 판정을 하고, 성공하면 D20 뒤지기 표를 굴립니다. 깊은 수색도 방마다 한 번 할 수 있지만, 하자마자 긴장 주사위를 판정하고 Exhaustion +2를 받습니다.',
     refs: ['scavenging', 'deep-search', 'p-scavenge'], keys: '뒤지기 수색 Scavenge 깊은 수색',
@@ -154,6 +164,11 @@ export const PLAY_HELP: PlayHelpItem[] = [
     refs: ['p-combat-round', 'initiative', 'magical-attacks'], keys: 'Initiative 선공 순서 라운드',
   },
   {
+    id: 'encounter', stages: ['combat'], q: '조우 표로 적을 정하는 방법은요?',
+    a: 'D6 일반 표에서 1–3이면 A, 4–6이면 B 표로 가서 D20으로 생물을 찾습니다. 생물 블록의 Number만큼 나오고, 현재 레벨에 맞춰 Level Adaptation을 누적해서 적용합니다. 규칙이 생물을 직접 정하면 그 생물을 씁니다.',
+    refs: ['encounter-setup', 'encounter-difficulty'], keys: '조우 표 A B Number 레벨 적응',
+  },
+  {
     id: 'surprise', stages: ['combat'], q: '기습하고 싶어요',
     a: '적에게 기습당하지 않았다면 전투 전에 Stealth 대 적 Mind로 대항 판정을 합니다. Alert 특성을 가진 적은 기습할 수 없습니다.',
     refs: ['surprise', 'p-initiative', 'creature-traits'], keys: '기습 Stealth 은신 Alert',
@@ -167,6 +182,11 @@ export const PLAY_HELP: PlayHelpItem[] = [
     id: 'attack', stages: ['combat'], q: '공격 판정은 어떻게 하나요?',
     a: '공격자는 무기 Skill +10, 방어자는 Dodge나 Parry로 동시에 D100을 굴립니다. 둘 다 성공하면 더 높게 굴린 쪽이 이깁니다. 공격할 때 무기의 Speed만큼 방어자의 Skill을 깎습니다.',
     refs: ['attack-check', 'p-attack', 'weapon-speed'], keys: '공격 방어 대항 +10 Speed',
+  },
+  {
+    id: 'hit-location', stages: ['combat'], q: '명중 부위는 어떻게 쓰나요?',
+    a: '물리 공격이 명중하면 대상의 몸 구조에 맞는 D20 명중 부위 표를 굴리고, 그 부위의 Armor가 피해를 흡수합니다. 약점 부위면 피해가 두 배입니다. 마법 공격과 상태 피해에는 쓰지 않습니다.',
+    refs: ['hit-location', 'weak-spot', 'armor'], keys: '명중 부위 D20 머리 몸통 Armor 약점',
   },
   {
     id: 'both-fail', stages: ['combat'], q: '공격과 방어가 모두 실패했어요',

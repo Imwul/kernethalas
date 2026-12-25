@@ -1,6 +1,6 @@
 import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { parseDice, rollDie } from '../../lib/dice';
-import { PICK_DIE_EVENT, pickDie, setTrayTarget } from '../../lib/dice-tray';
+import { PICK_DIE_EVENT, pickDie, setTrayShown, setTrayTarget } from '../../lib/dice-tray';
 import { usePlayDraft } from '../../lib/play-draft';
 import { planRollCorrection, type PlayRollEntry } from '../../lib/play-roll-history';
 import { shortSessionText, type SessionPoint } from '../../lib/play-session';
@@ -44,8 +44,9 @@ function nextActionIn(root: HTMLElement) {
 function nextAction(stage: HTMLElement) {
   // Death, Madness and the damage taken on entering come before any die that is still waiting.
   const urgent = stage.querySelector<HTMLElement>('[data-play-urgent]');
-  const cast = stage.querySelector<HTMLElement>('.mastery-cast');
-  return (urgent && nextActionIn(urgent)) || (cast && nextActionIn(cast)) || nextActionIn(stage);
+  // A Mastery being cast, or a flight the player chose (data-play-priority), comes before the turn's other dice.
+  const chosen = Array.from(stage.querySelectorAll<HTMLElement>('.mastery-cast, [data-play-priority]')).filter(canReach);
+  return (urgent && nextActionIn(urgent)) || chosen.map(nextActionIn).find(Boolean) || nextActionIn(stage);
 }
 
 export function readPlaySessionPoint(stage: Stage, previousField?: string): SessionPoint {
@@ -435,6 +436,8 @@ export function PlayActionBar({ stage, onHistory, onPick, onTools }: {
 
   // What the shown roll or step is for, one tap away (the stage's procedure when the label names no rule).
   const rule = ruleForRoll(target?.label ?? '', stage);
+  useEffect(() => { setTrayShown(target?.label ?? '', target?.kind ?? ''); }, [target?.label, target?.kind]);
+  useEffect(() => () => setTrayShown(''), []);
 
   return (
     <section className="play-action-bar play-dock" aria-label="다음 행동 바로가기" ref={barRef} data-kind={target?.kind ?? 'idle'}>

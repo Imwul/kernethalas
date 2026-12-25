@@ -46,7 +46,8 @@ export function MinionDamageApply({ minionId, amount, restored = false, quiet = 
         </dl>}
         {!restored && minion.health !== null && amount > 0 && amount >= minion.health && <p className="damage-note">
           Health 0 · 소환수가 파괴됩니다{minion.hold ? `. ${minion.hold.name}에 묶인 최대 Aether ${minion.hold.reserved}가 돌아옵니다` : ''}.</p>}
-        <button type="button" className={quiet ? 'btn' : 'btn primary'} disabled={amount === 0} onClick={apply}>
+        <button type="button" className={quiet ? 'btn' : 'btn primary'} disabled={amount === 0} onClick={apply}
+          data-play-next={!quiet && amount > 0 ? '' : undefined}>
           {restored ? `Health +${amount} 적용` : `소환수에 피해 ${amount} 적용`}
         </button>
       </>}

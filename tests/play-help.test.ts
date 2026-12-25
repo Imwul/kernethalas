@@ -33,6 +33,16 @@ describe('이럴 땐? questions', () => {
   });
 });
 
+describe('the tray and the questions agree', () => {
+  it('have a question for every rule the tray can name', async () => {
+    const fs = await import('node:fs' as string) as { readFileSync(path: URL, encoding: 'utf8'): string };
+    const source = fs.readFileSync(new URL('../src/lib/roll-rules.ts', import.meta.url), 'utf8');
+    const ids = [...new Set([...source.matchAll(/'([a-z][a-z0-9-]+)'\]/g)].map((match) => match[1]))];
+    const covered = new Set(PLAY_HELP.flatMap(({ refs }) => refs));
+    expect(ids.filter((id) => !covered.has(id))).toEqual([]);
+  });
+});
+
 describe('free dice expressions', () => {
   it('read the usual ways of writing dice and refuse the rest', () => {
     expect(readDiceExpression('2d6 + 1')).toBe('2D6+1');

@@ -7,7 +7,8 @@ export function PlayFlee({ onFlee }: { onFlee: () => void }) {
   const [outcome, setOutcome] = usePlayDraftState<CheckOutcome | null>('flee-outcome', null);
   const passed = outcome === 'success' || outcome === 'critical';
   return (
-      <section className="play-flee play-aux-body" aria-label="전투 도주">
+      // Once opened, fleeing is what the player is doing: its Dodge and its retreat come before the turn's other dice.
+      <section className="play-flee play-aux-body" aria-label="전투 도주" data-play-priority="">
         <p className="play-combat-note">표준 행동을 사용해 Dodge를 굴립니다.</p>
         <PhysicalSkillRoll label="도주 Dodge 판정" skill="Dodge" slot="flee-dodge"
           onResult={(result) => setOutcome(result.outcome)} onClear={() => setOutcome(null)} />

@@ -12,6 +12,8 @@ export interface DrawerTab<T extends string> {
   title: string;
   badge?: ReactNode;
   flag?: string;
+  /** What the ledger is for, on hover, for a player who forgot. */
+  hint?: string;
   content: ReactNode;
 }
 
@@ -71,8 +73,8 @@ export function PlayDrawer<T extends string>({ tabs, active, modal, onSelect, on
         <h2 id={`${PLAY_DRAWER_ID}-title`} tabIndex={-1}>{current?.title ?? '플레이 서랍'}</h2>
         <button type="button" className="btn ghost play-drawer-close" onClick={onClose} aria-label="서랍 닫기">닫기</button>
         <div className="play-drawer-tabs" role="group" aria-label="서랍 항목">
-          {tabs.map(({ id, label, badge, flag }) => (
-            <button key={id} type="button" aria-pressed={id === active} aria-controls={drawerPaneId(id)}
+          {tabs.map(({ id, label, badge, flag, hint }) => (
+            <button key={id} type="button" aria-pressed={id === active} aria-controls={drawerPaneId(id)} title={hint}
               onClick={() => onSelect(id)}><DrawerTabLabel label={label} badge={badge} flag={flag} /></button>
           ))}
         </div>
